@@ -180,3 +180,185 @@ def test_orientation_and_the_isotropic_directions():
         assert float((space.basis @ v).abs().max()) < 1e-12
     assert not torch.equal(directions[0], rt.iso_direction("p70", "coordinated-adjective-102-61", 1, _space(768, k=2)))
     assert rt.ISO_TAG.format(model="p70", frame_id="f", j=1) == "102|iso|p70|f|1"
+
+
+# ---------------------------------------------------------------------------
+# Each model's reads, the arm tables and every arm's edit (task 5).
+
+
+def test_the_literal_arm_table_and_both_models_schedules():
+    names = [definition.name for definition in rt.ARM_TABLE]
+    assert names[:10] == ["REF", "PL", "NOOP", "NEC-READ", "SUF-READ", "NEC-OFF", "SUF-OFF", "NEC-PTX", "SUF-PTX", "SUF-NEG"]
+    assert [d.cls for d in rt.ARM_TABLE[:10]] == ["verdict"] * 10
+    assert {d.name for d in rt.ARM_TABLE if d.cls == "qualifier"} == {
+        "NEC-LM50", "NEC-L25", "NEC-L50", "NEC-L75", "SUF-LM50", "SUF-L25", "SUF-L50", "SUF-L75", "NEC-AMP", "NEC-DX", "SUF-DX",
+        "NEC-MD", "SUF-MD", "NEC-GRAD", "SUF-GRAD", "NEC-HREAD", "SUF-HREAD", "NEC-HOFF", "SUF-HOFF", "NEC-BREAD", "SUF-BREAD",
+        "NEC-BOFF", "SUF-BOFF"}
+    naive70 = {"ATTN": "L05.H07", "DLA": "L04.H01", "TOP": "L03.H04"}
+    s70 = rt.arm_schedule(model="p70", k=1, layer=3, n_layers=6, n_heads=8, read_set=("L03.H04",), naive=naive70)
+    assert len(s70) == 121  # TOP is in T: no arm of its own
+    assert "NEC-TOP@two" not in {arm.tag for arm in s70} and "NEC-ATTN@two" in {arm.tag for arm in s70}
+    full160 = rt.arm_schedule(model="p160", k=1, layer=5, n_layers=12, n_heads=12, read_set=("L05.H02",),
+                              naive={"ATTN": "L08.H01", "DLA": "L09.H00", "TOP": "L07.H03"})
+    assert len(full160) == 131 and not any("BREAD" in arm.tag for arm in full160)
+    assert sum(1 for arm in full160 if arm.tag.startswith("NEC-WS-")) == 11
+    dup = rt.arm_schedule(model="p160", k=1, layer=5, n_layers=12, n_heads=12, read_set=("L05.H02",),
+                          naive={"ATTN": "L08.H01", "DLA": "L08.H01", "TOP": None})
+    assert sum(1 for arm in dup if arm.naive) == 2  # DLA equals ATTN: de-duplicated
+    multi = rt.arm_schedule(model="p160", k=2, layer=11, n_layers=12, n_heads=12, read_set=("L11.H02", "L11.H05"), naive={})
+    tags = {arm.tag for arm in multi}
+    assert not tags & {"NEC-L25@two", "NEC-AMP@two", "NEC-MD@two", "NEC-NAT@two", "NEC-SITE@two"}  # k > 1; the last layer
+    assert {"NEC-DX@two", "NEC-HREAD@two", "NEC-PTX@two", "NEC-UP@two", "NEC-WPT@two"} <= tags
+    assert sum(1 for arm in multi if arm.tag.startswith("NEC-WS-")) == 10
+    first = rt.arm_schedule(model="p160", k=1, layer=0, n_layers=12, n_heads=12, read_set=("L00.H01",), naive={})
+    assert "NEC-UP@two" not in {arm.tag for arm in first}
+    assert [arm.tag for arm in s70][-10:] == [f"{name}@{cue}" for cue in ("three", "many") for name in rt.STRATUM_ARMS]
+    for arm in s70:
+        assert arm.prompt == ("ref" if arm.definition.prompt == "ref" else arm.cue)
+
+
+def _world(d: int = 48, n_heads: int = 12, layer: int = 5, k: int = 1, seed: int = 0):
+    """A synthetic frame: plain captures for every site an arm reads, and reads with ``k`` heads at ``layer``."""
+    generator = torch.Generator().manual_seed(seed)
+    frame = rt.pm.Frame("coordinated-adjective", "synthetic-frame", (1, 2, 3, 4, 5), (7,), {"sg": 581, "pl": 767},
+                        "A and B did {cue} x", "extension")
+    p_c, p_t = frame.p_c, frame.p_t
+    heads = [md1.head_label(layer, h) for h in range(n_heads)]
+    runs = {}
+    for prompt in ("ref", "two", "three", "many"):
+        slices = {}
+        for key in (f"RESID_PRE.L{layer}", f"RESID_PRE.L{layer - 1}", f"RESID_POST.L{layer}", "RESID_PRE.L2"):
+            for position in (p_c - 1, p_c, p_t):
+                slices[f"{key}@{position}"] = torch.randn(1, 1, d, generator=generator).float()
+        for label in heads:
+            slices[f"{label}@{p_t}"] = torch.randn(1, 1, 1, d, generator=generator).float()
+        pattern = torch.rand(1, n_heads, 1, p_t + 1, generator=generator)
+        slices[f"ATTN_PATTERN.L{layer}@{p_t}"] = (pattern / pattern.sum(-1, keepdim=True)).float()
+        runs[prompt] = slices
+    state = rt.PlainState(frame, runs)
+    covectors = [rt.centre(torch.randn(d, generator=generator, dtype=torch.float64)) for _ in range(k)]
+    axes = [md1.unit(torch.randn(d, generator=generator, dtype=torch.float64)) for _ in range(k)]
+    primary = rt.ReadSpace.from_covectors(covectors, axes)
+    held = rt.ReadSpace.from_covectors([rt.centre(torch.randn(d, generator=generator, dtype=torch.float64)) for _ in range(k)], axes)
+    reads = rt.ModelReads("p160", layer, tuple(heads[:k]), primary, held, primary, "md1")
+    names = ["MD", "PC1", "LDA", "GRAD", "DORM", "NAT"] + [f"W-{label}" for label in heads[k:]]
+    directions = {name: rt.unit(rt.centre(torch.randn(d, generator=generator, dtype=torch.float64))) for name in names}
+    covs = {f"WS-{label}": rt.centre(torch.randn(d, generator=generator, dtype=torch.float64)) for label in heads[k:]}
+    naive = {"ATTN": (2, rt.centre(torch.randn(d, generator=generator, dtype=torch.float64)))}
+    return state, reads, rt.FrozenDirections(directions, covs, naive)
+
+
+def test_every_arm_of_a_schedule_builds_and_its_g2_is_exact_when_the_edit_lands():
+    state, reads, directions = _world()
+    schedule = rt.arm_schedule(model="p160", k=1, layer=5, n_layers=12, n_heads=12, read_set=reads.read_set, naive={"ATTN": "L02.H00"})
+    head_weights = {label: _fake_head_weights(48, seed=i) for i, label in enumerate(reads.read_set)}
+    gamma_eps = (torch.ones(48, dtype=torch.float64), 1e-5)
+    dependencies = {f"NEC-READ@{cue}": state.runs[cue] for cue in ("two",)} | {"SUF-READ@two": state.runs["ref"]}
+    for arm in schedule:
+        plan = rt.arm_edit(arm, state, reads, directions, model_tag="p160", head_weights=head_weights, dependencies=dependencies,
+                           gamma_eps=gamma_eps, fp_target=0.5)
+        if plan.site is not None and plan.kind not in ("identity",):
+            after = plan.replacements[plan.site]
+            values = rt.g2_values_102(plan, after, reads)
+            assert values["edit_max_abs_error"] < 1e-5, arm.tag
+            assert values.get("direction_error", 0.0) < 1e-6, arm.tag
+        for (key, _), tensor in plan.replacements.items():
+            assert tensor.dtype == torch.float32 and key in {k.split("@")[0] for k in state.runs[arm.prompt]}, arm.tag
+
+
+def _fake_head_weights(d: int, seed: int):
+    generator = torch.Generator().manual_seed(100 + seed)
+    return rt.ht.HeadWeights(5, 0, torch.rand(d, generator=generator, dtype=torch.float64) + 0.5,
+                             torch.zeros(d, dtype=torch.float64), 1e-5, torch.randn(d, 4, generator=generator, dtype=torch.float64),
+                             torch.zeros(4, dtype=torch.float64), torch.randn(4, d, generator=generator, dtype=torch.float64))
+
+
+def test_the_read_edits_set_the_read_coordinate_and_the_controls_leave_it():
+    state, reads, directions = _world()
+    by_tag = {arm.tag: arm for arm in rt.arm_schedule(model="p160", k=1, layer=5, n_layers=12, n_heads=12, read_set=reads.read_set,
+                                                      naive={})}
+    w = reads.primary.w_c
+    x_ref, x_pl = state.vector("ref", "RESID_PRE.L5", "p_c"), state.vector("two", "RESID_PRE.L5", "p_c")
+    def edited(tag):
+        plan = rt.arm_edit(by_tag[tag], state, reads, directions, model_tag="p160")
+        return plan, plan.replacements[plan.site].double().reshape(-1)
+    _, x = edited("NEC-READ@two")
+    assert float(x @ w) == pytest.approx(float(x_ref @ w), abs=1e-4)
+    _, x = edited("SUF-READ@two")
+    assert float(x @ w) == pytest.approx(float(x_pl @ w), abs=1e-4)
+    plan, x = edited("NEC-OFF@two")
+    assert float(x @ w) == pytest.approx(float(x_pl @ w), abs=1e-4)
+    pair = rt.pair_geometry(x_ref, x_pl, reads.primary)
+    assert float(torch.linalg.vector_norm(rt.centre(x - x_pl))) == pytest.approx(pair.s, rel=1e-5)
+    for tag, q in (("NEC-L25@two", 0.25), ("NEC-L50@two", 0.5), ("NEC-LM50@two", -0.5), ("SUF-L75@two", 0.75)):
+        plan, x = edited(tag)
+        values = rt.g2_values_102(plan, plan.replacements[plan.site], reads, pair)
+        assert values["rho"] == pytest.approx(q, abs=1e-5), tag
+    plan, _ = edited("NEC-DX@two")
+    assert rt.g2_values_102(plan, plan.replacements[plan.site], reads, pair)["rho"] == pytest.approx(abs(float(pair.dx_hat @ reads.primary.w_hat)), abs=1e-5)
+    plan, x = edited("NEC-PTX@two")
+    assert plan.site == ("RESID_PRE.L5", state.frame.p_t) and plan.clamped == reads.read_set
+    write = reads.primary.write_basis()
+    assert float((write @ rt.centre(plan.edit)).abs().max()) < 1e-10
+    assert float(torch.linalg.vector_norm(plan.edit)) == pytest.approx(pair.s, rel=1e-12)
+    clamp_key = (reads.read_set[0], state.frame.p_t)
+    assert torch.equal(plan.replacements[clamp_key], state.raw("two", reads.read_set[0], "p_t"))
+    plan, _ = edited("PC-SWAP-PL@two")
+    assert torch.equal(plan.replacements[plan.site], state.raw("ref", "RESID_PRE.L5", "p_c"))
+    plan, _ = edited("NOOP@two")
+    assert torch.equal(plan.replacements[plan.site], state.raw("two", "RESID_PRE.L5", "p_c"))
+    plan, x = edited("NEC-SITE@two")
+    assert plan.site == ("RESID_POST.L5", state.frame.p_c)
+    plan, x = edited("NEC-UP@two")
+    assert plan.site == ("RESID_PRE.L4", state.frame.p_c)
+    plan, x = edited("NEC-PREV@two")
+    assert plan.site == ("RESID_PRE.L5", state.frame.p_c - 1)
+
+
+def test_the_swap_baselines_and_the_footprint_match():
+    state, reads, directions = _world()
+    schedule = rt.arm_schedule(model="p160", k=1, layer=5, n_layers=12, n_heads=12, read_set=reads.read_set, naive={"ATTN": "L02.H00"})
+    by_tag = {arm.tag: arm for arm in schedule}
+    x_ref, x_pl = state.vector("ref", "RESID_PRE.L5", "p_c"), state.vector("two", "RESID_PRE.L5", "p_c")
+    other = schedule[[arm.tag for arm in schedule].index(next(t for t in by_tag if t.startswith("NEC-WS-")))]
+    plan = rt.arm_edit(other, state, reads, directions, model_tag="p160")
+    covector = directions.covectors[f"WS-{other.head}"]
+    x = plan.replacements[plan.site].double().reshape(-1)
+    assert float(x @ covector) == pytest.approx(float(x_ref @ covector), abs=1e-4)  # the other head's coordinate swapped
+    plan = rt.arm_edit(by_tag["NEC-ATTN@two"], state, reads, directions, model_tag="p160")
+    layer, cov = directions.naive_reads["ATTN"]
+    assert plan.site == (f"RESID_PRE.L{layer}", state.frame.p_c)
+    x = plan.replacements[plan.site].double().reshape(-1)
+    assert float(x @ cov) == pytest.approx(float(state.vector("ref", "RESID_PRE.L2", "p_c") @ cov), abs=1e-4)
+    plan = rt.arm_edit(by_tag["NEC-IX-MD@two"], state, reads, directions, model_tag="p160")
+    u = directions.directions["MD"]
+    x = plan.replacements[plan.site].double().reshape(-1)
+    assert float(rt.centre(x) @ u) == pytest.approx(float(rt.centre(x_ref) @ u), abs=1e-4)  # interchange along u
+    gamma = torch.rand(48, dtype=torch.float64, generator=torch.Generator().manual_seed(9)) + 0.5
+    plan = rt.arm_edit(by_tag["NEC-DX-FP@two"], state, reads, directions, model_tag="p160", gamma_eps=(gamma, 1e-5), fp_target=0.7)
+    x = plan.replacements[plan.site].double().reshape(-1)
+    sigma = math.sqrt(float((rt.centre(x) ** 2).mean()) + 1e-5)
+    assert float(torch.linalg.vector_norm(gamma * plan.edit)) / sigma == pytest.approx(0.7, rel=1e-5)
+
+
+def test_the_footprint_root_is_the_smallest_positive_and_void_without_one():
+    base = torch.tensor([1.0, -1.0, 0.5, -0.5], dtype=torch.float64)
+    u = rt.unit(rt.centre(torch.tensor([1.0, 1.0, -1.0, -1.0], dtype=torch.float64)))
+    gamma = torch.ones(4, dtype=torch.float64)
+    t = rt.footprint_length(base, u, gamma, 1e-5, 0.5, -1.0)
+    sigma = math.sqrt(float((rt.centre(base - t * u) ** 2).mean()) + 1e-5)
+    assert t > 0 and t * float(torch.linalg.vector_norm(gamma * u)) / sigma == pytest.approx(0.5, rel=1e-9)
+    assert rt.footprint_length(base, u, gamma, 1e-5, 10.0, 1.0) is None  # a footprint the direction cannot reach
+
+
+def test_reads_round_trip_with_digests_and_011s_read_is_c004s(tmp_path):
+    state, reads, _ = _world(k=2)
+    record = rt.space_to_json(reads.primary)
+    again = rt.space_from_json(record)
+    assert torch.equal(again.basis, reads.primary.basis)
+    record["covector_digests"][0] = "0" * 64
+    with pytest.raises(rt.PhaseError):
+        rt.space_from_json(record)
+    lock = {"read_weight": [1.0, 2.0, 3.0], "axes_vectors": {"T": [0.0, 1.0, 0.0]}}
+    with pytest.raises(rt.PhaseError):
+        rt.space_from_lock_011(lock)  # not 101's w_c

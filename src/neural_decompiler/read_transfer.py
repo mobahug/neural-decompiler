@@ -287,7 +287,7 @@ class ReadSpace:
 
     @classmethod
     def from_covectors(cls, covectors: Sequence[torch.Tensor], write_axes: Sequence[torch.Tensor]) -> "ReadSpace":
-        rows = torch.stack([centre(vector) for vector in covectors])
+        rows = torch.stack([vector.double() for vector in covectors])  # kept bit for bit: the digests bind these exact values
         if any(abs(float(row.mean())) > 1e-12 for row in rows):
             raise ValueError("read covectors must be centred")
         return cls(rows, md1.orthonormal_span(list(rows)), torch.stack([vector.double() for vector in write_axes]))
@@ -377,3 +377,478 @@ def iso_direction(model_tag: str, frame_id: str, j: int, space: ReadSpace) -> to
     ones = torch.full((d,), 1.0 / math.sqrt(d), dtype=torch.float64)
     tag = ISO_TAG.format(model=model_tag, frame_id=frame_id, j=int(j))
     return cr.unit(cr.project_off(cr.sha_gaussians(tag, d), (ones, *list(space.basis))))
+
+
+# ---------------------------------------------------------------------------
+# Each model's reads (plan § Each model's reads; review B1).
+
+W_C_101_SHA256 = "253a4733d71243bb003c320cfe7fe0b183149294caee7bb2451c1be7c7a08bd8"  # 101's lock: rc.tensor_digest(w_c)
+D_T_101_SHA256 = "ec1c0dfb8224b95a3666ece3f93b89c7d24889e1d99851f6027525215fcae81d"  # 101's lock: rc.tensor_digest(d̂_T)
+
+
+@dataclass(frozen=True)
+class ModelReads:
+    """One model's reads: the primary read (C004's for 70M, MD-1's for 160M), the held-out read and, for 70M, the positive
+    control (MD-1's 70M read)."""
+
+    model: str
+    layer: int  # L*
+    read_set: tuple[str, ...]  # T, canonical labels
+    primary: ReadSpace
+    held_out: ReadSpace
+    positive_control: ReadSpace | None
+    primary_source: str  # "lock_011" or "md1"
+
+    @property
+    def k(self) -> int:
+        return self.primary.k
+
+
+def space_to_json(space: ReadSpace) -> dict[str, Any]:
+    """A read space as float64 lists with digests (records, the lock)."""
+    return {"covectors": [row.tolist() for row in space.covectors], "write_axes": [row.tolist() for row in space.write_axes],
+            "covector_digests": [rc.tensor_digest(row) for row in space.covectors],
+            "write_axis_digests": [rc.tensor_digest(row) for row in space.write_axes], "basis_digest": rc.tensor_digest(space.basis)}
+
+
+def space_from_json(record: Mapping[str, Any]) -> ReadSpace:
+    """The inverse of ``space_to_json``; refuses a record whose digests do not reproduce."""
+    covectors = [torch.tensor(row, dtype=torch.float64) for row in record["covectors"]]
+    axes = [torch.tensor(row, dtype=torch.float64) for row in record["write_axes"]]
+    if [rc.tensor_digest(row) for row in covectors] != list(record["covector_digests"]) or \
+            [rc.tensor_digest(row) for row in axes] != list(record["write_axis_digests"]):
+        raise PhaseError("a read space's vectors do not reproduce their digests")
+    space = ReadSpace.from_covectors(covectors, axes)
+    if rc.tensor_digest(space.basis) != record["basis_digest"]:
+        raise PhaseError("a read space's basis does not reproduce its digest")
+    return space
+
+
+def space_from_lock_011(lock_011: Mapping[str, Any]) -> ReadSpace:
+    """C004's variable (70M's primary read): 011's ``w_c`` and ``d̂_T``, through ``ri.read_geometry``; both must equal
+    101's lock digests (G1)."""
+    geometry = ri.read_geometry(lock_011)
+    if rc.tensor_digest(geometry.w_c) != W_C_101_SHA256 or rc.tensor_digest(geometry.d_T) != D_T_101_SHA256:
+        raise PhaseError("011's read does not reproduce 101's locked w_c and d̂_T digests")
+    return ReadSpace.from_covectors([geometry.w_c], [geometry.d_T])
+
+
+def g1_space(model: Any, space: ReadSpace, layer: int, read_set: Sequence[str]) -> dict[str, float]:
+    """G1 for one read space: every covector recomputed from the model's weights and its write axis within 1e-9; the
+    basis orthonormal within 1e-12 (float64)."""
+    worst = 0.0
+    for covector, axis, label in zip(space.covectors, space.write_axes, read_set):
+        head_layer, head = md1.label_parts(label)
+        if head_layer != int(layer):
+            raise PhaseError(f"{label} is not a head of layer {layer}")
+        weights = ht.HeadWeights.from_model(model, head_layer, head)
+        recomputed = md1.read_covector(weights.ln_w, weights.W_V, weights.W_O, axis)
+        worst = max(worst, float((recomputed - covector).abs().max()))
+    gram = space.basis @ space.basis.T
+    orthonormality = float((gram - torch.eye(space.k, dtype=torch.float64)).abs().max())
+    return {"weights_max_abs": worst, "orthonormality_max_abs": orthonormality,
+            "passes": worst <= TOLERANCES_70M["G1_weights"] and orthonormality <= TOLERANCES_70M["G1_unit"]}
+
+
+# ---------------------------------------------------------------------------
+# The literal arm table (plan § The arm tables; review S7). Sites: "pre" = RESID_PRE.L*, "pre-1" = RESID_PRE.(L*−1),
+# "post" = RESID_POST.L*, "pre-naive" = the naive head's own layer input, "heads" = T's results. Positions: "p_c", "p_t",
+# "p_c-1". ``k1`` marks the arms that exist only when T has one head; ``condition`` the arms that exist only sometimes.
+
+
+@dataclass(frozen=True)
+class ArmDef:
+    name: str
+    prompt: str  # "cue" (the cue's prompt) or "ref"
+    site: str | None
+    position: str | None
+    edit: str
+    cls: str  # "verdict", "qualifier" or "secondary"
+    families: tuple[str, ...]
+    k1: bool = False
+    condition: str | None = None
+    clamp: bool = False
+
+
+def _pair(name: str, nec_edit: str, suf_edit: str, cls: str, families: tuple[str, ...], *, site: str = "pre", position: str = "p_c",
+          k1: bool = False, condition: str | None = None, clamp: bool = False) -> tuple[ArmDef, ArmDef]:
+    return (ArmDef(f"NEC-{name}", "cue", site, position, nec_edit, cls, families, k1, condition, clamp),
+            ArmDef(f"SUF-{name}", "ref", site, position, suf_edit, cls, families, k1, condition, clamp))
+
+
+ARM_TABLE: tuple[ArmDef, ...] = (
+    ArmDef("REF", "ref", None, None, "none", "verdict", ("references",)),
+    ArmDef("PL", "cue", None, None, "none", "verdict", ("references",)),
+    ArmDef("NOOP", "cue", "pre", "p_c", "identity", "verdict", ("G3",)),
+    *_pair("READ", "-R", "+R", "verdict", ("R", "I", "M")),
+    *_pair("OFF", "-s*u_off", "+s*u_off", "verdict", ("R", "I")),
+    *_pair("PTX", "-R_tilde", "+R_tilde", "verdict", ("position",), position="p_t", clamp=True),
+    ArmDef("SUF-NEG", "ref", "pre", "p_c", "-R", "verdict", ("direction", "PS", "PT")),
+    ArmDef("NEC-LM50", "cue", "pre", "p_c", "-q*R:-0.5", "qualifier", ("PS", "PT"), k1=True),
+    ArmDef("NEC-L25", "cue", "pre", "p_c", "-q*R:0.25", "qualifier", ("PS", "PT"), k1=True),
+    ArmDef("NEC-L50", "cue", "pre", "p_c", "-q*R:0.5", "qualifier", ("PS", "PT"), k1=True),
+    ArmDef("NEC-L75", "cue", "pre", "p_c", "-q*R:0.75", "qualifier", ("PS", "PT"), k1=True),
+    ArmDef("SUF-LM50", "ref", "pre", "p_c", "+q*R:-0.5", "qualifier", ("PS", "PT"), k1=True),
+    ArmDef("SUF-L25", "ref", "pre", "p_c", "+q*R:0.25", "qualifier", ("PS", "PT"), k1=True),
+    ArmDef("SUF-L50", "ref", "pre", "p_c", "+q*R:0.5", "qualifier", ("PS", "PT"), k1=True),
+    ArmDef("SUF-L75", "ref", "pre", "p_c", "+q*R:0.75", "qualifier", ("PS", "PT"), k1=True),
+    ArmDef("NEC-AMP", "cue", "pre", "p_c", "+R", "qualifier", ("PS", "PT"), k1=True),
+    *_pair("DX", "-s*u:DX", "+s*u:DX", "qualifier", ("B", "PS", "PT")),
+    *_pair("MD", "-s*u:MD", "+s*u:MD", "qualifier", ("PS", "PT"), k1=True),
+    *_pair("GRAD", "-s*u:GRAD", "+s*u:GRAD", "qualifier", ("PS", "PT"), k1=True),
+    *_pair("HREAD", "-R:held_out", "+R:held_out", "qualifier", ("H",)),
+    *_pair("HOFF", "-s*u_off:held_out", "+s*u_off:held_out", "qualifier", ("H",)),
+    *_pair("BREAD", "-R:positive_control", "+R:positive_control", "qualifier", ("PC",), condition="p70"),
+    *_pair("BOFF", "-s*u_off:positive_control", "+s*u_off:positive_control", "qualifier", ("PC",), condition="p70"),
+    *_pair("PT", "-R", "+R", "secondary", ("8.9",), position="p_t"),
+    *_pair("ABH-PT", "-R", "+R", "secondary", ("8.9",), position="p_t", clamp=True),
+    *_pair("WPT", "-P_W*R", "+P_W*R", "secondary", ("8.9",), site="post", position="p_t"),
+    ArmDef("PC-SWAP-PL", "cue", "pre", "p_c", "swap", "secondary", ()),
+    ArmDef("PC-SWAP-REF", "ref", "pre", "p_c", "swap", "secondary", ()),
+    *_pair("PC1", "-s*u:PC1", "+s*u:PC1", "secondary", ("8.9",)),
+    *_pair("LDA", "-s*u:LDA", "+s*u:LDA", "secondary", ("8.9",)),
+    *_pair("IX-MD", "-ix:MD", "+ix:MD", "secondary", ("8.9",)),
+    *_pair("IX-PC1", "-ix:PC1", "+ix:PC1", "secondary", ("8.9",)),
+    *_pair("IX-LDA", "-ix:LDA", "+ix:LDA", "secondary", ("8.9",)),
+    *_pair("IX-GRAD", "-ix:GRAD", "+ix:GRAD", "secondary", ("8.9",)),
+    *_pair("DX-FP", "-fp:DX", "+fp:DX", "secondary", ("8.9",)),
+    *_pair("NAT", "-nat", "+nat", "secondary", ("PS-secondary",), k1=True),
+    *_pair("DORM", "-s*u:DORM", "+s*u:DORM", "secondary", ("PS-secondary",), k1=True),
+    *(arm for j in range(1, K_ISO + 1) for arm in _pair(f"ISO-{j}", f"-s*u:ISO-{j}", f"+s*u:ISO-{j}", "secondary", ("PS-secondary",))),
+    # Expanded per other head of L* by ``arm_schedule``: NEC/SUF-W-{label} (equal length) and NEC-WS-{label} (the swap).
+    *_pair("W-{h}", "-s*u:W-{h}", "+s*u:W-{h}", "secondary", ("8.9",), condition="other-heads"),
+    ArmDef("NEC-WS-{h}", "cue", "pre", "p_c", "-swap:W-{h}", "secondary", ("8.9",), condition="other-heads"),
+    # Expanded per distinct naive head outside T.
+    *_pair("{naive}", "-swap:{naive}", "+swap:{naive}", "secondary", ("8.9",), site="pre-naive", condition="naive"),
+    ArmDef("HEAD-NEC", "cue", "heads", "p_t", "head-from:NEC-READ", "secondary", ("head-share",)),
+    ArmDef("HEAD-SUF", "ref", "heads", "p_t", "head-from:SUF-READ", "secondary", ("head-share",)),
+    ArmDef("HEAD-NEC-V", "cue", "heads", "p_t", "head-value:-R", "secondary", ("head-share",)),
+    ArmDef("HEAD-SUF-V", "ref", "heads", "p_t", "head-value:+R", "secondary", ("head-share",)),
+    *_pair("ABH", "-R", "+R", "secondary", ("other-readers",), clamp=True),
+    *_pair("SITE", "-R", "+R", "secondary", ("layer-control",), site="post", condition="not-last-layer"),
+    *_pair("PREV", "-R", "+R", "secondary", ("attention-gain",), position="p_c-1"),
+    ArmDef("NEC-UP", "cue", "pre-1", "p_c", "-R", "secondary", ("mediation",), condition="not-first-layer"),
+)
+STRATUM_ARMS = ("PL", "NEC-READ", "SUF-READ", "NEC-OFF", "SUF-OFF")
+NAIVE_NAMES = ("ATTN", "DLA", "TOP")
+
+
+@dataclass(frozen=True)
+class Arm:
+    """One concrete arm of a model's schedule."""
+
+    name: str
+    cue: str  # "two", "three" or "many"
+    definition: ArmDef
+    head: str | None = None  # W^h's head, or the naive head's
+    naive: str | None = None  # "ATTN", "DLA" or "TOP"
+
+    @property
+    def tag(self) -> str:
+        return f"{self.name}@{self.cue}"
+
+    @property
+    def prompt(self) -> str:
+        return "ref" if self.definition.prompt == "ref" else self.cue
+
+    @property
+    def cls(self) -> str:
+        return self.definition.cls
+
+
+def arm_schedule(*, model: str, k: int, layer: int, n_layers: int, n_heads: int, read_set: Sequence[str],
+                 naive: Mapping[str, str | None]) -> tuple[Arm, ...]:
+    """A model's runs per frame, in order: the ``two`` arms of ``ARM_TABLE`` (k-filtered, conditions resolved, W^h over
+    the other heads of ``L*`` in canonical order, the naive heads de-duplicated against ``T`` and each other), then the
+    stratum arms for ``three`` and ``many``."""
+    others = [label for label in md1.heads_of_layer(layer, n_heads) if label not in set(read_set)]
+    seen: set[str] = set(read_set)
+    naive_heads: list[tuple[str, str]] = []
+    for name in NAIVE_NAMES:
+        label = naive.get(name)
+        if label is not None and label not in seen:
+            naive_heads.append((name, label))
+            seen.add(label)
+    arms: list[Arm] = []
+    for definition in ARM_TABLE:
+        if definition.k1 and k != 1:
+            continue
+        condition = definition.condition
+        if condition == "p70" and model != "p70":
+            continue
+        if condition == "not-last-layer" and layer >= n_layers - 1:
+            continue
+        if condition == "not-first-layer" and layer < 1:
+            continue
+        if condition == "other-heads":
+            for label in others:
+                arms.append(Arm(definition.name.replace("{h}", label), "two", definition, head=label))
+            continue
+        if condition == "naive":
+            for name, label in naive_heads:
+                arms.append(Arm(definition.name.replace("{naive}", name), "two", definition, head=label, naive=name))
+            continue
+        arms.append(Arm(definition.name, "two", definition))
+    by_name = {definition.name: definition for definition in ARM_TABLE}
+    for cue in ("three", "many"):
+        for name in STRATUM_ARMS:
+            arms.append(Arm(name, cue, by_name[name]))
+    tags = [arm.tag for arm in arms]
+    if len(set(tags)) != len(tags):
+        raise ValueError("duplicate arm tags in a schedule")
+    return tuple(arms)
+
+
+# ---------------------------------------------------------------------------
+# Every arm's edit (plan computation 6): one function, driven by the arm table.
+
+POSITION_NAMES = ("p_c", "p_t", "p_c-1")
+
+
+@dataclass(frozen=True)
+class PlainState:
+    """A frame's plain captures: per prompt label (``ref``, ``two``, ``three``, ``many``), the captured slices
+    (``"KEY@POS"`` → the float32 tensor as captured)."""
+
+    frame: pm.Frame
+    runs: Mapping[str, Mapping[str, torch.Tensor]]
+
+    def position(self, name: str) -> int:
+        return {"p_c": self.frame.p_c, "p_t": self.frame.p_t, "p_c-1": self.frame.p_c - 1}[name]
+
+    def raw(self, prompt: str, key: str, position: str) -> torch.Tensor:
+        return self.runs[prompt][f"{key}@{self.position(position)}"]
+
+    def vector(self, prompt: str, key: str, position: str) -> torch.Tensor:
+        return self.raw(prompt, key, position).double().reshape(-1)
+
+
+@dataclass(frozen=True)
+class FrozenDirections:
+    """The directions frozen at calibration (design §7): unit, centred, oriented ``directions`` (MD, PC1, LDA, GRAD, NAT,
+    DORM, ``W-{label}``), the other heads' centred covectors (``WS-{label}``), and the naive heads' reads
+    (``ATTN``/``DLA``/``TOP`` → (layer, centred covector))."""
+
+    directions: Mapping[str, torch.Tensor]
+    covectors: Mapping[str, torch.Tensor]
+    naive_reads: Mapping[str, tuple[int, torch.Tensor]]
+
+
+@dataclass(frozen=True)
+class EditPlan:
+    """What one arm replaces, and what G2 checks: ``replacements`` maps ``(site_key, position_index)`` to the float32
+    tensor of the captured shape; ``edit`` is the intended float64 change at ``site`` (``None`` for NOOP, PC-SWAP and the
+    head arms), added to ``base``."""
+
+    arm: Arm
+    replacements: Mapping[tuple[str, int], torch.Tensor]
+    site: tuple[str, int] | None
+    base: torch.Tensor | None
+    edit: torch.Tensor | None
+    kind: str  # "identity", "swap", "read", "orthogonal", "along", "head"
+    direction: torch.Tensor | None  # the unit direction of an "along" edit
+    space_name: str  # "primary", "held_out" or "positive_control"
+    clamped: tuple[str, ...] = ()
+
+
+def attention_rows(state: PlainState, prompt: str, layer: int) -> torch.Tensor:
+    """``[n_heads, n_keys]``: every head's attention row at ``p_t`` (``pm.PromptRun.vector``'s squeeze of the captured
+    ``[1, n_heads, 1, n_keys]`` pattern)."""
+    return state.raw(prompt, f"ATTN_PATTERN.L{layer}", "p_t").double().squeeze(0).squeeze(1)
+
+
+def _site_key(site: str, layer: int, naive_layer: int | None = None) -> str:
+    if site == "pre":
+        return f"RESID_PRE.L{layer}"
+    if site == "pre-1":
+        return f"RESID_PRE.L{layer - 1}"
+    if site == "post":
+        return f"RESID_POST.L{layer}"
+    if site == "pre-naive":
+        if naive_layer is None:
+            raise ValueError("a naive arm needs its head's layer")
+        return f"RESID_PRE.L{naive_layer}"
+    raise ValueError(f"no residual site {site!r}")
+
+
+def _space(reads: ModelReads, name: str) -> ReadSpace:
+    space = {"primary": reads.primary, "held_out": reads.held_out, "positive_control": reads.positive_control}[name]
+    if space is None:
+        raise ValueError(f"{reads.model} has no {name} read")
+    return space
+
+
+def _as_replacement(vector: torch.Tensor, like: torch.Tensor) -> torch.Tensor:
+    return vector.to(torch.float32).reshape(like.shape)
+
+
+def footprint_length(base: torch.Tensor, direction: torch.Tensor, gamma: torch.Tensor, eps: float, target: float, sign: float) -> float | None:
+    """DX-FP's length (plan § Statistics, definitions): the smallest positive ``t`` with ``‖γ ⊙ (t·u)‖/σ(x + sign·t·u) =
+    target``, ``σ²`` LayerNorm's population variance plus ``eps``; ``None`` (the arm is void) without a positive root."""
+    x_c = centre(base)
+    u = direction.double()
+    d = float(u.numel())
+    g2 = float(torch.linalg.vector_norm(gamma.double() * u) ** 2)
+    t2 = target * target
+    a = g2 - t2 * float(u @ u) / d
+    b = -2.0 * t2 * sign * float(x_c @ u) / d
+    c = -t2 * (float(x_c @ x_c) / d + float(eps))
+    if a == 0.0:
+        roots = [-c / b] if b != 0.0 else []
+    else:
+        disc = b * b - 4.0 * a * c
+        if disc < 0.0:
+            return None
+        root = math.sqrt(disc)
+        roots = [(-b - root) / (2.0 * a), (-b + root) / (2.0 * a)]
+    positive = sorted(value for value in roots if value > 0.0 and math.isfinite(value))
+    return positive[0] if positive else None
+
+
+def arm_edit(arm: Arm, state: PlainState, reads: ModelReads, directions: FrozenDirections, *, model_tag: str,
+             head_weights: Mapping[str, ht.HeadWeights] | None = None,
+             dependencies: Mapping[str, Mapping[str, torch.Tensor]] | None = None, gamma_eps: tuple[torch.Tensor, float] | None = None,
+             fp_target: float | None = None) -> EditPlan:
+    """The replacement(s) of one arm in one frame (plan computation 6; design §6). ``head_weights`` maps each head of ``T``
+    to its ``HeadWeights`` (the -V variants); ``dependencies`` maps an arm tag to its captured slices (the HEAD arms use the
+    READ runs' head results); ``gamma_eps`` and ``fp_target`` serve DX-FP (the edited block's attention-LN gain and eps,
+    and READ's footprint)."""
+    definition = arm.definition
+    edit_name = definition.edit
+    prompt = arm.prompt
+    other_prompt = "ref" if prompt != "ref" else arm.cue
+    layer = reads.layer
+    if edit_name == "none":
+        return EditPlan(arm, {}, None, None, None, "identity", None, "primary")
+
+    space_name = "primary"
+    for suffix in ("held_out", "positive_control"):
+        if edit_name.endswith(f":{suffix}"):
+            space_name, edit_name = suffix, edit_name.rsplit(":", 1)[0]
+    space = _space(reads, space_name)
+    pair = pair_geometry(state.vector("ref", f"RESID_PRE.L{layer}", "p_c"), state.vector(arm.cue, f"RESID_PRE.L{layer}", "p_c"), space)
+    sign = -1.0 if edit_name.startswith("-") else 1.0
+
+    if definition.site == "heads":
+        if edit_name.startswith("head-from:"):
+            source = dependencies[f"{edit_name.split(':', 1)[1]}@{arm.cue}"] if dependencies else None
+            if source is None:
+                raise ValueError(f"{arm.tag} needs the captures of its READ run")
+            replacements = {(label, state.frame.p_t): source[f"{label}@{state.frame.p_t}"] for label in reads.read_set}
+            return EditPlan(arm, replacements, None, None, None, "head", None, space_name)
+        if edit_name.startswith("head-value:"):
+            if head_weights is None:
+                raise ValueError(f"{arm.tag} needs the read heads' weights")
+            e = (-1.0 if edit_name.endswith("-R") else 1.0) * pair.read
+            x = state.vector(prompt, f"RESID_PRE.L{layer}", "p_c")
+            rows = attention_rows(state, prompt, layer)
+            replacements = {}
+            for label in reads.read_set:
+                weights = head_weights[label]
+                _, head = md1.label_parts(label)
+                attention = float(rows[head, state.frame.p_c])
+                delta = attention * ((weights.normalize(x + e) - weights.normalize(x)) @ weights.W_V @ weights.W_O)
+                captured = state.raw(prompt, label, "p_t")
+                replacements[(label, state.frame.p_t)] = _as_replacement(captured.double().reshape(-1) + delta, captured)
+            return EditPlan(arm, replacements, None, None, None, "head", None, space_name)
+        raise ValueError(f"unknown head edit {edit_name!r}")
+
+    naive_layer, naive_covector = (None, None)
+    if definition.site == "pre-naive":
+        naive_layer, naive_covector = directions.naive_reads[arm.naive]
+    key = _site_key(definition.site, layer, naive_layer)
+    position = state.position(definition.position)
+    captured = state.raw(prompt, key, definition.position)
+    base = captured.double().reshape(-1)
+
+    def done(edit: torch.Tensor, kind: str, direction: torch.Tensor | None = None) -> EditPlan:
+        replacements = {(key, position): _as_replacement(base + edit, captured)}
+        clamped: tuple[str, ...] = ()
+        if definition.clamp:
+            for label in reads.read_set:
+                replacements[(label, state.frame.p_t)] = state.raw(prompt, label, "p_t")
+            clamped = tuple(reads.read_set)
+        return EditPlan(arm, replacements, (key, position), base, edit, kind, direction, space_name, clamped)
+
+    if edit_name == "identity":
+        return EditPlan(arm, {(key, position): captured}, (key, position), base, None, "identity", None, space_name)
+    if edit_name == "swap":
+        other = state.raw(other_prompt, key, definition.position)
+        return EditPlan(arm, {(key, position): other}, (key, position), base, other.double().reshape(-1) - base, "swap", None, space_name)
+    if edit_name in ("-R", "+R"):
+        return done(sign * pair.read, "read")
+    if edit_name in ("-s*u_off", "+s*u_off"):
+        return done(sign * pair.s * pair.u_off, "orthogonal", pair.u_off)
+    if edit_name in ("-R_tilde", "+R_tilde"):
+        return done(sign * pair.read_perp_scaled, "along", unit(pair.read_perp_scaled))
+    if edit_name.startswith(("-q*R:", "+q*R:")):
+        return done(sign * float(edit_name.split(":", 1)[1]) * pair.read, "read")
+    if edit_name in ("-P_W*R", "+P_W*R"):
+        projected = projector(space.write_basis()) @ pair.read
+        return done(sign * projected, "along", unit(projected))
+    if edit_name in ("-nat", "+nat"):
+        w_nat = directions.directions["NAT"]
+        return done(sign * (float(pair.dr) / float(w_nat @ space.w_c)) * w_nat, "along", w_nat)
+    name = edit_name.split(":", 1)[1] if ":" in edit_name else ""
+    if arm.head is not None:
+        name = name.replace("{h}", arm.head)
+    if arm.naive is not None:
+        name = name.replace("{naive}", arm.naive)
+    if edit_name.startswith(("-s*u:", "+s*u:")):
+        if name == "DX":
+            direction = pair.dx_hat
+        elif name.startswith("ISO-"):
+            direction = iso_direction(model_tag, state.frame.frame_id, int(name.split("-", 1)[1]), reads.primary)
+        else:
+            direction = directions.directions[name]
+        kind = "orthogonal" if name.startswith("ISO-") else "along"
+        return done(sign * pair.s * direction, kind, direction)
+    if edit_name.startswith(("-ix:", "+ix:")):
+        direction = directions.directions[name]
+        return done(sign * float(centre(pair.dx) @ direction) * direction, "along", direction)
+    if edit_name.startswith(("-fp:", "+fp:")):
+        if gamma_eps is None or fp_target is None:
+            raise ValueError(f"{arm.tag} needs the edited block's LayerNorm and READ's footprint")
+        length = footprint_length(base, pair.dx_hat, gamma_eps[0], gamma_eps[1], fp_target, sign)
+        if length is None:
+            raise ValueError(f"{arm.tag}: no positive footprint-matched length (the arm is void)")
+        return done(sign * length * pair.dx_hat, "along", pair.dx_hat)
+    if edit_name.startswith(("-swap:", "+swap:")):
+        if definition.site == "pre-naive":
+            covector = naive_covector
+            dx = state.vector(arm.cue, key, "p_c") - state.vector("ref", key, "p_c")
+        else:
+            covector = directions.covectors[name.replace("W-", "WS-")]
+            dx = pair.dx
+        coefficient = float(dx @ covector) / float(covector @ covector)
+        return done(sign * coefficient * covector, "along", unit(covector))
+    raise ValueError(f"unknown edit {edit_name!r}")
+
+
+def g2_values_102(plan: EditPlan, after: torch.Tensor, reads: ModelReads, pair: PairGeometry | None = None) -> dict[str, float]:
+    """G2 for one residual edit, from the captured slice after the edit (float64): the realized change against the
+    intended (max-abs), the read change against the intended (``⟨·, w_c⟩`` for k = 1, ``‖P_V ·‖`` otherwise), the centred
+    length (relative), the direction (1 − cos for "along" and "read" edits; ``‖P_V Ce‖/‖Ce‖`` for orthogonal edits), and
+    the realized ``ρ`` (k = 1, edits at ``RESID_PRE.L*``, ``p_c``)."""
+    if plan.kind in ("identity", "head") or plan.edit is None or plan.base is None:
+        return {}
+    space = _space(reads, plan.space_name)
+    realized = after.double().reshape(-1) - plan.base
+    intended = plan.edit
+    out = {"edit_max_abs_error": float((realized - intended).abs().max())}
+    difference = realized - intended
+    if space.k == 1:
+        out["read_error"] = abs(float(difference @ space.w_c))
+    else:
+        out["read_error"] = float(torch.linalg.vector_norm(projector(space.basis) @ centre(difference)))
+    realized_c, intended_c = centre(realized), centre(intended)
+    intended_norm = float(torch.linalg.vector_norm(intended_c))
+    realized_norm = float(torch.linalg.vector_norm(realized_c))
+    out["length_error"] = abs(realized_norm - intended_norm) / max(intended_norm, 1e-12)
+    if plan.kind in ("read", "along", "swap") and intended_norm > 0.0 and realized_norm > 0.0:
+        out["direction_error"] = 1.0 - float(realized_c @ intended_c) / (realized_norm * intended_norm)
+    if plan.kind == "orthogonal" and realized_norm > 0.0:
+        out["direction_error"] = float(torch.linalg.vector_norm(projector(space.basis) @ realized_c)) / realized_norm
+    if pair is not None and space.k == 1 and pair.dr is not None and plan.site is not None:
+        out["rho"] = realized_rho(realized, pair.dr, removal=plan.arm.prompt != "ref", w_c=space.w_c)
+    return out
