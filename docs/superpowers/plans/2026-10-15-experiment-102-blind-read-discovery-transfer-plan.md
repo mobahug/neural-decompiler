@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Plan revision 6** (2026-10-16). It implements the design
+**Plan revision 7** (2026-10-16). It implements the design
 `docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md`, revision 5 (`6f22c20`; revision
 5 changed only the frames).
 - Revision 1 (`b5bea0a`) had an independent AI plan review: **NOT READY**, one BLOCKER, eight SHOULDs and ten NOTEs.
@@ -19,6 +19,9 @@
 - Two independent AI re-reviews of the fixes (`3e6b49e`, 2026-10-16) each failed narrowly on one remaining SHOULD — the
   lock bound terminally stopped records, and the fix path could not calibrate a model without a record — with NOTEs.
   Revision 6 records those fixes (§ Changes); the re-reviews are appended to the implementation-reviews file.
+- A final AI re-check of revision 6's fixes (`6f5e40c`) failed narrowly on two SHOULDs — the discovery closure had come
+  to pin the whole runner (a regression), and an incident inside a fix run could strand a record from before the fix —
+  with four NOTEs. Revision 7 records those fixes; the re-check is appended to the implementation-reviews file.
 
 The user's answers in § Questions for the user are needed before the implementation review. The companion
 `2026-10-15-experiment-102-api-map.md` is a read-only survey of the reusable code ("API map §n"). The reviews are
@@ -404,7 +407,12 @@ allowed keys itself, from the round specification and the saved measurements of 
       (revision 5; implementation reviews 2 S4, 3 S2: a re-run of the stopped model alone left the other model's record
       before the fix, and the lock could never bind both), under new ledger names (`calibrate|<model>|r<n>`) over the
       same spent D keys, and writes the next records; earlier records stay. The lock binds a terminally stopped record by
-      its file digest alone (revision 6, re-reviews A and B).
+      its file digest alone (revision 6, re-reviews A and B); a clearable stop is bound by the scientific-path rule as
+      well, so a stop from before a committed fix cannot be locked as a stop (revision 7).
+    - **A fix run is atomic** (revision 7, final re-check SHOULD-2): it records `fix_pending` before its first model and
+      clears it when every model it covers has a record. While it is pending, `lock` refuses and `calibrate` runs only
+      as another reviewed fix run over every model that is not terminal (an incident inside a fix run therefore never
+      leaves another model's record from before the fix).
     - Overshoot and non-finite stops are properties of the model and the read, and are never cleared.
   - **Voids are not triggers** (implementation reviews 2 S2, 3 S1): DX-FP without a positive root is void with no gate
     failure; any other undefined edit, a missing dependency (a HEAD arm whose READ run is void) or a failed landing is
@@ -419,10 +427,20 @@ allowed keys itself, from the round specification and the saved measurements of 
 - **`verify`** (revision 6; re-review A, NOTE B): the integrity review's entry point. It re-derives the MD-1 record's or the
   discovery record's numbers from their saved measurements (digest-checked) and the weights alone, in a fresh process,
   under a guard that refuses every forward pass; any difference is an incident (G0).
-- **Interrupted runs** (revision 6; re-review B, NOTE b): every model phase marks itself running before its first ledger
-  and clears the mark when it records an outcome; the next invocation of any model phase records a run that died
-  (a kill, a power loss) as an incident with its consequences — a failed attempt, an incident discovery record, an
-  incident calibration — so the 70M-only path stays open.
+- **Interrupted runs** (revision 6; re-review B, NOTE b; revision 7, final re-check NOTE-1): every model phase marks
+  itself running before its first ledger, writes its record, and only then clears the mark. The next invocation of any
+  model phase (and `lock`) inspects a mark left by a run that died: without a ledger the run is withdrawn (nothing ran,
+  a refusal); with its record written it is restored from the record; otherwise it becomes an incident with its
+  consequences — a failed attempt, an incident discovery record (with the run's own commit and cross-digests, carried
+  in the mark), an incident calibration — so the 70M-only path stays open.
+- **The discovery closure** (revision 7, final re-check SHOULD-1): its roots are MD-1's measurement and analysis
+  functions, `nouns_for` and `Inputs`, walked transitively; `retrodict` and `discover` are digested as written but not
+  walked; the runner class is never pinned whole, the closure's own bookkeeping is opaque, and no constant whose repr
+  names the checkout's path is pinned. A tier-B test edits a copy's calibration-only method and finds the digests
+  unchanged.
+- **`verify`** reads the candidate record before the user commits it (its content digest verified), on committed code
+  whose discovery-path digests equal the record's; the no-forward guard also refuses the model's own `forward`
+  (revision 7, final re-check NOTE-2).
 - **One-shot protection beyond the state** (implementation review 3, S3, S8):
   - every attempt, incident and stage-2 result leaves a file in the experiment folder (`retrodiction-a<n>.json`,
     `incident-<phase>-<n>.json`, `confirm-result.json`); with any such file or later phase file, a missing results state
@@ -689,6 +707,10 @@ texts. The launchers are written with their phases, under `evidence/`. Tier-A AS
    36 slots (design revision 5).
 3. Optionally O7: signed commits for the four user commits.
 4. Design §14 remains undecided as a whole.
+5. **A retrodiction interrupted by an exception or a kill** (final re-check, NOTE-3): design §4.4 permits only a
+   defect re-run (with a committed code change) or the one revision. Should a re-run under 101's rule — a new commit
+   with no scientific change, 70M's D being spent — also be permitted? The implementation follows §4.4 as written until
+   the user decides.
 
 ## File map
 
@@ -726,7 +748,8 @@ texts. The launchers are written with their phases, under `evidence/`. Tier-A AS
   contains A and B): 696 passed, 1 skipped (the 160M contract).
 - [ ] **12. The implementation review.** Three independent read-only AI reviews (2026-10-15): READY WITH CHANGES, READY
   WITH CHANGES, NOT READY (one BLOCKER); every BLOCKER and SHOULD fixed (`3e6b49e`, revision 5). Two AI re-reviews
-  (2026-10-16): each FAIL on one remaining SHOULD; fixed with the NOTEs (revision 6); a focused re-check follows.
+  (2026-10-16): each FAIL on one remaining SHOULD; fixed (`6f5e40c`, revision 6). A final re-check: FAIL on two
+  SHOULDs; fixed (revision 7); another re-check follows.
 
 After task 12, and only with the user's authorization for each, the phases begin.
 
@@ -782,6 +805,17 @@ within the design.
 | N-10: the drafted code | its divergences are fixed in tasks 3–5 |
 | N-11: user decisions | § Questions for the user |
 | N-12: per-arm G5 | § The capture set |
+
+### Revision 7 (the final re-check of revision 6's fixes)
+
+| finding | change |
+|---|---|
+| SHOULD-1 (a regression): the closure pinned the whole runner and the checkout's path | `retrodict`/`discover` shallow; the runner class never queued whole; the closure's bookkeeping opaque; path-valued constants excluded (70 digests); a tier-B test proves a calibration-only edit passes |
+| SHOULD-2: an incident inside a fix run stranded a pre-fix record | atomic fix runs (`fix_pending`); a clearable stop bound by the scientific-path rule; `lock` recovers interrupted runs and refuses a pending fix |
+| NOTE-1: recovery weaker than the in-process path | the mark carries the record's base (commit, cross-digests); no ledger, no incident; records written before the mark is cleared, and restored from them |
+| NOTE-2: `verify` and `no_forward` | `verify` on the candidate record before the user's commit, with code and discovery-path checks; the guard refuses `forward` too |
+| NOTE-3: an interrupted retrodiction | § Questions for the user (a design-level decision) |
+| NOTE-4: test gaps | the 70M retrodiction's stop label; an S1 manifest mismatch (48 tier-B worlds) |
 
 ### Revision 6 (the two re-reviews of the fixes)
 

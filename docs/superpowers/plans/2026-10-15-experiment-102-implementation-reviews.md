@@ -544,3 +544,135 @@ or `discover`.
 - **Tier B:** 6 × 8 and 12 × 12 worlds at d 48 (recorded as not changed); naive heads coinciding with `T` or each other (tier A schedule only).
 - **Tier A:** the freeze's 61–112 rejection branches on a toy tokenizer (only the tier-C real tokenizer).
 - **Tier C:** guards on `grad_at_sites`, `run_patch` and every outcome function (only `Executor.arm` and `run_tokens`).
+
+---
+
+## The final re-check of revision 6's fixes (`6f5e40c`, 2026-10-16): FAIL (narrowly), two SHOULDs, four NOTEs; source sha256 `2cda6895a1eca6d7c54b26999596ba8b3d1378e1019e5c76cf6570bfd83bee88` (verbatim)
+
+# Experiment 102: re-check of the `6f5e40c` fixes
+
+*This is an AI review (Claude), read-only. It is not human validation.* Branch `c004-exp102-design`, HEAD `6f5e40c`.
+
+**Verdict: FAIL (narrowly).** There is no BLOCKER. Every finding of the two re-reviews is fixed, or recorded as not
+changed. Two SHOULDs remain:
+- **SHOULD-1, a regression from `6f5e40c`:** the discovery closure now pins the whole runner class.
+- **SHOULD-2, a residual fix-path gap:** an incident in the first model of a fix run leaves the other model's record from
+  before the fix.
+
+**What I ran:** `validate` (exit 0); the three fake-world test files (96 passed, 2 deselected); and, in this folder,
+`test_recheck_scenarios.py` (15 tier-B scenarios, each reproducing as stated below) and the `closure_*.py` scripts.
+Only the fakes were loaded, and the tree is unchanged.
+
+## Status of every finding
+
+| finding | status | evidence |
+|---|---|---|
+| A SHOULD (a) / B NEW-2: a terminal stop beside a fixed model | FIXED (over-broad, see SHOULD-2) | run.py:1988–1990, 2026–2027, 2066–2068; test :820 |
+| A SHOULD (b): `--model` narrows a fix | FIXED | run.py:1664–1667; test :840; scenario `test_A_b` |
+| B NEW-1: the fix path cannot calibrate a model without a record | FIXED | run.py:1657–1659; test :840; scenario `test_B_new1` (first run `--model p70`, then a fix for both; the lock passes) |
+| A NOTE A: tests that did not test their fix | FIXED | test_read_transfer.py:926 (a genuinely short swap); runner tests :889 and :910 |
+| A NOTE B: G0's in-run check is self-consistency | FIXED (see NOTE-2) | `verify`, run.py:2464–2501; test :874 |
+| A NOTE C / B NOTE e: closure roots | FIXED, but caused SHOULD-1 | run.py:1134–1135 |
+| A NOTE D: PS's secondary statistic, PT, deviations | FIXED | run.py:2440–2446; read_transfer.py:1480; run.py:2181; plan § Deviations |
+| B NOTE a: report gaps | FIXED | run.py:2517–2548; test :924 |
+| B NOTE b: a hard kill leaves no incident | PARTLY FIXED (see NOTE-1) | run.py:632–664; test :857 |
+| B NOTE c: an equal copy of PRODUCTION | FIXED | run.py:476; test :815 |
+| B NOTE d: `-z` parsing | FIXED | run.py:252–267; a scratch git repository (a staged rename out of `src/`, a one-letter origin, a space, non-ASCII, an untracked file) |
+| B NOTE f: the runtime check in freeze and lock; G1 in the lock | FIXED | run.py:759, 2001–2006 |
+| B NOTE g: barrier digest failures were refusals | FIXED | run.py:2209. An uncommitted preregistration is still a refusal (2069–2070; N7), which revision 6's wording allows |
+
+## New findings
+
+### SHOULD-1 (regression): the closure pins the entire `Runner` class, and the checkout's path
+
+- **Where:**
+  - run.py:1134–1135 makes `retrodict` and `discover` roots. Both call `discovery_digests`, whose source names `Runner`
+    (:1138).
+  - read_transfer.py:1851–1855 therefore queues `run.Runner`. Its digest is the whole class source (:1808), and the
+    closure walks every `self.X` in it.
+- **Clause:** plan § Global constraints pins "rt's and run.py's measurement and round functions". Plan § Phases says a
+  reviewed calibration fix "may not change the discovery path".
+- **Evidence:**
+  - The closure grows from 66 digests to 298.
+  - An edit inside `Runner._arm_runs` alone changes `run.Runner` and `run.Runner._arm_runs` (none under `3e6b49e`'s
+    roots), so `calibrate --fix-review` refuses (run.py:1681–1682).
+  - Only 5 of `rt`'s 113 functions and classes stay outside, and 24 other modules are blob-frozen. After `discover`, O8's
+    fix path is dead code. Tier B misses this because its fake git changes no source.
+  - `run.ROOT` and `rt._FROZEN_MODULES` have reprs that hold the checkout's path, so moving the checkout between
+    `retrodict` and `discover` makes `discover` refuse (:1316). The digests are hash-seed stable.
+- **Fix:**
+  - Keep `runner_class`, `discovery_roots` and `discovery_digests` out of the walk, or replace the two roots with the
+    helpers they call.
+  - Keep path-valued constants out of the closure.
+  - Add a tier-A test that edits a copy's calibration-only method and expects identical digests.
+- **When:** before the retrodiction. Its MD-1 record stores these digests. After it, only a defect re-run can repair
+  them; after `discover`, nothing can.
+
+### SHOULD-2: an incident in a fix run's first model strands the other model's pre-fix record
+
+- **Where:**
+  - run.py:1662–1663: 101's rule re-runs only the model with the incident.
+  - :1696 and :1714: 70M runs first, and its incident ends the phase.
+  - :1988–1990: every stopped record is bound by its digest, clearable stops included.
+- **Clause:**
+  - O8 exists because otherwise "the lock could never bind both".
+  - The binding table binds "a terminally stopped one by its digest alone".
+- **Scenarios:**
+  - **N1a:** 70M has a gate stop and 160M is calibrated. A fix is committed, and the fix run's 70M is interrupted.
+    Under 101's rule 70M re-runs alone. The `lock` then refuses for good ("scientific paths changed since
+    calibration-p160.json"), and `--fix-review` reports "there is none".
+  - **N1b:** as N1a, with 160M as the clearable stop. The `lock` binds 160M's pre-fix `GATE_G3` record, and the verdict
+    is `CALIBRATION_STOPPED_160M_GATE_G3`, although a committed review attributed that stop to a code defect.
+  - **N1c:** the same binding happens after a mere refusal in 160M's fix run. `3e6b49e` refused this case.
+- **Fix:**
+  - After an incident in a fix run, re-run every non-terminal model whose record predates a scientific change.
+  - Bind a clearable stop by `require_unchanged_since` as well as by its digest.
+  - Recover interrupted runs in `lock`.
+  - Add N1a–c as tier-B worlds.
+
+### NOTE-1: the interrupted-run recovery is weaker than the in-process path
+
+- **Clause:** plan § Phases, "Interrupted runs".
+- **The recovered discovery record** (run.py:660–664) carries HEAD at recovery time as its `protocol_commit` and omits
+  `md1_record_sha256`, `contract_sha256` and `discovery_path`.
+  - **Scenario N2:** a discovery is killed, then a scientific change is committed. A `contract` call writes the record,
+    and 70M then calibrates on the changed code. The in-process incident record refuses this.
+- **No ledger check:**
+  - **Scenario N3:** a kill before the first ledger spends the 160M discovery as `NOT_INTERPRETABLE` with no ledgers.
+    In process, the same failure is a refusal.
+  - In the retrodiction, such a kill forces a code change before any re-run.
+- **Mark cleared before the record is written** (:1361–1364, :1286–1303). A kill in between leaves `discover` and
+  `calibrate` both refusing (scenario N6). This window existed before `6f5e40c`.
+- **Fix:**
+  - Take the commit and the cross-digests from the running mark.
+  - Recover a run as an incident only when its ledger exists.
+  - Write the record before clearing the mark.
+
+### NOTE-2: `verify` and `no_forward`
+
+- **`verify` needs a committed record** (run.py:2470), but the README and the plan put the integrity review before the
+  user's commit (scenario N4). It also checks neither for committed code nor the record's `discovery_path`.
+- **`no_forward` has a gap** (393–422). It refuses `run_with_hooks` and the `rt` and `pm` entry points, but not
+  `model(...)` or `forward` (scenario N5).
+- **Fix:** allow an uncommitted record with its digest checked, and patch the instance's `forward` too.
+
+### NOTE-3: an interrupted retrodiction can re-run only as a defect fix
+
+- **Where and clause:** run.py:1227–1233; design §4.4.
+- **Scenario:** after a Ctrl-C, an out-of-memory error or a kill, the retrodiction can re-run only under
+  `--defect-review` with a committed scientific change.
+- **Fix:** 70M's D is already spent, so 101's rule (a new commit, nothing scientific changed) would expose nothing. The
+  user should decide this before authorization 1.
+
+### NOTE-4: test gaps that revision 6 does not record
+
+Plan § Testing: the 70M retrodiction's stop labels and an S1 or S2 manifest mismatch still have no test. Revision 6
+does not list them among the tests it leaves unchanged.
+
+## Judgment for a first authorized contract and retrodiction
+
+- **Contract:** no BLOCKER or SHOULD. It re-runs under authorization 0 after any fix.
+- **Retrodiction:** no BLOCKER, but both SHOULDs (ideally NOTE-1 and NOTE-3 too) should be fixed before it:
+  - its commit freezes `src/` and `run.py` (and the closure in its record);
+  - after that, only a defect re-run before `discover` can repair them;
+  - after `discover`, nothing can, because SHOULD-1 also blocks the calibration fix path.
