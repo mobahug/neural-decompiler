@@ -1,6 +1,6 @@
 """Experiment 102's module (``read_transfer``): the battery on both models (design §5–§9).
 
-The design is ``docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md`` (revision 4)
+The design is ``docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md`` (revision 5)
 and the plan ``docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md``. This module
 holds the model configurations, the pins, the frame constants, the k-general geometry and edits, the baseline
 directions, and (in later tasks) the arm schedules, the sanctioned entry points, calibration, the stage-1 table, the
@@ -14,11 +14,14 @@ function here may route a 160M model through 70M-bound code (``ul.ModelPrograms`
 
 from __future__ import annotations
 
+import inspect
 import math
-from dataclasses import dataclass
+import sys
+import time
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 import torch
 
@@ -53,8 +56,8 @@ EXPERIMENT = "102"
 EXPERIMENT_DIR = "experiments/102-blind-read-discovery-transfer"
 DESIGN = {"path": "docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md", "revision": 5,
           "commit": "6f22c20"}
-PLAN = {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 3,
-        "commit": "a61d3ce"}
+PLAN = {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 4,
+        "commit": "ceede84"}
 
 
 class PhaseError(RuntimeError):
@@ -453,7 +456,8 @@ def g1_space(model: Any, space: ReadSpace, layer: int, read_set: Sequence[str]) 
 # ---------------------------------------------------------------------------
 # The literal arm table (plan § The arm tables; review S7). Sites: "pre" = RESID_PRE.L*, "pre-1" = RESID_PRE.(L*−1),
 # "post" = RESID_POST.L*, "pre-naive" = the naive head's own layer input, "heads" = T's results. Positions: "p_c", "p_t",
-# "p_c-1". ``k1`` marks the arms that exist only when T has one head; ``condition`` the arms that exist only sometimes.
+# "p_c-1". ``k1`` marks the arms of the k = 1 table that change at k > 1: dropped, or, with ``multi``, kept in that class
+# (plan revision 4: MD and GRAD stay as secondary arms for §8.9's B^u); ``condition`` the arms that exist only sometimes.
 
 
 @dataclass(frozen=True)
@@ -468,12 +472,13 @@ class ArmDef:
     k1: bool = False
     condition: str | None = None
     clamp: bool = False
+    multi: str | None = None  # the class at k > 1 of a ``k1`` arm that is kept (with §8.9's family); None: dropped
 
 
 def _pair(name: str, nec_edit: str, suf_edit: str, cls: str, families: tuple[str, ...], *, site: str = "pre", position: str = "p_c",
-          k1: bool = False, condition: str | None = None, clamp: bool = False) -> tuple[ArmDef, ArmDef]:
-    return (ArmDef(f"NEC-{name}", "cue", site, position, nec_edit, cls, families, k1, condition, clamp),
-            ArmDef(f"SUF-{name}", "ref", site, position, suf_edit, cls, families, k1, condition, clamp))
+          k1: bool = False, condition: str | None = None, clamp: bool = False, multi: str | None = None) -> tuple[ArmDef, ArmDef]:
+    return (ArmDef(f"NEC-{name}", "cue", site, position, nec_edit, cls, families, k1, condition, clamp, multi),
+            ArmDef(f"SUF-{name}", "ref", site, position, suf_edit, cls, families, k1, condition, clamp, multi))
 
 
 ARM_TABLE: tuple[ArmDef, ...] = (
@@ -494,8 +499,8 @@ ARM_TABLE: tuple[ArmDef, ...] = (
     ArmDef("SUF-L75", "ref", "pre", "p_c", "+q*R:0.75", "qualifier", ("PS", "PT"), k1=True),
     ArmDef("NEC-AMP", "cue", "pre", "p_c", "+R", "qualifier", ("PS", "PT"), k1=True),
     *_pair("DX", "-s*u:DX", "+s*u:DX", "qualifier", ("B", "PS", "PT")),
-    *_pair("MD", "-s*u:MD", "+s*u:MD", "qualifier", ("PS", "PT"), k1=True),
-    *_pair("GRAD", "-s*u:GRAD", "+s*u:GRAD", "qualifier", ("PS", "PT"), k1=True),
+    *_pair("MD", "-s*u:MD", "+s*u:MD", "qualifier", ("PS", "PT"), k1=True, multi="secondary"),
+    *_pair("GRAD", "-s*u:GRAD", "+s*u:GRAD", "qualifier", ("PS", "PT"), k1=True, multi="secondary"),
     *_pair("HREAD", "-R:held_out", "+R:held_out", "qualifier", ("H",)),
     *_pair("HOFF", "-s*u_off:held_out", "+s*u_off:held_out", "qualifier", ("H",)),
     *_pair("BREAD", "-R:positive_control", "+R:positive_control", "qualifier", ("PC",), condition="p70"),
@@ -558,9 +563,10 @@ class Arm:
 
 def arm_schedule(*, model: str, k: int, layer: int, n_layers: int, n_heads: int, read_set: Sequence[str],
                  naive: Mapping[str, str | None]) -> tuple[Arm, ...]:
-    """A model's runs per frame, in order: the ``two`` arms of ``ARM_TABLE`` (k-filtered, conditions resolved, W^h over
-    the other heads of ``L*`` in canonical order, the naive heads de-duplicated against ``T`` and each other), then the
-    stratum arms for ``three`` and ``many``."""
+    """A model's runs per frame, in order: the ``two`` arms of ``ARM_TABLE`` (k-filtered: at k > 1 a ``k1`` arm is dropped,
+    or kept as a ``multi``-class arm with §8.9's family; conditions resolved; W^h over the other heads of ``L*`` in
+    canonical order; the naive heads de-duplicated against ``T`` and each other), then the stratum arms for ``three`` and
+    ``many``."""
     others = [label for label in md1.heads_of_layer(layer, n_heads) if label not in set(read_set)]
     seen: set[str] = set(read_set)
     naive_heads: list[tuple[str, str]] = []
@@ -572,7 +578,9 @@ def arm_schedule(*, model: str, k: int, layer: int, n_layers: int, n_heads: int,
     arms: list[Arm] = []
     for definition in ARM_TABLE:
         if definition.k1 and k != 1:
-            continue
+            if definition.multi is None:
+                continue
+            definition = replace(definition, cls=definition.multi, families=("8.9",))
         condition = definition.condition
         if condition == "p70" and model != "p70":
             continue
@@ -851,6 +859,9 @@ def g2_values_102(plan: EditPlan, after: torch.Tensor, reads: ModelReads, pair: 
         out["direction_error"] = float(torch.linalg.vector_norm(projector(space.basis) @ realized_c)) / realized_norm
     if pair is not None and space.k == 1 and pair.dr is not None and plan.site is not None:
         out["rho"] = realized_rho(realized, pair.dr, removal=plan.arm.prompt != "ref", w_c=space.w_c)
+    if pair is not None and space.k > 1 and plan.site is not None:
+        moved = float((projector(space.basis) @ centre(realized)) @ pair.read) / (pair.s * pair.s)
+        out["rho_V"] = -moved if plan.arm.prompt != "ref" else moved  # ρ_V (plan revision 4, k > 1)
     return out
 
 
@@ -1632,9 +1643,10 @@ def model_label(*, model: str, values: Sequence[Mapping[str, float]], preconditi
 
 
 def verdict_160m(label: Mapping[str, Any] | None, *, discovery_stop: str | None, behavior_absent: bool, incident: bool,
-                 pc: str | None, version: str = md1.VERSION) -> dict[str, Any]:
+                 pc: str | None, version: str = md1.VERSION, calibration_stop: str | None = None) -> dict[str, Any]:
     """The 160M verdict (design §8.6), always with the scope string; a failed or unevaluable 70M PC is appended to every
-    verdict that involves a read, never to a stop."""
+    verdict that involves a read, never to a stop. A calibration stop (plan revision 4, O8) is
+    ``CALIBRATION_STOPPED_160M_<trigger>``."""
     scope = SCOPE_STRING.format(version=version.split(" ")[-1].lstrip("v"))
     if incident:
         return {"verdict": "NOT_INTERPRETABLE", "scope": scope}
@@ -1643,6 +1655,9 @@ def verdict_160m(label: Mapping[str, Any] | None, *, discovery_stop: str | None,
     if discovery_stop is not None:
         return {"verdict": f"MD1_DISCOVERY_STOPPED_{discovery_stop.replace('CONSUMPTION_', '').replace('DISCOVERY_', '')}", "scope": scope,
                 "answers": "H1 is answered negatively for MD-1 as frozen"}
+    if calibration_stop is not None:
+        return {"verdict": f"CALIBRATION_STOPPED_160M_{calibration_stop}", "scope": scope,
+                "answers": "the read could not be calibrated on D; nothing about MD-1's read on C"}
     assert label is not None
     primary = label["PRIMARY"]
     if primary == "NOT_INTERPRETABLE":
@@ -1688,3 +1703,228 @@ def per_item(cells: Sequence[Mapping[str, Any]], noun_medians: Mapping[str, Mapp
     ok = removal >= PER_ITEM_SHARE and install >= PER_ITEM_SHARE and exceptions <= PER_ITEM_EXCEPTIONS
     ok = ok and (noun_ps_share is None or noun_ps_share >= PER_ITEM_PS_SHARE)
     return "PER_ITEM_COMPLETE" if ok else "PER_ITEM_INCOMPLETE"
+
+
+def stopped_label(trigger: str, *, pc: str | None = None) -> dict[str, Any]:
+    """A model whose calibration stopped (plan revision 4, O8): PRIMARY ``CALIBRATION_STOPPED_<trigger>``, every other
+    component ``NOT_REACHED``, PER_ITEM ``NOT_EVALUABLE``."""
+    components = {name: "NOT_REACHED" for name in ("MAGNITUDE", "POSITION", "DIRECTION", "B", "H", "PS", "PT")}
+    return {"PRIMARY": f"CALIBRATION_STOPPED_{trigger}", **components, "PER_ITEM": "NOT_EVALUABLE", **({"PC": pc} if pc else {}),
+            "detail": {}}
+
+
+# ---------------------------------------------------------------------------
+# Plan revision 4 (review 3): the k > 1 rules, the calibration stop, the discovery path, raw-token runs and the
+# contract's measurements.
+
+
+def collinearity(pairs: Sequence[PairGeometry], space: ReadSpace) -> dict[str, Any]:
+    """B's collinearity over D (design §5, §8.6; plan revision 4): the median of ``cos(CΔx, ŵ)`` at k = 1 and of
+    ``‖P_V Δx̂_c‖`` at k > 1; collinear (``NO_ADVANTAGE_COLLINEAR``) at 0.9 or more."""
+    if space.k == 1:
+        values = [float(pair.dx_hat @ space.w_hat) for pair in pairs]
+    else:
+        values = [float(torch.linalg.vector_norm(space.basis @ pair.dx_hat)) for pair in pairs]
+    middle = ri.median(values)
+    return {"k": space.k, "frames": len(values), "median": middle, "collinear": middle is not None and middle >= COLLINEARITY}
+
+
+def principal_cosine(space: ReadSpace, other: ReadSpace) -> dict[str, Any]:
+    """``cos(V, V^(−))``: the smallest principal cosine, the smallest singular value of ``Q_Vᵀ Q_{V^(−)}`` (at k = 1,
+    ``|cos(w_c, w_c^(−))|``); H carries ``_NEAR_REDUNDANT`` at 0.98 or more."""
+    value = float(torch.linalg.svdvals(space.basis @ other.basis.T).min())
+    return {"cosine": value, "near_redundant": value >= NEAR_REDUNDANT}
+
+
+def calibration_stop(triggers: Sequence[str]) -> dict[str, Any] | None:
+    """The stop a model's calibration triggers make (plan § Phases, ``calibrate``; O8): ``None`` without a trigger; else
+    the label's trigger, ``OVERSHOOT``, ``NONFINITE`` or ``GATE_<gate>`` in that order of precedence, and whether a
+    reviewed code fix may clear it (only a stop made of gate triggers alone)."""
+    if not triggers:
+        return None
+    kinds = [str(trigger).split(":", 1) + [""] for trigger in triggers]
+    overshoot = any(kind[0] == "overshoot" for kind in kinds)
+    nonfinite = any(kind[0] == "nonfinite" for kind in kinds)
+    gates = [kind[1].split(":", 1)[0] for kind in kinds if kind[0] == "gate"]
+    if not (overshoot or nonfinite or gates):
+        raise ValueError(f"unknown calibration triggers {list(triggers)}")
+    trigger = "OVERSHOOT" if overshoot else "NONFINITE" if nonfinite else f"GATE_{gates[0]}"
+    return {"trigger": trigger, "triggers": [str(value) for value in triggers], "clearable": not (overshoot or nonfinite)}
+
+
+# The discovery path (plan § Global constraints; review 3 S-2): the MD-1 and discovery records hold the sha256 of these
+# functions' sources, all of ``md1``, and the runner's round functions; a calibration re-run refuses if any differs.
+DISCOVERY_PATH = ("_check_prompt", "run_patch", "grad_at_sites", "plain_capture_sites", "g3_value", "run_record", "raw_prompts",
+                  "run_tokens", "contract_measure")
+
+
+def source_digest(obj: Any) -> str:
+    return pm.sha256_text(inspect.getsource(obj))
+
+
+def discovery_path_digests(extra: Mapping[str, Any] | None = None) -> dict[str, str]:
+    """``{name: sha256}`` over ``md1``'s file, this module's ``DISCOVERY_PATH`` functions and ``extra`` (the runner's)."""
+    module = sys.modules[__name__]
+    out = {"md1": rc.file_sha256(Path(md1.__file__))}
+    out.update({f"rt.{name}": source_digest(getattr(module, name)) for name in DISCOVERY_PATH})
+    out.update({str(name): source_digest(obj) for name, obj in sorted((extra or {}).items())})
+    return out
+
+
+RAW_TEMPLATE = "cardinal"  # a cue-final frame: the raw prompt's last token sits in the slot, p_c = p_t = the last position
+G2_FLOOR_TAG = "102|g2floor|{layer}"
+CONTRACT_LIMITS = {"parallel_block": 1e-2, "g2_floor": 1e-5}
+CONTRACT_STOPS = ("NOOP_NOT_BITWISE", "L0_IDENTITY_FAILED", "PARALLEL_BLOCK_IDENTITY", "G2_FLOOR", "BACKWARD_FAILED")
+
+
+def _raw_frame(name: str, token_ids: Sequence[int], text: str) -> pm.Frame:
+    ids = tuple(int(token) for token in token_ids)
+    return pm.Frame(RAW_TEMPLATE, f"102-raw-{name}", ids[:-1], (), {"sg": ids[-1], "pl": ids[-1]}, text, origin="extension")
+
+
+def raw_prompts(tokenizer: Any) -> dict[str, pm.Prompt]:
+    """The only prompts 102 runs outside its frames, by name: ``neutral-1``…``neutral-4`` and ``l0-a``/``l0-b`` (cue-final
+    frames: the last token in the slot), and ``smoke-{i}-{sg|pl}`` (the smoke texts as coordinated frames with the smoke
+    cues). None of them holds a number cue."""
+    out: dict[str, pm.Prompt] = {}
+    for index, text in enumerate(NEUTRAL_PROMPTS, start=1):
+        frame = _raw_frame(f"neutral-{index}", pm._encode(tokenizer, text), text)
+        out[f"neutral-{index}"] = pm.Prompt(frame, frame.cue_ids["sg"], "raw")
+    for suffix, text in zip(("a", "b"), L0_PAIR):
+        frame = _raw_frame(f"l0-{suffix}", pm._encode(tokenizer, text), text)
+        out[f"l0-{suffix}"] = pm.Prompt(frame, frame.cue_ids["sg"], "raw")
+    cue_ids = {"sg": SMOKE_CUES[0][1], "pl": SMOKE_CUES[1][1]}
+    for index, text in enumerate(SMOKE_TEXTS, start=1):
+        frame = pm._build_new_frame(tokenizer, TEMPLATE, text, cue_ids, f"102-smoke-{index}")
+        for label in ("sg", "pl"):
+            out[f"smoke-{index}-{label}"] = pm.Prompt(frame, cue_ids[label], label)
+    for name, prompt in out.items():
+        if set(prompt.token_ids) & set(CUE_TOKENS.values()):
+            raise PhaseError(f"the raw prompt {name} holds a number cue")
+    return out
+
+
+def raw_sequences(prompts: Mapping[str, pm.Prompt]) -> dict[tuple[int, ...], str]:
+    return {tuple(prompt.token_ids): name for name, prompt in prompts.items()}
+
+
+def run_tokens(model: Any, prompt: pm.Prompt, *, allowed: Mapping[tuple[int, ...], str],
+               replacements: Mapping[tuple[str, int], torch.Tensor] | None = None, capture_sites: Sequence[tuple[str, int]] = ()) -> pm.PromptRun:
+    """The only function that runs a raw prompt (plan § One-shot protections; review 3 N-d): a neutral prompt, the L0
+    pair or a smoke text, identified by its token sequence in ``allowed`` (``raw_sequences(raw_prompts(tokenizer))``);
+    never a sequence with a number cue."""
+    sequence = tuple(int(token) for token in prompt.token_ids)
+    if sequence not in allowed:
+        raise PhaseError(f"{prompt.key}: not a neutral, L0 or smoke sequence")
+    if set(sequence) & set(CUE_TOKENS.values()):
+        raise PhaseError(f"{prompt.key}: a raw run may not hold a number cue")
+    sites = list(dict.fromkeys(capture_sites))
+    if not replacements:
+        return pm.capture_prompt(model, prompt, sites)
+    return pm.run_patched(model, prompt, dict(replacements), {site: pm.ReplacementSource.DIRECT for site in replacements}, capture_sites=sites)
+
+
+def g2_floor_direction(d_model: int, layer: int) -> torch.Tensor:
+    """The contract's fixed unit, mean-zero direction for the G2 floor at ``RESID_PRE.layer`` (review 3 N-d)."""
+    d = int(d_model)
+    ones = torch.full((d,), 1.0 / math.sqrt(d), dtype=torch.float64)
+    return cr.unit(cr.project_off(cr.sha_gaussians(G2_FLOOR_TAG.format(layer=int(layer)), d), (ones,)))
+
+
+def contract_tolerances(maxima: Mapping[str, float]) -> dict[str, float]:
+    """160M's G3/G5 tolerances (design §9): the larger of 70M's and 10× the contract's largest discrepancy for the same
+    identity; G1 and G2 as 70M's."""
+    return {**TOLERANCES_70M,
+            "G3": max(TOLERANCES_70M["G3"], 10.0 * float(maxima["parallel_block"])),
+            "G5_row": max(TOLERANCES_70M["G5_row"], 10.0 * float(maxima["g5_row"])),
+            "G5_output": max(TOLERANCES_70M["G5_output"], 10.0 * float(maxima["g5_output"]))}
+
+
+def contract_measure(model: Any, config: ModelConfig, prompts: Mapping[str, pm.Prompt], *, nouns: rd.NounSet, scorable: Sequence[int],
+                     clock: Callable[[], float] = time.perf_counter) -> dict[str, Any]:
+    """The contract's measurements (plan § Phases, ``contract``; design §10 step 3) on the neutral prompts and the L0 pair,
+    through ``run_tokens`` and ``grad_at_sites`` only: the architecture; NOOP at every layer's input; the L0 identity;
+    the parallel-block identity; G5's rows and head outputs recomputed from the inputs (max-abs and max ‖Δ‖₂); the G2
+    floors along unit directions with ``‖x‖``; timed forward and backward passes; the tolerances; and the stops (empty
+    when the contract holds)."""
+    config.check(model)
+    allowed = raw_sequences(prompts)
+    weights = pm.Weights.from_model(model)
+    n_layers, n_heads, d_model = config.n_layers, config.n_heads, config.d_model
+    cfg = model.cfg
+    record: dict[str, Any] = {"architecture": {name: getattr(cfg, name, None) for name in (
+        "n_layers", "n_heads", "d_model", "d_head", "d_mlp", "parallel_attn_mlp", "positional_embedding_type", "normalization_type", "eps")}}
+    noop_bitwise, parallel, row_max, output_max = True, 0.0, 0.0, 0.0
+    floors: dict[str, dict[str, float]] = {}
+    forward_seconds: list[float] = []
+    plain_logits: dict[str, torch.Tensor] = {}
+    neutral = [name for name in prompts if name.startswith("neutral-")]
+    for name in neutral:
+        prompt = prompts[name]
+        p = prompt.p_t
+        sites = [(f"RESID_PRE.L{l}", k) for l in range(n_layers) for k in range(p + 1)]
+        sites += [(f"RESID_POST.L{l}", p) for l in range(n_layers)] + [(f"L{l:02d}.MLP", p) for l in range(n_layers)]
+        sites += [(md1.head_label(l, h), p) for l in range(n_layers) for h in range(n_heads)]
+        sites += [(f"ATTN_PATTERN.L{l}", p) for l in range(n_layers)]
+        start = clock()
+        run = run_tokens(model, prompt, allowed=allowed, capture_sites=sites)
+        forward_seconds.append(clock() - start)
+        plain_logits[name] = run.logits
+        for l in range(n_layers):
+            heads = sum(run.slice((md1.head_label(l, h), p)).double().reshape(-1) for h in range(n_heads))
+            total = run.slice((f"RESID_PRE.L{l}", p)).double().reshape(-1) + heads + weights.attn_b_O[l].double().reshape(-1)
+            total = total + run.slice((f"L{l:02d}.MLP", p)).double().reshape(-1)
+            parallel = max(parallel, float((run.slice((f"RESID_POST.L{l}", p)).double().reshape(-1) - total).abs().max()))
+            program = atp.LayerProgram.from_model(model, l)
+            reference = atp.ReferenceRow(program, [run.slice((f"RESID_PRE.L{l}", k)).double().reshape(-1) for k in range(p + 1)])
+            captured_rows = run.vector((f"ATTN_PATTERN.L{l}", p)).double()[:, : p + 1]
+            row_max = max(row_max, float((reference.A_ref - captured_rows).abs().max()))
+            outputs = torch.einsum("hk,hkd->hd", reference.A_ref, program.output(reference.values))
+            for h in range(n_heads):
+                difference = outputs[h] - run.slice((md1.head_label(l, h), p)).double().reshape(-1)
+                output_max = max(output_max, float(torch.linalg.vector_norm(difference)))
+            x = run.slice((f"RESID_PRE.L{l}", p))
+            noop = run_tokens(model, prompt, allowed=allowed, replacements={(f"RESID_PRE.L{l}", p): x.clone()})
+            noop_bitwise = noop_bitwise and bool(torch.equal(noop.logits, run.logits))
+            u = g2_floor_direction(d_model, l)
+            moved = (x.double().reshape(-1) + u).to(torch.float32).reshape(x.shape)
+            landed_run = run_tokens(model, prompt, allowed=allowed, replacements={(f"RESID_PRE.L{l}", p): moved},
+                                    capture_sites=[(f"RESID_PRE.L{l}", p)])
+            landed = landed_run.slice((f"RESID_PRE.L{l}", p)).double().reshape(-1)
+            floor = abs(float((landed - x.double().reshape(-1)) @ u) - 1.0)
+            entry = floors.setdefault(f"L{l}", {"floor_max": 0.0, "norm_max": 0.0})
+            entry["floor_max"] = max(entry["floor_max"], floor)
+            entry["norm_max"] = max(entry["norm_max"], float(torch.linalg.vector_norm(x.double())))
+    a, b = prompts["l0-a"], prompts["l0-b"]
+    differing = [i for i, (left, right) in enumerate(zip(a.token_ids, b.token_ids)) if left != right]
+    l0 = {"positions": differing, "bitwise": False}
+    if len(a.token_ids) == len(b.token_ids) and len(differing) == 1:
+        i = differing[0]
+        runs = {name: run_tokens(model, prompt, allowed=allowed, capture_sites=[("RESID_PRE.L0", i)]) for name, prompt in (("a", a), ("b", b))}
+        ab = run_tokens(model, a, allowed=allowed, replacements={("RESID_PRE.L0", i): runs["b"].slice(("RESID_PRE.L0", i)).clone()})
+        ba = run_tokens(model, b, allowed=allowed, replacements={("RESID_PRE.L0", i): runs["a"].slice(("RESID_PRE.L0", i)).clone()})
+        l0["bitwise"] = bool(torch.equal(ab.logits, runs["b"].logits) and torch.equal(ba.logits, runs["a"].logits))
+    backward: dict[str, Any] = {"ok": False}
+    try:
+        prompt = prompts[neutral[0]]
+        middle = n_layers // 2
+        sites = [(f"RESID_PRE.L{middle}", prompt.p_t), (md1.head_label(middle, 0), prompt.p_t)]
+        start = clock()
+        result = grad_at_sites(model, prompt, sites, nouns, scorable=scorable)
+        seconds = clock() - start
+        plain_mean = float(nouns.contrasts(plain_logits[neutral[0]])[list(scorable)].mean())
+        finite = all(bool(torch.isfinite(gradient).all()) for gradient in result["gradients"].values())
+        backward = {"ok": finite, "seconds": seconds, "c_bar": result["c_bar"], "c_bar_gap": abs(result["c_bar"] - plain_mean),
+                    "sites": [f"{key}@{position}" for key, position in sites]}
+    except Exception as error:  # noqa: BLE001 - a failed backward pass is a stop for review, recorded
+        backward = {"ok": False, "error": f"{type(error).__name__}: {error}"}
+    maxima = {"parallel_block": parallel, "g5_row": row_max, "g5_output": output_max,
+              "g2_floor": max((entry["floor_max"] for entry in floors.values()), default=0.0)}
+    stops = [name for name, failed in (("NOOP_NOT_BITWISE", not noop_bitwise), ("L0_IDENTITY_FAILED", not l0["bitwise"]),
+                                       ("PARALLEL_BLOCK_IDENTITY", parallel > CONTRACT_LIMITS["parallel_block"]),
+                                       ("G2_FLOOR", maxima["g2_floor"] > CONTRACT_LIMITS["g2_floor"]),
+                                       ("BACKWARD_FAILED", not backward["ok"])) if failed]
+    record.update({"noop_bitwise": noop_bitwise, "l0": l0, "maxima": maxima, "g2_floors": floors, "backward": backward,
+                   "timing": {"forward_seconds": forward_seconds, "forward_median": ri.median(forward_seconds)},
+                   "tolerances": contract_tolerances(maxima), "limits": dict(CONTRACT_LIMITS), "stops": stops})
+    return record

@@ -64,9 +64,11 @@ def test_the_models_and_constants():
     assert rt.LADDER == (-1.0, -0.5, 0.0, 0.25, 0.5, 0.75, 1.0) and rt.BOOTSTRAP_SEED == 20261015
 
 
-def test_the_pinned_inputs_of_plan_revision_3():
+def test_the_pinned_inputs_of_plan_revision_4():
     assert rt.DESIGN == {"path": "docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md", "revision": 5,
                          "commit": "6f22c20"}
+    assert rt.PLAN == {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 4,
+                       "commit": "ceede84"}
     assert set(rt.SNAPSHOT_SHA256) == {"p70", "p160"}
     for model in ("p70", "p160"):
         assert set(rt.SNAPSHOT_SHA256[model]) == {"config.json", "model.safetensors", "special_tokens_map.json", "tokenizer.json",
@@ -204,8 +206,12 @@ def test_the_literal_arm_table_and_both_models_schedules():
     assert sum(1 for arm in dup if arm.naive) == 2  # DLA equals ATTN: de-duplicated
     multi = rt.arm_schedule(model="p160", k=2, layer=11, n_layers=12, n_heads=12, read_set=("L11.H02", "L11.H05"), naive={})
     tags = {arm.tag for arm in multi}
-    assert not tags & {"NEC-L25@two", "NEC-AMP@two", "NEC-MD@two", "NEC-NAT@two", "NEC-SITE@two"}  # k > 1; the last layer
+    assert not tags & {"NEC-L25@two", "NEC-AMP@two", "NEC-NAT@two", "SUF-DORM@two", "NEC-SITE@two"}  # k > 1; the last layer
     assert {"NEC-DX@two", "NEC-HREAD@two", "NEC-PTX@two", "NEC-UP@two", "NEC-WPT@two"} <= tags
+    by_tag = {arm.tag: arm for arm in multi}
+    for name in ("NEC-MD", "SUF-MD", "NEC-GRAD", "SUF-GRAD"):  # kept as secondary arms for §8.9's B^u (plan revision 4)
+        assert by_tag[f"{name}@two"].cls == "secondary" and by_tag[f"{name}@two"].definition.families == ("8.9",)
+    assert by_tag["NEC-DX@two"].cls == "qualifier" and len(multi) == 107
     assert sum(1 for arm in multi if arm.tag.startswith("NEC-WS-")) == 10
     first = rt.arm_schedule(model="p160", k=1, layer=0, n_layers=12, n_heads=12, read_set=("L00.H01",), naive={})
     assert "NEC-UP@two" not in {arm.tag for arm in first}
@@ -753,3 +759,100 @@ def test_ps_pt_pc_per_item_and_the_stop_verdicts():
     removal_only = _label(values=[{**value, "S": -1.0} for value in _values()])
     assert rt.verdict_160m(removal_only, discovery_stop=None, behavior_absent=False, incident=False, pc=None)["verdict"] == \
         "MD1_READ_EFFECTS_NOT_ESTABLISHED_160M_REMOVAL_ONLY"
+
+
+# ---------------------------------------------------------------------------
+# Plan revision 4 (review 3): k > 1 rules, the calibration stop, the discovery path, raw-token runs and the contract.
+
+
+def test_collinearity_and_the_principal_cosine_at_k_1_and_k_2():
+    space1 = _space(48, k=1)
+    w_hat = space1.w_hat
+    x_ref = torch.zeros(48, dtype=torch.float64)
+    pairs = [rt.pair_geometry(x_ref, 3.0 * w_hat + 0.1 * rt.iso_direction("p70", f"f{i}", 1, space1), space1) for i in range(5)]
+    record = rt.collinearity(pairs, space1)
+    assert record["collinear"] and record["median"] == pytest.approx(float(pairs[0].dx_hat @ w_hat))
+    space2 = _space(48, k=2)
+    inside = space2.basis[0] + space2.basis[1]
+    pairs2 = [rt.pair_geometry(x_ref, inside + 2.0 * rt.iso_direction("p160", f"f{i}", 2, space2), space2) for i in range(5)]
+    record2 = rt.collinearity(pairs2, space2)
+    expected = float(torch.linalg.vector_norm(space2.basis @ pairs2[0].dx_hat))
+    assert record2["median"] == pytest.approx(expected) and not record2["collinear"]
+    assert rt.principal_cosine(space2, space2)["cosine"] == pytest.approx(1.0) and rt.principal_cosine(space2, space2)["near_redundant"]
+    other = rt.ReadSpace.from_covectors([space2.covectors[0], rt.centre(rt.iso_direction("p160", "g", 3, space2))], list(space2.write_axes))
+    assert rt.principal_cosine(space2, other)["cosine"] < 0.98
+
+
+def test_the_calibration_stop_labels_and_the_160m_verdict_row():
+    assert rt.calibration_stop([]) is None
+    gate = rt.calibration_stop(["gate:G2", "gate:GG"])
+    assert gate == {"trigger": "GATE_G2", "triggers": ["gate:G2", "gate:GG"], "clearable": True}
+    mixed = rt.calibration_stop(["gate:G3", "nonfinite:f1:NEC-READ", "overshoot:9"])
+    assert mixed["trigger"] == "OVERSHOOT" and not mixed["clearable"]
+    assert rt.calibration_stop(["nonfinite:f1:NEC-READ"])["trigger"] == "NONFINITE"
+    with pytest.raises(ValueError):
+        rt.calibration_stop(["bogus"])
+    label = rt.stopped_label("OVERSHOOT", pc="PC_NOT_EVALUABLE")
+    assert label["PRIMARY"] == "CALIBRATION_STOPPED_OVERSHOOT" and label["PER_ITEM"] == "NOT_EVALUABLE" and label["PC"] == "PC_NOT_EVALUABLE"
+    assert all(label[name] == "NOT_REACHED" for name in ("MAGNITUDE", "POSITION", "DIRECTION", "B", "H", "PS", "PT"))
+    verdict = rt.verdict_160m(None, discovery_stop=None, behavior_absent=False, incident=False, pc="PC_NOT_EVALUABLE", calibration_stop="GATE_G2")
+    assert verdict["verdict"] == "CALIBRATION_STOPPED_160M_GATE_G2" and "appended" not in verdict
+    after_70m_stop = rt.verdict_160m(_label(), discovery_stop=None, behavior_absent=False, incident=False, pc="PC_NOT_EVALUABLE")
+    assert after_70m_stop["appended"] == "METHOD_POSITIVE_CONTROL_NOT_EVALUABLE"
+
+
+def test_the_discovery_path_digests_cover_md1_and_the_measurement_functions():
+    digests = rt.discovery_path_digests({"run.Runner._round": rt.run_patch})
+    assert set(digests) == {"md1", *(f"rt.{name}" for name in rt.DISCOVERY_PATH), "run.Runner._round"}
+    assert digests["md1"] == rt.rc.file_sha256(Path(md1.__file__)) and digests["run.Runner._round"] == digests["rt.run_patch"]
+    assert digests == rt.discovery_path_digests({"run.Runner._round": rt.run_patch})
+
+
+def test_rho_v_is_the_fraction_of_the_read_part_moved_at_k_2():
+    state, reads, directions = _world(k=2)
+    arm = next(arm for arm in rt.arm_schedule(model="p160", k=2, layer=5, n_layers=12, n_heads=12, read_set=reads.read_set, naive={})
+               if arm.tag == "NEC-READ@two")
+    plan = rt.arm_edit(arm, state, reads, directions, model_tag="p160")
+    pair = rt.pair_geometry(state.vector("ref", "RESID_PRE.L5", "p_c"), state.vector("two", "RESID_PRE.L5", "p_c"), reads.primary)
+    values = rt.g2_values_102(plan, plan.replacements[plan.site], reads, pair)
+    assert values["rho_V"] == pytest.approx(1.0, abs=1e-5) and "rho" not in values
+
+
+def _raw_world(n_layers: int = 3, n_heads: int = 4, d_model: int = 16):
+    model, _, _, nouns = _fake_world(n_layers=n_layers, n_heads=n_heads, d_model=d_model)
+    model.cfg.d_head = d_model // n_heads
+    config = rt.ModelConfig("fake", rt.PYTHIA_70M, n_layers, n_heads, d_model, d_model // n_heads)
+    prompts = {f"neutral-{i}": rt.pm.Prompt(rt._raw_frame(f"neutral-{i}", (40 + i, 41, 42 + i, 43), "t"), 43, "raw") for i in range(1, 5)}
+    prompts["l0-a"] = rt.pm.Prompt(rt._raw_frame("l0-a", (50, 51, 52, 53), "a"), 53, "raw")
+    prompts["l0-b"] = rt.pm.Prompt(rt._raw_frame("l0-b", (50, 54, 52, 53), "b"), 53, "raw")
+    return model, config, prompts, nouns
+
+
+def test_run_tokens_accepts_only_the_allowed_raw_sequences():
+    model, _, prompts, _ = _raw_world()
+    allowed = rt.raw_sequences(prompts)
+    run = rt.run_tokens(model, prompts["neutral-1"], allowed=allowed, capture_sites=[("RESID_PRE.L1", 3)])
+    assert run.slice(("RESID_PRE.L1", 3)).shape[-1] == 16
+    stranger = rt.pm.Prompt(rt._raw_frame("x", (60, 61, 62), "x"), 62, "raw")
+    with pytest.raises(rt.PhaseError, match="not a neutral"):
+        rt.run_tokens(model, stranger, allowed=allowed)
+    numbered = rt.pm.Prompt(rt._raw_frame("n", (60, 767, 62), "n"), 62, "raw")
+    with pytest.raises(rt.PhaseError, match="number cue"):
+        rt.run_tokens(model, numbered, allowed={**allowed, tuple(numbered.token_ids): "n"})
+
+
+def test_the_contract_measurements_on_the_fake_hold_and_set_the_tolerances():
+    model, config, prompts, nouns = _raw_world()
+    ticks = iter(range(1000))
+    record = rt.contract_measure(model, config, prompts, nouns=nouns, scorable=range(5), clock=lambda: float(next(ticks)))
+    assert record["stops"] == [] and record["noop_bitwise"] and record["l0"] == {"positions": [1], "bitwise": True}
+    assert record["maxima"]["parallel_block"] < 1e-5 and record["maxima"]["g5_row"] < 1e-5 and record["maxima"]["g5_output"] < 1e-4
+    assert record["maxima"]["g2_floor"] < 1e-5 and set(record["g2_floors"]) == {"L0", "L1", "L2"}
+    assert record["backward"]["ok"] and record["backward"]["c_bar_gap"] < 1e-4
+    assert record["tolerances"]["G3"] == rt.TOLERANCES_70M["G3"] and record["timing"]["forward_seconds"] == [1.0] * 4
+    unit = rt.g2_floor_direction(16, 1)
+    assert abs(float(unit.sum())) < 1e-12 and float(torch.linalg.vector_norm(unit)) == pytest.approx(1.0)
+    wrong = rt.ModelConfig("fake", rt.PYTHIA_70M, 2, 4, 16, 4)
+    with pytest.raises(rt.PhaseError):
+        rt.contract_measure(model, wrong, prompts, nouns=nouns, scorable=range(5))
+    assert rt.contract_tolerances({"parallel_block": 1e-3, "g5_row": 0.0, "g5_output": 1e-3})["G3"] == pytest.approx(1e-2)
