@@ -557,3 +557,62 @@ def test_the_g3_pass_through_and_the_run_record():
     assert same["kl_from_plain"] == pytest.approx(0.0, abs=1e-12) and same["noun_mass_change"] == 0.0
     plain_sites = rt.plain_capture_sites(frame, n_layers=12, n_heads=12, layer=5, all_patterns=True)
     assert ("RESID_PRE.L5", 0) in plain_sites and ("ATTN_PATTERN.L11", frame.p_t) in plain_sites and len(plain_sites) == len(set(plain_sites))
+
+
+# ---------------------------------------------------------------------------
+# Calibration's quantities and the predictions (task 8).
+
+
+def _fractions(scale: float = 1.0, off_ins: float = -0.03) -> dict[str, float]:
+    """A frame whose removal curve is F = 1 − ρ^0.8·scale-ish and installation F = ρ (simple synthetic shapes)."""
+    f = {"NEC-AMP": 1.1, "NEC-LM50": 1.05, "NEC-L25": 0.85, "NEC-L50": 0.7, "NEC-L75": 0.45, "NEC-READ": 0.0 * scale,
+         "SUF-NEG": -0.9, "SUF-LM50": -0.4, "SUF-L25": 0.3, "SUF-L50": 0.72, "SUF-L75": 0.9, "SUF-READ": 1.0,
+         "NEC-OFF": 1.0, "SUF-OFF": off_ins}
+    return f
+
+
+def test_ladders_interpolation_and_the_leave_one_rung_out_error():
+    points = rt.ladder(_fractions(), removal=True)
+    assert points[2] == (0.0, 1.0) and points[0] == (-1.0, 1.1) and points[-1] == (1.0, 0.0)
+    assert rt.interpolate(points, 0.375) == pytest.approx(0.5 * (0.85 + 0.7))
+    assert math.isnan(rt.interpolate(points, 1.2)) and math.isnan(rt.interpolate(points, -1.5))
+    assert rt.leave_one_rung_out_error(points) == pytest.approx(abs(0.7 - 0.5 * (0.85 + 0.45)))
+    install = rt.ladder(_fractions(), removal=False)
+    assert install[2] == (0.0, 0.0) and install[0] == (-1.0, -0.9)
+
+
+def test_the_margins_pooled_curve_and_spread_tolerance():
+    frames = {f"f{i}": _fractions() for i in range(10)}
+    for i, frame in enumerate(frames):
+        frames[frame]["NEC-L50"] = 0.70 + 0.01 * i
+    full = {frame: -4.0 for frame in frames}
+    full["f9"] = -0.5  # weak: excluded
+    calibration = rt.calibrate_model(frames, full, list(frames))
+    assert calibration.weak_frames == ("f9",) and len(calibration.removal_ladders) == 9
+    errors = sorted(abs(0.70 + 0.01 * i - 0.65) for i in range(9))
+    assert calibration.margins["e90_rem"] == pytest.approx(errors[ri.nearest_rank(9, 90) - 1])
+    assert calibration.margins["epsilon_rem"] == pytest.approx(max(0.05, calibration.margins["e90_rem"] / 4))
+    assert calibration.margins["informative"]
+    assert dict(calibration.pooled(True))[0.5] == pytest.approx(ri.median([0.70 + 0.01 * i for i in range(9)]))
+    assert calibration.tau(1.0, True) == 0.02  # identical READ rungs: the floor
+    assert calibration.tau(0.5, True) > 0.02
+    assert calibration.off_median_ins == pytest.approx(-0.03)
+
+
+def test_the_predictions_carry_the_off_read_term():
+    frames = {f"f{i}": _fractions() for i in range(8)}
+    calibration = rt.calibrate_model(frames, {frame: -4.0 for frame in frames}, list(frames))
+    rho, lam = 0.4, math.sqrt(1 - 0.4 ** 2)
+    pt = rt.pt_prediction(calibration, arm="SUF-DX", rho=rho, lam=lam)
+    assert pt["prediction"] == pytest.approx(rt.interpolate(calibration.pooled(False), rho) + lam * (-0.03))
+    assert pt["informative"] and pt["tau"] >= 0.02
+    ps = rt.ps_prediction(_fractions(off_ins=-0.08), arm="SUF-DX", rho=rho, lam=lam)
+    assert ps == pytest.approx(rt.interpolate(rt.ladder(_fractions(), removal=False), rho) + lam * (-0.08))
+    assert rt.pt_prediction(calibration, arm="NEC-READ", rho=1.0, lam=0.0)["prediction"] == pytest.approx(0.0)
+
+
+def test_the_calibration_triggers():
+    frames = {"f0": {"NEC-READ": 0.0}, "f1": {"NEC-READ": math.nan}}
+    assert rt.calibration_triggers(overshoot_frames=7, fractions_by_frame=frames, gate_failures=["G2"], gradient_gaps=[2e-3]) == [
+        "gate:G2", "overshoot:7", "nonfinite:f1:NEC-READ", "gate:GG"]
+    assert rt.calibration_triggers(overshoot_frames=6, fractions_by_frame={"f0": {"x": 1.0}}, gate_failures=[], gradient_gaps=[1e-4]) == []

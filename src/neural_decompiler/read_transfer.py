@@ -1297,3 +1297,148 @@ def run_record(run: pm.PromptRun, nouns: rd.NounSet, scorable: Sequence[int], pl
         record["kl_from_plain"] = float((plain_log_probs.exp() * (plain_log_probs - log_probs)).sum())
         record["noun_mass_change"] = record["noun_mass"] - float(plain_log_probs[forms].exp().sum())
     return record
+
+
+# ---------------------------------------------------------------------------
+# Fractions, ladders and calibration's frozen quantities (plan computations 11–12; design §7, §8.3–§8.4).
+
+REMOVAL_RUNGS = (("NEC-AMP", -1.0), ("NEC-LM50", -0.5), (None, 0.0), ("NEC-L25", 0.25), ("NEC-L50", 0.5), ("NEC-L75", 0.75), ("NEC-READ", 1.0))
+INSTALL_RUNGS = (("SUF-NEG", -1.0), ("SUF-LM50", -0.5), (None, 0.0), ("SUF-L25", 0.25), ("SUF-L50", 0.5), ("SUF-L75", 0.75), ("SUF-READ", 1.0))
+PT_ARMS = ("NEC-READ", "SUF-READ", "NEC-DX", "SUF-DX", "NEC-MD", "SUF-MD", "NEC-GRAD", "SUF-GRAD")
+
+
+def fraction(arm_shift: float, full_shift: float) -> float:
+    """``F(arm) = Δc(arm)/Δc_full`` with IEEE semantics."""
+    return ri.ratio(float(arm_shift), float(full_shift))
+
+
+def ladder(fractions: Mapping[str, float], *, removal: bool) -> tuple[tuple[float, float], ...]:
+    """A frame's dose–response: ``(ρ, F)`` on {−1, −0.5, 0, 0.25, 0.5, 0.75, 1} (removal: ``F(ρ=0) = 1``; installation:
+    ``F(ρ=0) = 0``)."""
+    rungs = REMOVAL_RUNGS if removal else INSTALL_RUNGS
+    return tuple((rho, (1.0 if removal else 0.0) if name is None else float(fractions[name])) for name, rho in rungs)
+
+
+def interpolate(points: Sequence[tuple[float, float]], rho: float) -> float:
+    """Linear interpolation of a ladder at ``ρ``; ``nan`` outside [−1, 1] or at a non-finite rung."""
+    rho = float(rho)
+    if not math.isfinite(rho) or rho < points[0][0] or rho > points[-1][0]:
+        return math.nan
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        if x0 <= rho <= x1:
+            if not (math.isfinite(y0) and math.isfinite(y1)):
+                return math.nan
+            return y0 if x1 == x0 else y0 + (y1 - y0) * (rho - x0) / (x1 - x0)
+    return math.nan
+
+
+def leave_one_rung_out_error(points: Sequence[tuple[float, float]]) -> float:
+    """``|F(0.5) − interpolation of {0, 0.25, 0.75, 1} at 0.5|`` = ``|F(0.5) − (F(0.25) + F(0.75))/2|``."""
+    by = dict(points)
+    return abs(by[0.5] - 0.5 * (by[0.25] + by[0.75]))
+
+
+def nearest_rank_value(values: Sequence[float], percentile: int = 90) -> float:
+    """The nearest-rank percentile of the finite values (the kept count sets the rank)."""
+    kept = sorted(float(value) for value in values if math.isfinite(float(value)))
+    if not kept:
+        return math.nan
+    return kept[ri.nearest_rank(len(kept), percentile) - 1]
+
+
+def ps_margins(removal_ladders: Sequence[Sequence[tuple[float, float]]], install_ladders: Sequence[Sequence[tuple[float, float]]]) -> dict[str, Any]:
+    """PS's fixed margins from D's non-weak frames: ``ε = max(0.05, e₉₀/4)`` per side; uninformative when ``e₉₀/4 > 0.10``."""
+    out: dict[str, Any] = {}
+    for side, ladders in (("rem", removal_ladders), ("ins", install_ladders)):
+        e90 = nearest_rank_value([leave_one_rung_out_error(points) for points in ladders])
+        quarter = e90 / EPSILON_DIVISOR
+        out[f"e90_{side}"] = e90
+        out[f"epsilon_{side}"] = max(EPSILON_FLOOR, quarter) if math.isfinite(quarter) else math.nan
+        out[f"informative_{side}"] = math.isfinite(quarter) and quarter <= EPSILON_CAP
+    out["informative"] = out["informative_rem"] and out["informative_ins"]
+    return out
+
+
+def pooled_ladder(ladders: Sequence[Sequence[tuple[float, float]]]) -> tuple[tuple[float, float], ...]:
+    """PT's pooled dose–response: the median over D's non-weak frames at each rung."""
+    rungs = [rho for rho, _ in ladders[0]]
+    return tuple((rho, ri.median([dict(points)[rho] for points in ladders])) for rho in rungs)
+
+
+def spread_tolerance(ladders: Sequence[Sequence[tuple[float, float]]], rho: float) -> float:
+    """``τ(ρ)``: the nearest-rank 90th percentile over D's non-weak frames of ``|ladder_f(ρ) − pooled_{−f}(ρ)|``, floor
+    0.02 (design §7; the predicted arms' own errors never enter it)."""
+    errors = []
+    for index, points in enumerate(ladders):
+        others = [other for j, other in enumerate(ladders) if j != index]
+        errors.append(abs(interpolate(points, rho) - interpolate(pooled_ladder(others), rho)))
+    return max(TAU_FLOOR, nearest_rank_value(errors))
+
+
+@dataclass(frozen=True)
+class Calibration:
+    """One model's frozen calibration quantities (design §7)."""
+
+    removal_ladders: tuple[tuple[tuple[float, float], ...], ...]  # D's non-weak frames, in D order
+    install_ladders: tuple[tuple[tuple[float, float], ...], ...]
+    margins: Mapping[str, Any]
+    off_median_rem: float  # median of F(NEC-OFF) − 1
+    off_median_ins: float  # median of F(SUF-OFF)
+    weak_frames: tuple[str, ...]
+
+    def pooled(self, removal: bool) -> tuple[tuple[float, float], ...]:
+        return pooled_ladder(self.removal_ladders if removal else self.install_ladders)
+
+    def tau(self, rho: float, removal: bool) -> float:
+        return spread_tolerance(self.removal_ladders if removal else self.install_ladders, rho)
+
+    def to_json(self) -> dict[str, Any]:
+        return {"removal_ladders": [list(map(list, points)) for points in self.removal_ladders],
+                "install_ladders": [list(map(list, points)) for points in self.install_ladders], "margins": dict(self.margins),
+                "off_median_rem": self.off_median_rem, "off_median_ins": self.off_median_ins, "weak_frames": list(self.weak_frames)}
+
+
+def calibrate_model(fractions_by_frame: Mapping[str, Mapping[str, float]], full_by_frame: Mapping[str, float], frames: Sequence[str]) -> Calibration:
+    """Calibration's frozen quantities for one model (k = 1) from D's per-frame fractions; weak frames are excluded, with
+    their count (plan § Statistics)."""
+    kept = [frame for frame in frames if not md1.weak(full_by_frame[frame])]
+    removal = tuple(ladder(fractions_by_frame[frame], removal=True) for frame in kept)
+    install = tuple(ladder(fractions_by_frame[frame], removal=False) for frame in kept)
+    off_rem = ri.median([fractions_by_frame[frame]["NEC-OFF"] - 1.0 for frame in kept])
+    off_ins = ri.median([fractions_by_frame[frame]["SUF-OFF"] for frame in kept])
+    weak = tuple(frame for frame in frames if md1.weak(full_by_frame[frame]))
+    return Calibration(removal, install, ps_margins(removal, install), float(off_rem), float(off_ins), weak)
+
+
+def calibration_triggers(*, overshoot_frames: int, fractions_by_frame: Mapping[str, Mapping[str, float]], gate_failures: Sequence[str],
+                         gradient_gaps: Sequence[float]) -> list[str]:
+    """Design §7's revision triggers for one model, plus gate GG (plan § Phases): a gate failure; overshoot in more than 6
+    of 36 D frames; a non-finite fraction; a gradient gap above 1e-3."""
+    triggers = [f"gate:{name}" for name in gate_failures]
+    if overshoot_frames > 6:
+        triggers.append(f"overshoot:{overshoot_frames}")
+    for frame, values in fractions_by_frame.items():
+        bad = sorted(name for name, value in values.items() if not math.isfinite(float(value)))
+        if bad:
+            triggers.append(f"nonfinite:{frame}:{bad[0]}")
+    if any(abs(float(gap)) > 1e-3 for gap in gradient_gaps):
+        triggers.append("gate:GG")
+    return triggers
+
+
+def pt_prediction(calibration: Calibration, *, arm: str, rho: float, lam: float) -> dict[str, float]:
+    """PT's prediction of one arm in one fresh frame (design §8.4): the pooled curve at ``ρ`` plus ``λ`` times D's median
+    OFF effect; and its tolerance ``τ(ρ)`` (uninformative above 0.20)."""
+    removal = arm.startswith("NEC-")
+    predicted = interpolate(calibration.pooled(removal), rho) + lam * (calibration.off_median_rem if removal else calibration.off_median_ins)
+    tau = calibration.tau(rho, removal)
+    return {"rho": float(rho), "lambda": float(lam), "prediction": predicted, "tau": tau,
+            "informative": math.isfinite(tau) and tau <= TAU_CAP and math.isfinite(predicted)}
+
+
+def ps_prediction(fractions: Mapping[str, float], *, arm: str, rho: float, lam: float) -> float:
+    """PS's prediction of one arm in its own frame (design §8.3): the frame's own ladder at ``ρ`` plus ``λ`` times the
+    frame's own OFF effect."""
+    removal = arm.startswith("NEC-")
+    own_off = (float(fractions["NEC-OFF"]) - 1.0) if removal else float(fractions["SUF-OFF"])
+    return interpolate(ladder(fractions, removal=removal), rho) + lam * own_off
