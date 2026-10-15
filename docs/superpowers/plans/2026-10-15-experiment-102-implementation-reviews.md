@@ -3,7 +3,7 @@
 Companion file of `2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md`. Three independent AI reviews
 (Claude agents, read-only, run in parallel on 2026-10-15) of the implementation at `208f59f` (tasks 3–11). They are AI
 reviews, not human validation. Plan revision 5 (§ Changes) records how every BLOCKER and SHOULD, and most NOTEs, were
-fixed; a re-review of the fixes follows.
+fixed. Two AI re-reviews of those fixes (2026-10-16) follow the three reviews; plan revision 6 records their fixes.
 
 | review | scope | verdict | source sha256 |
 |---|---|---|---|
@@ -343,3 +343,204 @@ No model or tokenizer was loaded. I checked the conftest 160M guard with its cap
   - G1 incidents;
   - the freeze's 61–112 rejection branches on a toy tokenizer;
   - tier-C guards on `grad_at_sites` and `run_patch`, and the refusal of every outcome function.
+
+---
+
+## The re-reviews of the fixes (2026-10-16)
+
+| re-review | scope | verdict | source sha256 |
+|---|---|---|---|
+| A | re-review of reviews 1 and 2's fixes (`3e6b49e`) | FAIL (narrowly): one SHOULD partly fixed, four NOTEs | `1637e259941001e7a0528fbd039121c5f6ef113242f9a7d4dd810f957eaf823c` |
+| B | re-review of review 3's fixes (`3e6b49e`) | FAIL (narrowly): two new SHOULDs, seven NOTEs | `5cabc32da8c8f2296df0ecf9e921df4258c4a4478bec07c4722c487d5e42dfb7` |
+
+---
+
+## Re-review A: re-review of reviews 1 and 2's fixes (`3e6b49e`) (verbatim)
+
+# Re-review A of the `3e6b49e` fixes: implementation reviews 1 and 2
+
+*An independent, read-only AI review (Claude), not human validation.* Branch `c004-exp102-design` at `3e6b49e`. Scope:
+implementation review 1 (the MD-1 path) and review 2 (the battery, calibration and statistics).
+
+**Verdict: FAIL (narrowly).** There is no BLOCKER.
+- 22 findings were in scope. Twenty are fixed, and one (2 N7) was deliberately recorded instead of changed.
+- One SHOULD, review 2's S4, is only **partly fixed**: the lock still deadlocks when a model's calibration record
+  predates the fix (SHOULD A below).
+- There are four NOTEs, mostly about tests that do not exercise their fix.
+
+**What I ran.**
+- **The permitted fake-world tests** (`-m "not pythia_smoke and not slow"`): 98 passed, 2 deselected.
+- **`closure_check.py`:** the discovery digests computed in separate processes: under `__main__` (as the CLI runs
+  `run.py`) with PYTHONHASHSEED 1 and 2, and as an imported module with seed 3.
+- **`g2_short_swap.py`:** G2 on tier A's synthetic world.
+- **`test_rereview_scenarios.py`:** eight tier-B replays of the original failure scenarios. All pass, which means every
+  fix holds except S4's.
+
+No model was loaded, no tier C or `pythia_smoke` test was run, and the repository is unchanged.
+
+## Status of every finding
+
+| finding | status | evidence |
+|---|---|---|
+| 1 S1: measurements not saved | FIXED | `_save` after every round, with the file's sha256 in both records (run.py:755–759, 775–852, 1081–1086). `_md1_analysis` is a function of the saved file and the weights (887–939). Tier B re-derives the discovery from the file (tests/test_experiment_102_runner.py:299–305). See NOTE B. |
+| 1 S2a: no defect path after a pass | FIXED | No refusal after a pass. A defect re-run needs a committed scientific change and the same version and thresholds (run.py:1126–1140), and is refused once discover has started (1121, 1225–1229). Test :680. |
+| 1 S2b: uncommitted code | FIXED | `require_committed_code` (run.py:490–495; `git status --porcelain --untracked-files=all`) runs before `retrodict` (1118). Test :331 (a dirty run.py; checked at discover). |
+| 1 S3: discovery pin incomplete | FIXED | `rt.discovery_closure` (read_transfer.py:1816–1869) from the roots at run.py:1037–1046: 66 digests. They include `ReadSpace`, `pair_geometry`, `g1_space`, `principal_cosine`, `space_to_json`, `run_arm`, `arm_edit`, `arm_capture_sites`, `g2_values_102`, `definition_of`, `ARM_TABLE` and `TOLERANCES_70M`. The digests are identical across processes and under `__main__` versus import, and no reached constant has an address- or hash-order-dependent repr. See NOTE C. |
+| 1 N4: Gram–Schmidt order | FIXED | run.py:963, 927, 1032 (`ranking`); read_discovery.py:385–392 compares sets. In the k = 2 world the ranking `[L01.H02, L01.H00]` becomes read set `[L01.H00, L01.H02]`. `_reads` and `g1_space` consume that order consistently. |
+| 1 N5: attempt history | FIXED | run.py:1204; `retrodiction-a<n>.json` (1176, 1191). |
+| 1 N6: naive heads dropped | FIXED | run.py:2280–2297. Scratch, 70M: ATTN is `in_T`, TOP is `same_as` DLA, and DLA has `edit_length` and `rho_at_read`. The markers follow `arm_schedule`'s de-duplication order. |
+| 1 N7: forced-stop worlds | FIXED | Tests :741 (three stops) and :440. |
+| 1 N8: injectables at the real root | FIXED | run.py:428–443; test :651. |
+| 2 S1: PT dropped READ | FIXED | READ gets ρ = 1 and λ = 0 (run.py:2048–2050); `RHO_SLACK` (read_transfer.py:1356–1376). Scratch: 160M's SUF-READ is informative and counted in PT. See NOTE D. |
+| 2 S2: voids became NONFINITE | FIXED | run.py:1394–1413, 1400–1404, 1729–1730. Scratch: a DX-FP without a root stays calibrated with no trigger; a landing failure on NEC-PC1 gives a clearable `GATE_G2`; a void NEC-READ voids HEAD-NEC with a G2 failure and no KeyError. |
+| 2 S3: short swaps failed G2 | FIXED | read_transfer.py:860–867; both call sites pass `s` (run.py:1073, 1428). Scratch: a swap of length 1.5e-5 fails `208f59f`'s measure (2.3e-4) and now passes (5e-7). See NOTE A. |
+| 2 S4: lock deadlock | **PARTLY FIXED** | Every non-terminal model is re-run (run.py:1560–1563; test :480). See SHOULD A. |
+| 2 S5: stratum arms' class | FIXED | read_transfer.py:603–605; the lock compares classes (run.py:1892). Tests rt:905 and runner :697. |
+| 2 S6: PC on the specificity verdict | FIXED | read_transfer.py:1714–1717; test rt:905. |
+| 2 S7: reported outputs | FIXED | ρ and λ at `L*` for every run (run.py:1442–1449); `x_read` saved (1732–1734); D's discrepancies (1755–1759). The naive heads, UP's ρ, the secondary PS, H against BREAD, the WORST medians and per-cue weak status are at 2256–2327. See NOTEs A and D. |
+| 2 N1: loose parallel check | FIXED | The perpendicular component over `max(‖e‖, s)` (101's sine). `G2_unit` (read_transfer.py:251) is still unused. |
+| 2 N2: no G1 at run time | FIXED | `_g1_directions` (run.py:1620–1646) runs before the arms (1711). |
+| 2 N3: Mahalanobis covariance | FIXED, recorded | The four cues' pooled within-cue covariance plus tr/d. It applies to read-site edits only and is `None` at zero variance (run.py:1712–1719, 1437, 1752). |
+| 2 N4: NaN handling | FIXED | `nan_min` (read_transfer.py:1508–1527; run.py:2262, 2301); undefined edits are now G2 failures. A NaN reaches `ri.median` only in a stopped record's descriptive report. |
+| 2 N5: PC on C's precondition | FIXED | read_transfer.py:1723. |
+| 2 N6: rows; stopped label | FIXED | run.py:1461 and 2365–2366. |
+| 2 N7: later families tier A only | NOT CHANGED (recorded in plan revision 5) | — |
+
+**Regressions checked; none found.**
+- **The `_md1` split.** `_md1`, `_md1_tables` and `_md1_analysis` follow design §4 step by step: c̄, the shifts, the
+  behavior gate, the profile, attention, singletons and joints; then `decide`, the map, DLA, attribution and the read.
+- **PS's ρ and λ.** PS's realized ρ is the old G2 ρ (same slice, same base). The realized λ differs from ⟨u, û_off⟩ only
+  by float32 landing error (about 1e-7).
+- **Other changes.** `retrodiction_passes` compares sorted tuples, and `interpolate`'s slack changes only values
+  within 1e-9 beyond either end.
+
+## New findings
+
+### SHOULD A: the fix path still deadlocks at the lock
+
+- **Where:** run.py:1880–1881 applies `require_unchanged_since` to every model's latest record, terminal stops included.
+  run.py:1555–1563 lets `--model` narrow a fix re-run.
+- **Clause:** plan § Phases, `calibrate`:
+  - every non-terminal model re-runs at the fix's commit, because otherwise "the lock could never bind both";
+  - "the lock binds only the surviving model";
+  - terminal stops "are never cleared".
+- **Scenario (both reproduced in `test_rereview_scenarios.py`):**
+  - **(a) A terminal stop beside a fixed one.** In tier B's "last" world, 160M stops with OVERSHOOT (terminal) and 70M
+    with `GATE_G3` (sabotaged weights). A reviewed fix is committed, and `calibrate --fix-review` re-runs 70M only. The
+    lock then refuses: "scientific paths changed since calibration-p160.json's commit". No phase can refresh the
+    terminal record.
+  - **(b) A fix narrowed by `--model`.** A 160M gate stop is fixed with `--model p160`. The lock refuses on 70M's
+    pre-fix record. After that, `calibrate --fix-review` refuses ("there is none"), and plain `calibrate` refuses too.
+- **Fix:**
+  - Bind stopped records by their committed digest only, and keep `require_unchanged_since` for the surviving records.
+  - Refuse a `--model` filter on the fix path that omits a non-terminal model.
+  - Add both scenarios as tier-B worlds.
+
+### NOTE A: some tests do not test their fix
+
+- **The short-swap test** (`test_g2_judges_a_short_swap_on_the_reads_scale`, test_read_transfer.py:926) does not build
+  a short swap.
+  - It scales the WS covector by 1e-6, but the swap −(⟨Δx, c⟩/‖c‖²)·c does not depend on the covector's scale.
+  - The edit therefore stays at length 1.84 (5.7 s), both scales coincide, and the assertions hold for any edit that
+    lands.
+  - A short swap needs Δx nearly orthogonal to `c` (see `g2_short_swap.py`).
+- **No tier-B test replays S2's voids.** The voiding test at :697 uses G3 failures, not voids.
+- **No assertion covers:**
+  - the canonical order against `ranking`;
+  - S7's new outputs;
+  - READ's ρ = 1 in `_pt_table`.
+
+### NOTE B: G0's in-run check is a self-consistency check
+
+`_md1` and `_read_check` run the same code twice on bit-identical data: once in memory, once reloaded from the file.
+That catches only an incomplete save or nondeterminism.
+- The independent re-derivation that design G0 implies for the integrity review has no entry point in `run.py`. The
+  tier-B test shows the call.
+- The files are git-ignored; the records bind them by sha256.
+- **Fix:** add a verify step that reloads each file in a fresh process and calls `_md1_analysis`.
+
+### NOTE C: the closure's roots miss a few functions
+
+The roots do not include `nouns_for` (it sets the scorable nouns that c̄ averages over), `Inputs.d_prompts`, `retrodict`
+or `discover`.
+- **Consequence:** a calibration fix that changes the scorable set in `nouns_for` passes the digest check.
+- **Fix:** add these four to `discovery_roots`.
+
+### NOTE D: smaller departures
+
+- **`ps_secondary`** (run.py:2318–2320) is not PS's statistic. A missing SUF side counts as agreement, and its medians
+  drop non-evaluable frames instead of entering them at ±∞.
+- **PT's `informative`** still requires a finite prediction. Review 2's S1 suggested deciding it from τ alone; that was
+  not adopted.
+- **Departures recorded only in the change table.** Three changes depart from the design as worded:
+  - G2's `max(‖e‖, s)` scale (design §9);
+  - PS's realized λ (design §8.3);
+  - the read-site-only Mahalanobis length (design §7).
+
+  Plan revision 5 lists them in its change table, but not in § Deviations from the design.
+
+---
+
+## Re-review B: re-review of review 3's fixes (`3e6b49e`) (verbatim)
+
+# Experiment 102: re-review of the review-3 fixes (`3e6b49e`)
+
+**This is an AI review (Claude), read-only. It is not human validation.** Scope: phase control, integrity and isolation (review 3: B1, S1–S9, N1–N6, its test list) on `c004-exp102-design` at `3e6b49e`.
+
+**Verdict: FAIL.** B1 and eight of nine SHOULDs are fixed. S2 is only partly fixed: the calibrate fix path still deadlocks in two reachable cases (two new SHOULDs, each a small fix). No new BLOCKER. No path runs a C or reserve prompt before `stage1`, or a 160M number-agreement prompt before `discover`.
+
+**Ran:** `validate` (exit 0, tree unchanged); the three fake-world files with `-m "not pythia_smoke and not slow"` (87 passed, 2 deselected); scratch scripts here, no model loaded, conftest 160M guard installed: `check_runtime_prod.py` (production runtime/versions check against 020), `closure_digests.py` (closure under two hash seeds), `scenarios.py` cases a–j on the tier-B worlds with the commit-aware git fake (output in `scenarios-out*.txt`).
+
+## Review 3's findings
+
+| finding | status | evidence |
+|---|---|---|
+| B1 stratum arms as verdict arms | FIXED | `read_transfer.py:603-605` (`cls="secondary"`, family `stratum`); tier A `test_the_implementation_reviews_fixes_in_rt`; tier B `test_voiding_is_per_arm_by_class_end_to_end` (G3 on `NEC-READ@three` voids that arm alone) |
+| S1 voids → NONFINITE; HEAD KeyError | FIXED | `run.py:1400-1419` (missing dependency, failed landing → void + G2; DX-FP without a root → void, no gate), `:1729` (voids out of the trigger). Scenario i: DX-FP rootless → both `calibrated`, no trigger. Scenario j: landing failures on `NEC-PC1`, `NEC-READ` → clearable `GATE_G2`, `HEAD-NEC` void, no KeyError; confirm completes both models, voids by class |
+| S2 lock refuses after a fix | PARTLY FIXED | tested case passes with the commit-aware fake; incidents take the fix path; two deadlocks remain (NEW-1, NEW-2) |
+| S3 one-shot rules only in the state | FIXED | `run.py:71-72, 476-488`; product refusals `:1225, :1994, :2073`; `retrodiction-a<n>.json`; `attempts` in the MD-1 record; `test_a_missing_state_never_restarts_a_phase_and_c_is_never_replaced` |
+| S4 no saved measurements | FIXED | `run.py:755-852` (saved every round, G0 from the file), read check `:1081-1086`; end-to-end test recomputes from the file |
+| S5 `DISCOVERY_PATH` incomplete | FIXED (NOTE e) | `rt.discovery_closure` (`read_transfer.py:1816-1869`): 66 digests hold every name S5 listed and `TOLERANCES_70M`, identical under `PYTHONHASHSEED` 1 and 2; other modules blob-pinned |
+| S6 knobs at the real root | FIXED (NOTE c) | `run.py:428-443`; `test_the_real_root_refuses_every_test_knob` |
+| S7 report incidents; lock | FIXED (NOTE a) | all phases' incidents rendered, block kept (`run.py:2345-2347`); `_check_lock` + `require_unchanged_since` (`:2350-2353`); `test_a_report_incident_is_kept_and_rendered` |
+| S8 C replaceable | FIXED | `freeze` refuses after any later phase or durable file (`run.py:670-674`); `confirmation_sha256` in state and every record; cross-digests (`:501-514`); S3's test |
+| S9 defect after a pass | FIXED | `run.py:1121-1140`; `test_a_defect_found_after_a_passing_retrodiction_reruns_it_before_discover`; scenario h: a failing defect re-run removes the candidate record, discover refuses |
+| N1 integrity refusals | FIXED (NOTE g) | `_phase_failure` (`run.py:1975-1982`), barrier incidents (`:2086-2093`), calibrate G1 (`:1620-1646`); `test_a_g1_failure_before_stage_1s_ledger_is_an_incident` |
+| N2 environment | FIXED as recorded (NOTE f) | `require_committed_code` freeze…confirm; `check_runtime` passes on the real inputs; `HF_HUB_OFFLINE` unchecked; launchers deferred (recorded) |
+| N3 contract | part 1 FIXED, part 2 NOT CHANGED | head NOOP and head clamp with a residual edit at every layer (`read_transfer.py:1988-1995`); `run_tokens` still allows the caller's prompts (the runner pre-checks them against C, reserve, 160M D) |
+| N4 160M guard | NOT CHANGED, mitigated | boot test now `slow` and asserts the guard is installed before calling; static guard still four files; the contract variable still disables it session-wide |
+| N5 report gaps | PARTLY FIXED | 70M stop label renders when 160M survives; both-stopped verdict renders (scenario e); nothing after a stage-1 incident (scenario c) |
+| N6 freeze checks | FIXED | `text` checked when present; `test_the_human_check_texts_must_be_the_candidates` |
+| test coverage gaps | PARTLY FIXED | last section |
+
+## New findings
+
+**NEW-1 (SHOULD): the fix path cannot calibrate a model that has no record.**
+- **Where:** `run.py:1557-1559, 1583-1584`. A record-less model keeps kind `first`, bound by `require_unchanged_since(discovery)`, which the committed fix itself breaks.
+- **Clause:** plan § Phases (`calibrate`): the fix re-run "calibrates every battery model that is not terminally stopped at the fix's commit"; for incidents, "on the fix path, every model that is not terminal".
+- **Confirmed (scenario a):** a code-caused incident in 70M's arms (160M never runs; the phase returns) → fix committed → `calibrate --fix-review` refuses ("scientific paths changed since discovery-160m.json's commit"). `--model p70` then fixes 70M, after which 160M is refused as `first` and as `fix` ("there is none"), and `lock` refuses permanently ("p160 has no calibration record"). A first run with `--model p70` ending in a gate stop deadlocks the same way. Only calibrating 160M before committing the fix escapes it.
+- **Fix:** under `--fix-review`, give a record-less model kind `fix`; add an incident-fix world to tier B.
+
+**NEW-2 (SHOULD): the lock binds terminally stopped records.**
+- **Where:** `run.py:1880-1881` applies `require_unchanged_since` to every latest record, stopped ones included.
+- **Clause:** plan § Phases (`calibrate`): "The lock binds only the surviving model"; overshoot and non-finite stops never re-run.
+- **Confirmed (scenario b):** 160M terminal (`OVERSHOOT`, simulated), 70M `GATE_G3` → the reviewed fix correctly re-runs 70M alone → `lock` refuses permanently: "scientific paths changed since calibration-p160.json's commit".
+- **Fix:** bind only surviving records by `require_unchanged_since`; bind each stopped record by its file sha256 (the lock keeps only its `stop` today); align the plan's binding table.
+
+**NOTEs**
+- **a.** Report gaps remain (`run.py:2354-2364`), against plan revision 5's "stops and verdicts rendered on every path": nothing renders after a stage-1 incident (scenario c) or an uncleared calibrate incident; after a barrier incident on a lock-bound file the report's own `_check_lock` refuses (scenario d).
+- **b.** A hard kill (SIGKILL, power loss) after a ledger leaves a `running` block and no incident (pre-existing, by code). After `discover`, it refuses (runs once) and `calibrate` refuses (no discovery record), so even the 70M-only path is blocked; stage 1 and confirm likewise. Fix: at phase start, record a `running` block with ledgers as an incident (for `discover`, write its incident record).
+- **c.** The real-root guard compares the configuration by value (`run.py:437`), `production` by identity (`:447`): `Runner(config=dataclasses.replace(PRODUCTION))` is accepted at the real root with `production == False` (scenario f), skipping the 70M-spent and `w_c` checks. Compare with `is`.
+- **d.** `_git_uncommitted` (`run.py:251-253`) keeps only a rename's destination and reads quoted paths literally: a staged `git mv` out of `src/`, or a `src/` path with a space, is not scientific (scenario g). Parse `--porcelain -z`, both sides.
+- **e.** The closure roots omit `Runner.nouns_for` (`run.py:608-610, 1037-1043`), which sets the scored nouns behind every MD-1 contrast and DLA; a calibration fix to it passes the discovery-path check. Add it and `Inputs.d_prompts` as roots.
+- **f.** `freeze` and `lock` skip `check_runtime`, though plan § Phases requires the versions check from freeze to confirm; the lock runs no G1 on the weights its phase-table row lists.
+- **g.** At confirm, `check_confirmation` (`run.py:2072`) runs before the barrier's `try`, and `_check_lock` raises `PhaseError` for an uncommitted preregistration even with `error=IncidentError` (`:1949-1950`): these barrier failures are refusals, not incidents.
+
+## Plan § Testing (revision 5): still without a test
+- **Forced stops:** calibration `NONFINITE`, `GATE_G2`, `GATE_G5`, `GATE_GG`; the 70M retrodiction's individual stop labels; contract `NOOP_NOT_BITWISE`, `HEAD_NOOP_NOT_BITWISE`, `CLAMP_DID_NOT_LAND`.
+- **The fix path** for an incident, and beside a terminal stop (NEW-1, NEW-2).
+- **Refusals:** modified or uncommitted committed files (`tracked`/`clean` fakes are constants); content-digest failure (asserted only as some `PhaseError`); S1/S2 manifest mismatch; preregistration mismatch; changed since the lock (stage1, confirm, report); runtime or version mismatch (no tier-B reference); product-file refusals with an intact state.
+- **G1 incidents** in calibrate (`_g1_directions`) and confirm; only stage 1 is tested.
+- **Tier B:** 6 × 8 and 12 × 12 worlds at d 48 (recorded as not changed); naive heads coinciding with `T` or each other (tier A schedule only).
+- **Tier A:** the freeze's 61–112 rejection branches on a toy tokenizer (only the tier-C real tokenizer).
+- **Tier C:** guards on `grad_at_sites`, `run_patch` and every outcome function (only `Executor.arm` and `run_tokens`).
