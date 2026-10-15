@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Plan revision 7** (2026-10-16). It implements the design
+**Plan revision 8** (2026-10-16). It implements the design
 `docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md`, revision 5 (`6f22c20`; revision
 5 changed only the frames).
 - Revision 1 (`b5bea0a`) had an independent AI plan review: **NOT READY**, one BLOCKER, eight SHOULDs and ten NOTEs.
@@ -22,6 +22,10 @@
 - A final AI re-check of revision 6's fixes (`6f5e40c`) failed narrowly on two SHOULDs — the discovery closure had come
   to pin the whole runner (a regression), and an incident inside a fix run could strand a record from before the fix —
   with four NOTEs. Revision 7 records those fixes; the re-check is appended to the implementation-reviews file.
+- A re-check of revision 7's fixes (`7984872`) found both fixed, and failed narrowly on one SHOULD — the interrupted-run
+  rule was not crash-safe (an incident record written after the state that cleared the mark; records written in place;
+  recovery trusting partly written records) — with four NOTEs. Revision 8 records those fixes; the re-check is appended
+  to the implementation-reviews file.
 
 The user's answers in § Questions for the user are needed before the implementation review. The companion
 `2026-10-15-experiment-102-api-map.md` is a read-only survey of the reusable code ("API map §n"). The reviews are
@@ -132,9 +136,12 @@ Implement the design for both models:
   change in that window. Every path the discovery can take (k = 1, 2, 3; `L*` first or last) is therefore coded and
   tested before the retrodiction. **The discovery path is pinned by function** (review 3 S-2): the MD-1 and discovery
   records hold the sha256 of the source of every function named in `rt.DISCOVERY_PATH` (all of `md1`, and `rt`'s and
-  `run.py`'s measurement and round functions). A calibration re-run refuses if any of them differs.
+  `run.py`'s measurement and round functions). A calibration re-run refuses if any of them differs. **The discovery's
+  data is pinned by digest** (revision 8, re-check of `7984872` NOTE-A): the MD-1 and discovery records hold
+  `inputs_sha256` over D's frames, their labels and the exposed nouns; `discover` and `calibrate` refuse if it differs.
 - **Phase discipline.** 101's three failure classes (refusal exit 1, stop for review exit 3, incident exit 2); a ledger
-  on disk before any prompt of a round; atomic state; no incident with a result. Repeats only as § Phases allows.
+  on disk before any prompt of a round; atomic state, and every record written atomically and durably (a temporary
+  file, fsync, `os.replace`, a directory fsync; revision 8); no incident with a result. Repeats only as § Phases allows.
 - **No outcome before its phase.** No code, test or script runs a C or reserve prompt before `stage1`, or any 160M
   number-agreement prompt before `discover`. Guards identify prompts by token sequence.
 - **Environment.** `HF_HUB_OFFLINE=1`, `PYTHONDONTWRITEBYTECODE=1`, the repository's `.venv`, 4 threads; never `uv run`
@@ -413,6 +420,12 @@ allowed keys itself, from the round specification and the saved measurements of 
       clears it when every model it covers has a record. While it is pending, `lock` refuses and `calibrate` runs only
       as another reviewed fix run over every model that is not terminal (an incident inside a fix run therefore never
       leaves another model's record from before the fix).
+    - **Continuing a pending fix** (revision 8, re-check of `7984872` NOTE-B) takes one of two forms. The same review
+      continues the same fix only on its own code (no scientific path changed since the pending fix's commit) and,
+      after an incident inside the fix run, only at a new commit (101's rule). A further code change is a further fix:
+      a scientific change since the pending fix's commit, with its own review.
+    - **A review is fresh** (revision 8): a fix's review file, and a retrodiction re-run's, must have been committed
+      after what it clears (changed since the cleared record's, the pending fix's or the last attempt's commit).
     - Overshoot and non-finite stops are properties of the model and the read, and are never cleared.
   - **Voids are not triggers** (implementation reviews 2 S2, 3 S1): DX-FP without a positive root is void with no gate
     failure; any other undefined edit, a missing dependency (a HEAD arm whose READ run is void) or a failed landing is
@@ -427,20 +440,34 @@ allowed keys itself, from the round specification and the saved measurements of 
 - **`verify`** (revision 6; re-review A, NOTE B): the integrity review's entry point. It re-derives the MD-1 record's or the
   discovery record's numbers from their saved measurements (digest-checked) and the weights alone, in a fresh process,
   under a guard that refuses every forward pass; any difference is an incident (G0).
-- **Interrupted runs** (revision 6; re-review B, NOTE b; revision 7, final re-check NOTE-1): every model phase marks
-  itself running before its first ledger, writes its record, and only then clears the mark. The next invocation of any
-  model phase (and `lock`) inspects a mark left by a run that died: without a ledger the run is withdrawn (nothing ran,
-  a refusal); with its record written it is restored from the record; otherwise it becomes an incident with its
-  consequences — a failed attempt, an incident discovery record (with the run's own commit and cross-digests, carried
-  in the mark), an incident calibration — so the 70M-only path stays open.
+- **Interrupted runs** (revision 6; re-review B, NOTE b; revision 7, final re-check NOTE-1; revision 8, re-check of
+  `7984872` SHOULD-A and NOTE-C): every model phase marks itself running before its first ledger, with a fresh run id
+  that every record and incident file of the run carries. It writes its records — for an incident, the phase's own
+  record (the attempt file, the incident discovery record) and then the incident file — and only then the state that
+  clears the mark. The retrodiction writes its attempt file first, then the MD-1 record (a pass) or the candidate's
+  removal (a failure). The next invocation of any model phase (and `lock` and `report`) inspects a mark left by a run
+  that died:
+  - without a ledger, the run is withdrawn (nothing ran, a refusal);
+  - with its record written, it is restored from that record, only when the record's content digest verifies and it
+    carries the run's id (a retrodiction pass only beside its MD-1 record; a failure completes the candidate's
+    removal);
+  - with its incident written, the incident is restored from the incident file (or the phase's own record of it);
+  - otherwise it becomes an interrupted incident with its consequences — a failed attempt, an incident discovery
+    record (with the run's own commit and cross-digests, carried in the mark), an incident calibration — so the
+    70M-only path stays open.
+  An unreadable record is a refusal (exit 1) naming the file, never a traceback.
 - **The discovery closure** (revision 7, final re-check SHOULD-1): its roots are MD-1's measurement and analysis
-  functions, `nouns_for` and `Inputs`, walked transitively; `retrodict` and `discover` are digested as written but not
+  functions, `nouns_for`, `Inputs`, and (revision 8, NOTE-A) the inputs and model loaders (`load_production_inputs`,
+  `Runner.inputs`, `Runner.load`), walked transitively; `retrodict` and `discover` are digested as written but not
   walked; the runner class is never pinned whole, the closure's own bookkeeping is opaque, and no constant whose repr
   names the checkout's path is pinned. A tier-B test edits a copy's calibration-only method and finds the digests
   unchanged.
 - **`verify`** reads the candidate record before the user commits it (its content digest verified), on committed code
   whose discovery-path digests equal the record's; the no-forward guard also refuses the model's own `forward`
-  (revision 7, final re-check NOTE-2).
+  (revision 7, final re-check NOTE-2). It also checks the record's own status against its MD-1 section (the discovery
+  record's `status` and `stop`; the MD-1 record's pass), an inconsistency being a G0 incident, and records the verified
+  file's sha256; `calibrate` and `lock` refuse a discovery record whose status disagrees with its MD-1 section
+  (revision 8, NOTE-D).
 - **One-shot protection beyond the state** (implementation review 3, S3, S8):
   - every attempt, incident and stage-2 result leaves a file in the experiment folder (`retrodiction-a<n>.json`,
     `incident-<phase>-<n>.json`, `confirm-result.json`); with any such file or later phase file, a missing results state
@@ -749,7 +776,8 @@ texts. The launchers are written with their phases, under `evidence/`. Tier-A AS
 - [ ] **12. The implementation review.** Three independent read-only AI reviews (2026-10-15): READY WITH CHANGES, READY
   WITH CHANGES, NOT READY (one BLOCKER); every BLOCKER and SHOULD fixed (`3e6b49e`, revision 5). Two AI re-reviews
   (2026-10-16): each FAIL on one remaining SHOULD; fixed (`6f5e40c`, revision 6). A final re-check: FAIL on two
-  SHOULDs; fixed (revision 7); another re-check follows.
+  SHOULDs; fixed (`7984872`, revision 7). Its re-check: FAIL on one SHOULD (crash safety); fixed (revision 8); another
+  re-check follows.
 
 After task 12, and only with the user's authorization for each, the phases begin.
 
@@ -805,6 +833,16 @@ within the design.
 | N-10: the drafted code | its divergences are fixed in tasks 3–5 |
 | N-11: user decisions | § Questions for the user |
 | N-12: per-arm G5 | § The capture set |
+
+### Revision 8 (the re-check of revision 7's fixes)
+
+| finding | change |
+|---|---|
+| SHOULD-A: the interrupted-run rule was not crash-safe | atomic, durable records; a run id in the mark and in every record and incident file; every phase's records (the incident's too) before the state that clears the mark; recovery restores only verified records carrying the run's id, and restores a written incident from its file; an unreadable record is a refusal |
+| NOTE-A: the loaders were unpinned | `load_production_inputs`, `Runner.inputs` and `Runner.load` as closure roots; `inputs_sha256` (D's frames, labels, nouns) in the MD-1 and discovery records, checked by `discover` and `calibrate` |
+| NOTE-B: a pending fix's continuation was weaker than both re-run rules | the same review continues only on its own code, after an incident only at a new commit; a further code change needs its own review; every review must be committed after what it clears |
+| NOTE-C: a restored retrodiction could differ | the attempt file first, then the MD-1 record or the candidate's removal; a pass restored only beside its MD-1 record; an incident restored as an incident |
+| NOTE-D: `verify` checked only the MD-1 section | the record's status and stop checked against its MD-1 section (a G0 incident); the verified file's sha256 recorded; `calibrate` and `lock` refuse an inconsistent discovery record |
 
 ### Revision 7 (the final re-check of revision 6's fixes)
 
