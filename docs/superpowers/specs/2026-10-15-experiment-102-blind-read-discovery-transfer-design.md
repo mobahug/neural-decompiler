@@ -1,6 +1,6 @@
 # Experiment 102: blind transfer of an explicit read-discovery procedure to Pythia-160M, with specificity controls and simple baselines — design
 
-**Status:** revision 4, 2026-10-15, **proposed, not decided.** This document contains no code, has run no model,
+**Status:** revision 5, 2026-10-15, **proposed, not decided.** This document contains no code, has run no model,
 freezes no frame and computes no tolerance. It was written by the operator (Claude, an AI) on the user's authorization
 of 2026-10-14 to *design* the next experiment and to preregister its hypotheses, controls, thresholds, failure criteria
 and untouched confirmation data before any run.
@@ -9,7 +9,9 @@ and untouched confirmation data before any run.
   SHOULDs and twelve notes.
 - Revision 3 (`58ecf45`) applied all of those (§17). A focused AI check of its changes: **READY WITH CHANGES**, two
   SHOULDs and nine notes, no blocker.
-- Revision 4 (this file) applies all of those (§18). Its own edits have not been re-reviewed.
+- Revision 4 (`c97b866`) applied all of those (§18).
+- Revision 5 (this file) changes only the frames (§15, §19): the implementation plan's re-check found that the freeze had
+  no margin for the human linguistic check. Revisions 4 and 5 have not been re-reviewed as a whole.
 
 All three reviews are in the companion file [2026-10-15-experiment-102-design-reviews.md](2026-10-15-experiment-102-design-reviews.md);
 they are AI reviews, not human validation. Nothing here runs until the user decides §14 and authorizes each phase of §10.
@@ -99,7 +101,7 @@ template, cue pair and nouns were selected on 70M; every label's scope says so.
 | set | frames | status | used for |
 |---|---|---|---|
 | **D** | the 36 exposed coordinated frames of 020's pool (101's calibration set) | spent on 70M; **never run on 160M** | MD-1 on both models; calibration of both models |
-| **C** | 101's unused candidates **37–60** (24) and the first **12** eligible of the new candidates 61–96 (§15), after the human linguistic check of §15 | **never executed on any model** | stage 1 and stage 2 of the one confirmation per model |
+| **C** | 101's unused candidates **37–60** (24) and the first **12** eligible of the new candidates 61–112 (§15), after the human linguistic check of §15 | **never executed on any model** | stage 1 and stage 2 of the one confirmation per model |
 | **Reserve** | the new candidates not taken into C | never executed; **untouched by 102** | a later replication; to be cleaned linguistically before any use (§15) |
 | **Smoke** | two smoke-only texts fixed in the plan, none of D, C, the reserve or any earlier frame text | — | launcher smoke tests only, never analysed; on 160M only after the MD-1 commit |
 | **Neutral** | four contract-phase prompts with no cue word and no template frame | — | the 160M contract test and tolerances |
@@ -585,7 +587,8 @@ behavior.
 - **D8. PT** with the read's between-frame spread as tolerance and D's median OFF effect as the off-read term, committed
   by the user before the edits.
 - **D9. The 70M positive control** with force on the verdict's interpretation, plus the read check in the retrodiction.
-- **D10. Frames:** C = 101's 37–60 and the first 12 eligible of 61–96, after a human linguistic check of all 36 (§15).
+- **D10. Frames:** C = 101's 37–60 and the first 12 eligible, unflagged, kept candidates of 61–112, after a human
+  linguistic check of every candidate that could enter C (§15).
 - **D11. Per-item criteria** secondary, without force.
 - **D12. A second held-out model or a negative-control checkpoint now** (needs a download), or later as proposed.
 - **D13. Gatekeeping:** serial for 160M; one four-family Holm stage for 70M.
@@ -595,15 +598,16 @@ behavior.
 ## 15. The frames
 
 **C = 101's candidates 37–60** (frozen eligible in 101's `confirmation-v1.json`, never executed) **and the first 12
-eligible, unflagged candidates of 61–96 below**, in order, chosen by the tokenizer only under 101 §11's rules plus: the
+eligible, unflagged candidates of 61–112 below**, in order, chosen by the tokenizer only under 101 §11's rules plus: the
 adjective is none of 101's 60 candidates' adjectives, the text equals none of them, and the candidate is not on the
 reserve's flag list below. A tokenizer-only pre-check (no model;
-2026-10-15) found all 36 new candidates eligible, so C would take 61–72; the freeze re-checks and decides.
+2026-10-15) found all 52 new candidates eligible, so C would take 61–72; the freeze re-checks and decides.
 
-**The human linguistic check,** before the freeze, covers all 36 C frames. A frame whose adjective reads in it as a noun
-or an adverb, or whose verb invites a reading other than a plural object, is replaced by the next eligible candidate of
-61–96, in order, skipping the flagged ones listed below; the check and its outcome are committed with the freeze. If
-fewer than 36 frames survive, the freeze writes nothing and the design is revised.
+**The human linguistic check,** before the freeze, covers in one pass every candidate that could enter C: 37–60 and every
+unflagged candidate of 61–112. A frame whose adjective reads in it as a noun or an adverb, or whose verb invites a
+reading other than a plural object, is replaced by the next eligible, unflagged, kept candidate of 61–112, in order; the
+check and its outcome are committed with the freeze. With 60 checkable candidates for 36 slots, a shortfall needs more
+than 24 flags; if one occurs, the freeze writes nothing and the design is revised before any C prompt runs.
 - **AI flags for the check** (an AI judgment, not a decision): 101's 39 `lush` and 58 `fast` (noun readings); 41
   `quick`, 43 `slow`, 48 `real` and 50 `early` (adverb readings, "picked one early"); 44 `told` and 53 `met`
   (reciprocal readings, "met one…"); arguably 37 `sick`, 49 `lost` and 55 `pretty`. 101 executed only its frames 1–36,
@@ -615,7 +619,7 @@ fewer than 36 frames survive, the freeze writes nothing and the design is revise
 - **Flagged in the reserve, skipped by the selection and the replacement rule, and to be replaced before any later use:**
   73 `groomed` and 80 `hugged` (reciprocal readings); 81 `solid`, 82 `delicate`, 83 `strong`, 85 `tart`, 86 `weak`, 87
   `sore`, 88 `healthy`, 89 `compact`, 93 `short`, 95 `poor` and 96 `rich` (noun readings); arguably 74 `skinny`, 84
-  `mild` and 92 `floral`. Unflagged replacements are therefore, in order: 75, 76, 77, 78, 79, 90, 91 and 94.
+  `mild` and 92 `floral`. Unflagged replacements are therefore, in order: 75, 76, 77, 78, 79, 90, 91, 94 and 97–112.
 
 | # | text | # | text |
 |---|---|---|---|
@@ -637,6 +641,19 @@ fewer than 36 frames survive, the freeze writes nothing and the design is revise
 | 76 | Pat and Rhea sanded {cue} scratched | 94 | Lane and Wren hushed {cue} noisy |
 | 77 | Reed and Sky stacked {cue} folded | 95 | Mitch and Bree helped {cue} poor |
 | 78 | Sid and Tara tied {cue} rolled | 96 | Noel and Cass met {cue} rich |
+
+Added in revision 5 (pre-screened: no noun or adverb readings, no reciprocal verbs; AI judgment):
+
+| # | text | # | text |
+|---|---|---|---|
+| 97 | Owen and Paige adopted {cue} playful | 105 | Colin and Daisy bought {cue} silly |
+| 98 | Rhys and Tessa hosted {cue} grateful | 106 | Derek and Elise hired {cue} tough |
+| 99 | Sean and Ursula designed {cue} elegant | 107 | Felix and Gemma fed {cue} tame |
+| 100 | Troy and Viola trained {cue} handsome | 108 | George and Hilda visited {cue} elderly |
+| 101 | Victor and Wanda planted {cue} lovely | 109 | Henry and Irene scrubbed {cue} filthy |
+| 102 | Wyatt and Xena interviewed {cue} hopeful | 110 | Isaac and Julia mended {cue} ragged |
+| 103 | Zeke and Amber spent {cue} sunny | 111 | Jason and Kelly chased {cue} greedy |
+| 104 | Brian and Clara spent {cue} rainy | 112 | Keith and Linda calmed {cue} restless |
 
 ## 16. What changed in revision 2 (review 1)
 
@@ -696,6 +713,17 @@ fewer than 36 frames survive, the freeze writes nothing and the design is revise
 | N7: frames | reciprocal-capable verbs flagged (44, 53 in C; 73, 80 in the reserve); arguable adjectives flagged; flagged candidates skipped by the selection too; the "53 behaved normally" premise corrected (§15) |
 | N8: definitions | `Δx̂_c`; "cannot be evaluated"; PS's uninformative label; DX's PT rule; PC's value after a failed 70M precondition or verdict gate (§5, §7, §8.3–§8.5) |
 | N9: `MD1_READ_NOT_SPECIFIC_160M` asserted non-specificity from a failed test | renamed `MD1_READ_SPECIFICITY_NOT_ESTABLISHED_160M`; §11 reworded (§8.6, §11) |
+
+## 19. What changed in revision 5
+
+- **The frames only.** The implementation plan's re-check (2026-10-15) found that C had no margin: 44 selectable
+  candidates for 36 slots, and the AI's eight firm flags on 37–60 for the human check would have left exactly 36.
+  Revision 5 adds 16 pre-screened candidates, 97–112 (tokenizer-only pre-check: all eligible under 101 §11's rules, the
+  101-adjective and 101-text rules, and with distinct adjectives), extends the selection and replacement rules to
+  61–112, and has the human check cover every candidate that could enter C in one pass. 60 candidates can be checked
+  for 36 slots.
+- Nothing else changed. C is still selected by the tokenizer and the committed human check alone, before any model runs
+  on it.
 
 No model is run until the design is decided, the implementation and its review are complete, and the user authorizes
 the phase.
