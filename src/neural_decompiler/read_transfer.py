@@ -1442,3 +1442,249 @@ def ps_prediction(fractions: Mapping[str, float], *, arm: str, rho: float, lam: 
     removal = arm.startswith("NEC-")
     own_off = (float(fractions["NEC-OFF"]) - 1.0) if removal else float(fractions["SUF-OFF"])
     return interpolate(ladder(fractions, removal=removal), rho) + lam * own_off
+
+
+# ---------------------------------------------------------------------------
+# Statistics, gatekeeping, labels and the verdict (plan § Statistics; design §8).
+
+INF = math.inf
+WORST = {"N": -INF, "S": -INF, "Z": -INF, "A_neg": -INF, "B": -INF, "H": -INF, "NI_rem": INF, "NI_ins": INF, "F_rem": INF, "F_ins": -INF}
+FAMILY_FLOORS = {"R": FLOOR_RI, "I": FLOOR_RI, "position": FLOOR_POSITION, "direction": None, "B": FLOOR_B, "H": FLOOR_H}
+FAMILY_STATISTIC = {"R": "N", "I": "S", "position": "Z", "direction": "A_neg", "B": "B", "H": "H"}
+QUALIFIER_FAMILIES = {"NEC-LM50": ("PS", "PT"), "NEC-L25": ("PS", "PT"), "NEC-L50": ("PS", "PT"), "NEC-L75": ("PS", "PT"),
+                      "SUF-LM50": ("PS", "PT"), "SUF-L25": ("PS", "PT"), "SUF-L50": ("PS", "PT"), "SUF-L75": ("PS", "PT"),
+                      "NEC-AMP": ("PS", "PT"), "NEC-DX": ("B", "PS", "PT"), "SUF-DX": ("B", "PS", "PT"), "NEC-MD": ("PS", "PT"),
+                      "SUF-MD": ("PS", "PT"), "NEC-GRAD": ("PS", "PT"), "SUF-GRAD": ("PS", "PT"), "NEC-HREAD": ("H",), "SUF-HREAD": ("H",),
+                      "NEC-HOFF": ("H",), "SUF-HOFF": ("H",), "NEC-BREAD": ("PC",), "SUF-BREAD": ("PC",), "NEC-BOFF": ("PC",),
+                      "SUF-BOFF": ("PC",)}
+SCOPE_STRING = ("MD-1 v{version}; coordinated one/two noun-number agreement; one template; Pythia-70M-deduped → Pythia-160M-deduped; "
+                "the read-discovery recipe, not the decompiled programs")
+
+
+def frame_values(fractions: Mapping[str, float], a_neg: float, *, weak: bool) -> dict[str, float]:
+    """One frame's statistics for the cue ``two`` (design §8.2); a weak frame takes ``WORST`` everywhere."""
+    if weak:
+        return dict(WORST)
+    f = fractions
+    f_rem, f_ins = float(f["NEC-READ"]), float(f["SUF-READ"])
+    out = {"F_rem": f_rem, "F_ins": f_ins, "N": f["NEC-OFF"] - f_rem, "S": f_ins - f["SUF-OFF"], "A_neg": float(a_neg)}
+    if "NEC-PTX" in f:
+        out["Z"] = min((1.0 - f_rem) - 2.0 * (1.0 - f["NEC-PTX"]), f_ins - 2.0 * f["SUF-PTX"])
+    if "NEC-DX" in f:
+        out["B"] = min(f["NEC-DX"] - f_rem, f_ins - f["SUF-DX"])
+    if "NEC-HREAD" in f:
+        out["H"] = min(f["NEC-HOFF"] - f["NEC-HREAD"], f["SUF-HREAD"] - f["SUF-HOFF"])
+        out["NI_rem"], out["NI_ins"] = f["NEC-HREAD"] - f_rem, f_ins - f["SUF-HREAD"]
+    return {name: float(value) for name, value in out.items()}
+
+
+def count_positive(values: Sequence[float]) -> int:
+    """Strict: ties and weak frames fail."""
+    return sum(1 for value in values if float(value) > 0.0)
+
+
+def family_summary(name: str, values: Sequence[float]) -> dict[str, Any]:
+    statistic = [float(value) for value in values]
+    count = count_positive(statistic)
+    return {"family": name, "count": count, "n": len(statistic), "p_value": ri.binomial_tail(len(statistic), count),
+            "median": ri.median(statistic), "floor": FAMILY_FLOORS[name]}
+
+
+def holm_stage(summaries: Sequence[Mapping[str, Any]], *, extra: Mapping[str, bool] | None = None) -> dict[str, bool]:
+    """One Holm stage at 0.025 over the families present (by rank); a family passes if Holm rejects its count and its floor
+    (and, for H, non-inferiority, passed in ``extra``) holds."""
+    if not summaries:
+        return {}
+    decisions = ri.holm_decisions({summary["family"]: summary["p_value"] for summary in summaries}, HOLM_ALPHA)
+    out = {}
+    for summary in summaries:
+        floor = summary["floor"]
+        floor_ok = floor is None or (summary["median"] is not None and summary["median"] >= floor)
+        out[summary["family"]] = bool(decisions[summary["family"]] and floor_ok and (extra or {}).get(summary["family"], True))
+    return out
+
+
+def noninferiority(values: Sequence[Mapping[str, float]]) -> dict[str, Any]:
+    """H's non-inferiority (design §8.2): ``F(NEC-HREAD) − F_rem ≤ 0.10`` and ``F_ins − F(SUF-HREAD) ≤ 0.10`` in at least
+    26 of 36 frames, with both median differences ≤ 0.10 (weak frames at +∞)."""
+    both = sum(1 for value in values if value["NI_rem"] <= H_NONINFERIORITY and value["NI_ins"] <= H_NONINFERIORITY)
+    medians = (ri.median([value["NI_rem"] for value in values]), ri.median([value["NI_ins"] for value in values]))
+    passes = both >= H_NI_COUNT and all(m is not None and m <= H_NONINFERIORITY for m in medians)
+    return {"frames": both, "median_rem": medians[0], "median_ins": medians[1], "passes": passes}
+
+
+def magnitude(values: Sequence[Mapping[str, float]]) -> dict[str, Any]:
+    """M: median ``F_rem ≤ 0.5`` and median ``F_ins ≥ 0.5`` (weak frames at their worst)."""
+    rem, ins = ri.median([value["F_rem"] for value in values]), ri.median([value["F_ins"] for value in values])
+    return {"median_F_rem": rem, "median_F_ins": ins, "passes": rem is not None and ins is not None and rem <= MAGNITUDE and ins >= MAGNITUDE}
+
+
+def projection_sufficiency(per_frame: Sequence[Mapping[str, Any]], margins: Mapping[str, Any]) -> dict[str, Any]:
+    """PS (design §8.3): per frame and edit ``u ∈ {DX, MD, GRAD}``, ``deviation_rem``/``deviation_ins`` (``F − F̂``; ``None``
+    for a frame that cannot be evaluated). A frame agrees if both are within ``ε``; PS passes if, for each ``u``, at least
+    27 frames agree and each side's signed median, with non-evaluable frames entered once as +∞ and once as −∞, lies
+    within ±0.05."""
+    if not margins.get("informative", False):
+        return {"label": "PROJECTION_SUFFICIENCY_NOT_EVALUABLE"}
+    results = {}
+    for u in ("DX", "MD", "GRAD"):
+        rows = [frame[u] for frame in per_frame]
+        agree = sum(1 for row in rows if row["deviation_rem"] is not None and row["deviation_ins"] is not None
+                    and abs(row["deviation_rem"]) <= margins["epsilon_rem"] and abs(row["deviation_ins"]) <= margins["epsilon_ins"])
+        signed_ok = True
+        signed = {}
+        for side in ("rem", "ins"):
+            for fill in (INF, -INF):
+                values = [fill if row[f"deviation_{side}"] is None else float(row[f"deviation_{side}"]) for row in rows]
+                middle = ri.median(values)
+                signed[f"{side}_{'plus' if fill > 0 else 'minus'}"] = middle
+                signed_ok = signed_ok and middle is not None and math.isfinite(middle) and abs(middle) <= PS_BAND
+        results[u] = {"agree": agree, "signed_medians": signed, "passes": agree >= PS_COUNT and signed_ok}
+    passes = all(result["passes"] for result in results.values())
+    return {"label": "PROJECTION_SUFFICIENT" if passes else "PROJECTION_SUFFICIENCY_NOT_SUPPORTED", "edits": results}
+
+
+def frames_within_spread(table: Mapping[str, Sequence[Mapping[str, Any]]]) -> dict[str, Any]:
+    """PT (design §8.4): per predicted arm, the frames whose measured ``F`` lies within ``τ`` of the committed
+    prediction; passes if every informative arm has at least 27; not evaluable if more than half the arms are
+    uninformative (``table[arm]`` lists per frame ``measured``, ``prediction``, ``tau``, ``informative``)."""
+    informative = {arm: rows for arm, rows in table.items() if all(row["informative"] for row in rows)}
+    if len(informative) * 2 < len(table):
+        return {"label": "PT_NOT_EVALUABLE", "informative_arms": sorted(informative)}
+    counts = {arm: sum(1 for row in rows if row["measured"] is not None and math.isfinite(row["measured"])
+                       and abs(row["measured"] - row["prediction"]) <= row["tau"]) for arm, rows in informative.items()}
+    passes = all(count >= PT_COUNT for count in counts.values())
+    return {"label": "FRAMES_WITHIN_SPREAD" if passes else "FRAMES_NOT_WITHIN_SPREAD", "counts": counts, "informative_arms": sorted(informative)}
+
+
+def voided_families(voided_arms: Sequence[str]) -> set[str]:
+    """The qualifiers a set of voided qualifier arms make ``NOT_EVALUABLE`` (per arm, for every frame: O1)."""
+    out: set[str] = set()
+    for name in voided_arms:
+        out.update(QUALIFIER_FAMILIES.get(name.split("@", 1)[0], ()))
+    return out
+
+
+def model_label(*, model: str, values: Sequence[Mapping[str, float]], precondition_count: int, verdict_voided: bool,
+                voided_qualifiers: set[str], k: int, position_evaluable: bool, ps: Mapping[str, Any] | None,
+                pt: Mapping[str, Any] | None, per_item: str, collinear: bool, near_redundant: bool,
+                pc: str | None = None) -> dict[str, Any]:
+    """One model's compound label (design §8.6) with both gatekeeping orders (plan § Statistics): 160M serial; 70M
+    stage 1 then one Holm stage over position, direction, B and H."""
+    components: dict[str, Any] = {"MAGNITUDE": "NOT_REACHED", "POSITION": "NOT_REACHED", "DIRECTION": "NOT_REACHED", "B": "NOT_REACHED",
+                                  "H": "NOT_REACHED", "PS": "NOT_REACHED", "PT": "NOT_REACHED", "PER_ITEM": per_item}
+    detail: dict[str, Any] = {}
+    if verdict_voided:
+        return {"PRIMARY": "NOT_INTERPRETABLE", **components, **({"PC": pc} if pc else {}), "detail": detail}
+    if precondition_count < PRECONDITION:
+        return {"PRIMARY": "BEHAVIOR_PRECONDITION_NOT_MET", **components, "PER_ITEM": "NOT_EVALUABLE", **({"PC": pc} if pc else {}), "detail": detail}
+    summary = {name: family_summary(name, [value[FAMILY_STATISTIC[name]] for value in values]) for name in ("R", "I")}
+    stage1 = holm_stage([summary["R"], summary["I"]])
+    detail["stage1"] = {"summaries": summary, "decisions": stage1}
+    primary = {(True, True): "READ_EFFECTS_ESTABLISHED", (True, False): "READ_REMOVAL_ONLY", (False, True): "READ_INSTALLATION_ONLY",
+               (False, False): "READ_EFFECTS_NOT_ESTABLISHED"}[(stage1["R"], stage1["I"])]
+    out = {"PRIMARY": primary}
+    if primary != "READ_EFFECTS_ESTABLISHED":
+        return {**out, **components, **({"PC": pc} if pc else {}), "detail": detail}
+    m = magnitude(values)
+    components["MAGNITUDE"] = "READ_CARRIES_HALF_OR_MORE" if m["passes"] else "READ_PARTIAL"
+    detail["magnitude"] = m
+    summaries = {name: family_summary(name, [value[FAMILY_STATISTIC[name]] for value in values]) for name in ("position", "direction")}
+    ni = None
+    if "H" not in voided_qualifiers:
+        summaries["H"] = family_summary("H", [value["H"] for value in values])
+        ni = noninferiority(values)
+    if "B" not in voided_qualifiers:
+        summaries["B"] = family_summary("B", [value["B"] for value in values])
+    gate_families = ["direction"] + (["position"] if position_evaluable else [])
+    qualifier_families = [name for name in ("B", "H") if name in summaries]
+    extra = {"H": bool(ni and ni["passes"])}
+    if model == "p160":
+        stage2 = holm_stage([summaries[name] for name in gate_families])
+        if not position_evaluable:
+            stage2["position"] = True  # counts as passed for gatekeeping only (design §8.2)
+        reached3 = all(stage2.values())
+        stage3 = holm_stage([summaries[name] for name in qualifier_families], extra=extra) if reached3 else {}
+    else:
+        stage2 = holm_stage([summaries[name] for name in gate_families + qualifier_families], extra=extra)
+        reached3 = True
+        stage3 = {name: stage2.pop(name) for name in qualifier_families}
+    detail["stage2"], detail["stage3"], detail["noninferiority"] = stage2, stage3, ni
+    components["POSITION"] = ("NOT_EVALUABLE_AS_SITE_TEST" if not position_evaluable
+                              else "POSITION_SPECIFIC" if stage2.get("position") else "POSITION_SPECIFICITY_NOT_ESTABLISHED")
+    components["DIRECTION"] = "REVERSAL_DIRECTIONAL" if stage2.get("direction") else "REVERSAL_NOT_ESTABLISHED"
+    suffix = "_NEAR_REDUNDANT" if near_redundant else ""
+    for name, positive, negative in (("B", "PER_LENGTH_ADVANTAGE", "NO_ADVANTAGE"), ("H", "HELD_OUT_AXIS_NONINFERIOR", "HELD_OUT_AXIS_NOT_ESTABLISHED")):
+        if name in voided_qualifiers:
+            components[name] = "NOT_EVALUABLE"
+        elif not reached3:
+            components[name] = "NOT_REACHED"
+        elif stage3.get(name):
+            components[name] = positive + (suffix if name == "H" else "")
+        else:
+            components[name] = ("NO_ADVANTAGE_COLLINEAR" if name == "B" and collinear else negative + (suffix if name == "H" else ""))
+    if k != 1:
+        components["PS"] = components["PT"] = "NOT_TESTED_MULTI_HEAD"
+    else:
+        components["PS"] = "PROJECTION_SUFFICIENCY_NOT_EVALUABLE" if ("PS" in voided_qualifiers or ps is None) else ps["label"]
+        components["PT"] = "PT_NOT_EVALUABLE" if ("PT" in voided_qualifiers or pt is None) else pt["label"]
+    return {**out, **components, **({"PC": pc} if pc else {}), "detail": detail}
+
+
+def verdict_160m(label: Mapping[str, Any] | None, *, discovery_stop: str | None, behavior_absent: bool, incident: bool,
+                 pc: str | None, version: str = md1.VERSION) -> dict[str, Any]:
+    """The 160M verdict (design §8.6), always with the scope string; a failed or unevaluable 70M PC is appended to every
+    verdict that involves a read, never to a stop."""
+    scope = SCOPE_STRING.format(version=version.split(" ")[-1].lstrip("v"))
+    if incident:
+        return {"verdict": "NOT_INTERPRETABLE", "scope": scope}
+    if behavior_absent:
+        return {"verdict": "BEHAVIOR_ABSENT_160M", "scope": scope}
+    if discovery_stop is not None:
+        return {"verdict": f"MD1_DISCOVERY_STOPPED_{discovery_stop.replace('CONSUMPTION_', '').replace('DISCOVERY_', '')}", "scope": scope,
+                "answers": "H1 is answered negatively for MD-1 as frozen"}
+    assert label is not None
+    primary = label["PRIMARY"]
+    if primary == "NOT_INTERPRETABLE":
+        verdict = "NOT_INTERPRETABLE"
+    elif primary == "BEHAVIOR_PRECONDITION_NOT_MET":
+        verdict = "BEHAVIOR_PRECONDITION_NOT_MET_ON_C"
+    elif primary != "READ_EFFECTS_ESTABLISHED":
+        verdict = "MD1_READ_EFFECTS_NOT_ESTABLISHED_160M" + {"READ_REMOVAL_ONLY": "_REMOVAL_ONLY", "READ_INSTALLATION_ONLY": "_INSTALLATION_ONLY"}.get(primary, "")
+    elif label["MAGNITUDE"] != "READ_CARRIES_HALF_OR_MORE":
+        verdict = "MD1_READ_PARTIAL_160M"
+    elif label["DIRECTION"] != "REVERSAL_DIRECTIONAL" or label["POSITION"] == "POSITION_SPECIFICITY_NOT_ESTABLISHED":
+        failing = [name for name, bad in (("POSITION", label["POSITION"] == "POSITION_SPECIFICITY_NOT_ESTABLISHED"),
+                                          ("DIRECTION", label["DIRECTION"] != "REVERSAL_DIRECTIONAL")) if bad]
+        verdict = "MD1_READ_SPECIFICITY_NOT_ESTABLISHED_160M"
+        return {"verdict": verdict, "failing": failing, "scope": scope, **({"pc": pc} if pc and pc != "PC_PASSED" else {})}
+    elif label["POSITION"] == "NOT_EVALUABLE_AS_SITE_TEST":
+        verdict = "MD1_READ_TRANSFERS_TO_160M_POSITION_UNTESTED"
+    else:
+        verdict = "MD1_READ_TRANSFERS_TO_160M"
+    out = {"verdict": verdict, "scope": scope}
+    if pc and pc != "PC_PASSED" and verdict not in ("NOT_INTERPRETABLE",):
+        out["appended"] = "METHOD_POSITIVE_CONTROL_FAILED" if pc == "PC_FAILED" else "METHOD_POSITIVE_CONTROL_NOT_EVALUABLE"
+    return out
+
+
+def positive_control(values: Sequence[Mapping[str, float]], *, voided: bool, precondition_met: bool) -> str:
+    """PC (design §8.5): MD-1's 70M read scored by stage 1's rules on its own arms (``N``, ``S`` from BREAD/BOFF)."""
+    if voided or not precondition_met:
+        return "PC_NOT_EVALUABLE"
+    stage = holm_stage([family_summary("R", [value["N"] for value in values]), family_summary("I", [value["S"] for value in values])])
+    return "PC_PASSED" if stage["R"] and stage["I"] else "PC_FAILED"
+
+
+def per_item(cells: Sequence[Mapping[str, Any]], noun_medians: Mapping[str, Mapping[str, float]], noun_ps_share: float | None) -> str:
+    """The per-noun component (design §8.7; no force): over cells with the noun's PL shift ≤ −1, the shares with
+    ``|F_fn(NEC-READ)| ≤ 0.2`` and ``|F_fn(SUF-READ) − 1| ≤ 0.2`` each ≥ 0.80; at most 4 exception nouns (median
+    ``F_fn(SUF-READ)`` < 0.8 with an upper bound < 0.9); noun-level PS ≥ 0.75. ``NOT_EVALUABLE`` below 300 cells."""
+    if len(cells) < PER_ITEM_MIN_CELLS:
+        return "NOT_EVALUABLE"
+    removal = sum(1 for cell in cells if abs(cell["F_rem"]) <= 0.2) / len(cells)
+    install = sum(1 for cell in cells if abs(cell["F_ins"] - 1.0) <= 0.2) / len(cells)
+    exceptions = sum(1 for medians in noun_medians.values() if medians["median_F_ins"] < 0.8 and medians["upper"] < 0.9)
+    ok = removal >= PER_ITEM_SHARE and install >= PER_ITEM_SHARE and exceptions <= PER_ITEM_EXCEPTIONS
+    ok = ok and (noun_ps_share is None or noun_ps_share >= PER_ITEM_PS_SHARE)
+    return "PER_ITEM_COMPLETE" if ok else "PER_ITEM_INCOMPLETE"

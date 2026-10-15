@@ -616,3 +616,140 @@ def test_the_calibration_triggers():
     assert rt.calibration_triggers(overshoot_frames=7, fractions_by_frame=frames, gate_failures=["G2"], gradient_gaps=[2e-3]) == [
         "gate:G2", "overshoot:7", "nonfinite:f1:NEC-READ", "gate:GG"]
     assert rt.calibration_triggers(overshoot_frames=6, fractions_by_frame={"f0": {"x": 1.0}}, gate_failures=[], gradient_gaps=[1e-4]) == []
+
+
+# ---------------------------------------------------------------------------
+# Statistics, gatekeeping, labels and the verdict (task 9).
+
+
+def _good_fractions(i: int = 0) -> dict[str, float]:
+    return {"NEC-READ": 0.0, "SUF-READ": 1.0, "NEC-OFF": 1.0, "SUF-OFF": 0.0, "NEC-PTX": 0.95, "SUF-PTX": 0.05,
+            "NEC-DX": 0.7, "SUF-DX": 0.5, "NEC-HREAD": 0.05, "SUF-HREAD": 0.95, "NEC-HOFF": 1.0, "SUF-HOFF": 0.0}
+
+
+def _values(n_good: int = 36, n_weak: int = 0, override=None):
+    values = []
+    for i in range(36):
+        fractions = _good_fractions(i)
+        if override and i >= 36 - override[0]:
+            fractions.update(override[1])
+        values.append(rt.frame_values(fractions, 0.9, weak=i < n_weak))
+    return values
+
+
+def _label(model="p160", values=None, **overrides):
+    kwargs = dict(model=model, values=values or _values(), precondition_count=36, verdict_voided=False, voided_qualifiers=set(), k=1,
+                  position_evaluable=True, ps={"label": "PROJECTION_SUFFICIENT"}, pt={"label": "FRAMES_WITHIN_SPREAD"},
+                  per_item="PER_ITEM_COMPLETE", collinear=False, near_redundant=False)
+    kwargs.update(overrides)
+    return rt.model_label(**kwargs)
+
+
+def test_frame_values_and_the_worst_values_of_weak_frames():
+    value = rt.frame_values(_good_fractions(), 0.9, weak=False)
+    assert value["N"] == 1.0 and value["S"] == 1.0 and value["Z"] == pytest.approx(min(1 - 2 * 0.05, 1 - 2 * 0.05))
+    assert value["B"] == pytest.approx(min(0.7, 0.5)) and value["H"] == pytest.approx(0.95) and value["NI_rem"] == pytest.approx(0.05)
+    weak = rt.frame_values(_good_fractions(), 0.9, weak=True)
+    assert weak == rt.WORST and weak["F_rem"] == math.inf and weak["F_ins"] == -math.inf and weak["NI_ins"] == math.inf
+    assert rt.count_positive([1.0, 0.0, -0.1, math.inf, -math.inf]) == 2  # ties fail
+
+
+def test_the_all_pass_world_and_the_160m_verdict():
+    label = _label()
+    assert (label["PRIMARY"], label["MAGNITUDE"], label["POSITION"], label["DIRECTION"], label["B"], label["H"]) == (
+        "READ_EFFECTS_ESTABLISHED", "READ_CARRIES_HALF_OR_MORE", "POSITION_SPECIFIC", "REVERSAL_DIRECTIONAL", "PER_LENGTH_ADVANTAGE",
+        "HELD_OUT_AXIS_NONINFERIOR")
+    verdict = rt.verdict_160m(label, discovery_stop=None, behavior_absent=False, incident=False, pc="PC_PASSED")
+    assert verdict["verdict"] == "MD1_READ_TRANSFERS_TO_160M" and "not the decompiled programs" in verdict["scope"]
+    failed_pc = rt.verdict_160m(label, discovery_stop=None, behavior_absent=False, incident=False, pc="PC_FAILED")
+    assert failed_pc["appended"] == "METHOD_POSITIVE_CONTROL_FAILED"
+
+
+def test_holm_needs_26_and_25_and_the_floors():
+    # 26 frames positive for R, 25 for I: both pass (26 ≤ α/2, 25 ≤ α).
+    values = _values()
+    for i in range(10):
+        values[i]["N"] = -0.1
+    for i in range(11):
+        values[i]["S"] = -0.1
+    assert _label(values=values)["PRIMARY"] == "READ_EFFECTS_ESTABLISHED"
+    values = _values()
+    for i in range(11):
+        values[i]["N"] = -0.1
+        values[i]["S"] = -0.1  # 25 and 25: the smaller p (0.0144) exceeds 0.0125, so neither is rejected
+    assert _label(values=values)["PRIMARY"] == "READ_EFFECTS_NOT_ESTABLISHED"
+    values = _values()
+    for value in values:
+        value["N"] = 0.04  # every frame positive, median below the 0.05 floor
+    assert _label(values=values)["PRIMARY"] == "READ_INSTALLATION_ONLY"
+    assert _label(values=_values(n_weak=11))["PRIMARY"] == "READ_EFFECTS_NOT_ESTABLISHED"  # 25 of 36 each: not enough for Holm
+
+
+def test_serial_gatekeeping_for_160m_and_one_stage_for_70m():
+    values = _values()
+    for value in values:
+        value["Z"] = -0.5  # position fails everywhere
+    p160 = _label(values=values)
+    assert p160["POSITION"] == "POSITION_SPECIFICITY_NOT_ESTABLISHED" and p160["B"] == "NOT_REACHED" and p160["H"] == "NOT_REACHED"
+    verdict = rt.verdict_160m(p160, discovery_stop=None, behavior_absent=False, incident=False, pc="PC_PASSED")
+    assert verdict["verdict"] == "MD1_READ_SPECIFICITY_NOT_ESTABLISHED_160M" and verdict["failing"] == ["POSITION"]
+    p70 = _label(model="p70", values=values, pc="PC_PASSED")
+    assert p70["POSITION"] == "POSITION_SPECIFICITY_NOT_ESTABLISHED" and p70["B"] == "PER_LENGTH_ADVANTAGE" and p70["PC"] == "PC_PASSED"
+    untested = _label(position_evaluable=False)
+    assert untested["POSITION"] == "NOT_EVALUABLE_AS_SITE_TEST" and untested["B"] == "PER_LENGTH_ADVANTAGE"  # passed for gatekeeping only
+    assert rt.verdict_160m(untested, discovery_stop=None, behavior_absent=False, incident=False, pc=None)["verdict"] == \
+        "MD1_READ_TRANSFERS_TO_160M_POSITION_UNTESTED"
+
+
+def test_magnitude_noninferiority_voiding_and_collinearity():
+    values = _values(override=(20, {"NEC-READ": 0.6, "SUF-READ": 0.4, "NEC-OFF": 1.0, "SUF-OFF": 0.0}))
+    label = _label(values=values)
+    assert label["MAGNITUDE"] == "READ_PARTIAL"
+    assert rt.verdict_160m(label, discovery_stop=None, behavior_absent=False, incident=False, pc=None)["verdict"] == "MD1_READ_PARTIAL_160M"
+    values = _values(override=(15, {"NEC-HREAD": 0.3, "SUF-HREAD": 0.7}))  # H positive but 0.3 behind the read in 15 frames
+    assert _label(values=values)["H"] == "HELD_OUT_AXIS_NOT_ESTABLISHED"
+    assert _label(near_redundant=True)["H"] == "HELD_OUT_AXIS_NONINFERIOR_NEAR_REDUNDANT"
+    voided = _label(voided_qualifiers=rt.voided_families(["NEC-DX@two"]))
+    assert voided["B"] == "NOT_EVALUABLE" and voided["PS"] == "PROJECTION_SUFFICIENCY_NOT_EVALUABLE" and voided["H"] == "HELD_OUT_AXIS_NONINFERIOR"
+    values = _values(override=(36, {"NEC-DX": 0.0, "SUF-DX": 1.0}))
+    assert _label(values=values, collinear=True)["B"] == "NO_ADVANTAGE_COLLINEAR"
+    assert _label(values=values)["B"] == "NO_ADVANTAGE"
+    assert _label(verdict_voided=True)["PRIMARY"] == "NOT_INTERPRETABLE"
+    assert _label(precondition_count=29)["PRIMARY"] == "BEHAVIOR_PRECONDITION_NOT_MET"
+    assert _label(k=2)["PS"] == "NOT_TESTED_MULTI_HEAD"
+
+
+def test_ps_pt_pc_per_item_and_the_stop_verdicts():
+    margins = {"informative": True, "epsilon_rem": 0.05, "epsilon_ins": 0.05}
+    good = {u: {"deviation_rem": 0.01, "deviation_ins": -0.01} for u in ("DX", "MD", "GRAD")}
+    assert rt.projection_sufficiency([good] * 36, margins)["label"] == "PROJECTION_SUFFICIENT"
+    shifted = {**good, "GRAD": {"deviation_rem": 0.06, "deviation_ins": 0.0}}
+    assert rt.projection_sufficiency([shifted] * 36, margins)["label"] == "PROJECTION_SUFFICIENCY_NOT_SUPPORTED"
+    weak = {u: {"deviation_rem": None, "deviation_ins": None} for u in ("DX", "MD", "GRAD")}
+    result = rt.projection_sufficiency([good] * 18 + [weak] * 18, margins)  # ±∞ entries push both signed medians out
+    assert result["label"] == "PROJECTION_SUFFICIENCY_NOT_SUPPORTED"
+    assert rt.projection_sufficiency([good] * 36, {"informative": False})["label"] == "PROJECTION_SUFFICIENCY_NOT_EVALUABLE"
+    row = {"measured": 0.5, "prediction": 0.52, "tau": 0.05, "informative": True}
+    assert rt.frames_within_spread({arm: [row] * 36 for arm in rt.PT_ARMS})["label"] == "FRAMES_WITHIN_SPREAD"
+    off = {**row, "prediction": 0.7}
+    assert rt.frames_within_spread({**{arm: [row] * 36 for arm in rt.PT_ARMS}, "NEC-DX": [off] * 10 + [row] * 26})["label"] == "FRAMES_NOT_WITHIN_SPREAD"
+    bad = {**row, "informative": False}
+    assert rt.frames_within_spread({arm: [bad] * 36 if i < 5 else [row] * 36 for i, arm in enumerate(rt.PT_ARMS)})["label"] == "PT_NOT_EVALUABLE"
+    pc_values = [{"N": 1.0, "S": 1.0}] * 36
+    assert rt.positive_control(pc_values, voided=False, precondition_met=True) == "PC_PASSED"
+    assert rt.positive_control([{"N": -1.0, "S": 1.0}] * 36, voided=False, precondition_met=True) == "PC_FAILED"
+    assert rt.positive_control(pc_values, voided=True, precondition_met=True) == "PC_NOT_EVALUABLE"
+    cells = [{"F_rem": 0.05, "F_ins": 0.95}] * 400
+    assert rt.per_item(cells, {"n": {"median_F_ins": 0.95, "upper": 0.99}}, 0.8) == "PER_ITEM_COMPLETE"
+    assert rt.per_item(cells[:299], {}, None) == "NOT_EVALUABLE"
+    assert rt.per_item(cells, {f"n{i}": {"median_F_ins": 0.5, "upper": 0.6} for i in range(5)}, None) == "PER_ITEM_INCOMPLETE"
+    for stop, expected in (("CONSUMPTION_NOT_CONCENTRATED", "MD1_DISCOVERY_STOPPED_NOT_CONCENTRATED"),
+                           ("NO_COMPACT_READ", "MD1_DISCOVERY_STOPPED_NO_COMPACT_READ"),
+                           ("DISCOVERY_NOT_REPLICATED", "MD1_DISCOVERY_STOPPED_NOT_REPLICATED")):
+        verdict = rt.verdict_160m(None, discovery_stop=stop, behavior_absent=False, incident=False, pc="PC_FAILED")
+        assert verdict["verdict"] == expected and "appended" not in verdict  # PC never qualifies a stop
+    assert rt.verdict_160m(None, discovery_stop=None, behavior_absent=True, incident=False, pc=None)["verdict"] == "BEHAVIOR_ABSENT_160M"
+    assert rt.verdict_160m(None, discovery_stop=None, behavior_absent=False, incident=True, pc=None)["verdict"] == "NOT_INTERPRETABLE"
+    removal_only = _label(values=[{**value, "S": -1.0} for value in _values()])
+    assert rt.verdict_160m(removal_only, discovery_stop=None, behavior_absent=False, incident=False, pc=None)["verdict"] == \
+        "MD1_READ_EFFECTS_NOT_ESTABLISHED_160M_REMOVAL_ONLY"
