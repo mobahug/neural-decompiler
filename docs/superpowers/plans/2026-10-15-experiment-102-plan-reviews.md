@@ -6,8 +6,9 @@ AI review (a Claude agent, read-only), not a human validation.
 | review | of | verdict | source sha256 |
 |---|---|---|---|
 | 1 (2026-10-15) | revision 1 (`b5bea0a`) | NOT READY: 1 BLOCKER, 8 SHOULDs, 10 NOTEs | `c76b43d6a2f03340861d96c6a44645f4bd64ac4309890a5db5eaadce2b5e7083` |
+| 2 (2026-10-15, re-check) | revision 2 (`12eced1`) | READY WITH CHANGES: no BLOCKER, 4 SHOULDs, 12 NOTEs | `bbef3862a89d9a0bba13e81b665236b2f672d4f4d60a1bbf262c0e094b3a37f2` |
 
-Revision 2 applies every finding (its § Changes).
+Revision 2 applies every finding of review 1; revision 3 every finding of review 2 (§ Changes of the plan).
 
 ---
 
@@ -229,3 +230,270 @@ These decisions change code:
 - D12;
 - the smoke and neutral texts (S8);
 - whether to use signed commits (N7).
+
+---
+
+## Review 2: re-check of revision 2 (verbatim)
+
+# Experiment 102 implementation plan, revision 2 — independent AI re-check
+
+- **Reviewer:** Claude, an AI. Independent, skeptical, read-only. **This is an AI review, not human validation.**
+- **Date:** 2026-10-15. Branch `c004-exp102-design`, HEAD `12eced1`.
+- **Under review:** plan revision 2.
+  - sha256 `e26207d9221382cc007d63c41d185ac1c0a7d00f3cafd33bc0503dbefd54a9df`.
+- **Against:**
+  - revision 1 (`b5bea0a`, sha256 `e0c82842…`, the digest review 1 recorded);
+  - review 1 (verbatim in the plan-reviews file);
+  - design revision 4 (`c97b866`, sha256 `3dfdfba0…c8cbb58d`);
+  - the API map (sha256 `6452d354…c811f`);
+  - 101's code.
+- **Checked without a model** (shell and pure Python only; no forward pass, no network):
+  - **Snapshots.** All ten snapshot files hash to the plan's prefixes. The draft's `TOKENIZER_SHA256` equals both `tokenizer.json` files.
+  - **Tokenizer, on O6's inputs:**
+    - both smoke texts have `p_c` 5;
+    - `" red"` is 2502 and `" blue"` is 4797;
+    - `" dotted"` and `" silent"` are single tokens;
+    - the L0 pair is 8 tokens each, differing only at position 3.
+  - **D split.** The D1/D2 split equals the API map's.
+  - **Holm.** Thresholds by rank, from exact tails, are 25; 26/25; 26/26/25; 26/26/26/25.
+  - **Pins.** The four added blobs are equal at `c97b866`, HEAD and the working tree. `rc.LOCK_DIGESTS["lock_011"]` is `769bfeac…`.
+  - **Code read:**
+    - the bridge's `_compute_per_head_result`, which sums `hook_result` after the hook (`attention.py:793–794`);
+    - 101's `assert_phase_allowed` and its calibrate re-run rule (`run.py:479–481`);
+    - `ri.candidate_status` and `freeze_payload` (`ri:778–890`).
+- **Repository:** I changed nothing. I read the four untracked drafted files.
+
+## Verdict: READY WITH CHANGES
+
+No BLOCKER; four SHOULDs; twelve NOTEs.
+
+**What improved.** Revision 2 is a substantial improvement:
+- B1 is fixed cleanly.
+- The one-shot discovery's rounds, the reads, `WORST`, voiding, the gate map and the freeze are now specified.
+- Every factual input I could check is right.
+
+**What remains.**
+- The SHOULDs are paragraph-sized plan fixes, and none needs a design change.
+- **R2-S1 and R2-S3 must be settled before tasks 5 and 10.** Under the plan's own scientific-path rule, no `src/` change is possible after the MD-1 record. Every path the discovery can take must therefore be coded and tested before the retrodiction.
+
+## 1. Review-1 findings
+
+| finding | status | revision-2 location |
+|---|---|---|
+| B1 | RESOLVED | § Each model's reads (l. 74–87); `LOCK_011_SHA256` (l. 125); tier A (l. 401) |
+| S1 | RESOLVED as asked; but the all-leaves construction review 1 itself proposed cuts gradient paths (R2-S4) | § MD-1's execution (l. 204–224); computations 5, 9 |
+| S2 | RESOLVED as asked; the rule's literal scope creates R2-S1 | l. 97–100, 283–291, 300–303 |
+| S3 | PARTLY: per-arm capture set, O1 and the gate map are done; per-arm G5 (landing for HEAD-NEC/SUF and clamps, recomputation for -V) is still implicit | l. 226–236, 356–369 |
+| S4 | RESOLVED | l. 348–355 |
+| S5 | PARTLY: triggers, O3, manifests in the lock and failure classes are done; O2, a discover incident and a contract stop remain (R2-S1, R2-S2) | l. 278–299 |
+| S6 | RESOLVED; O4 still awaits the user's confirmation | l. 128–129, 238–253 |
+| S7 | RESOLVED for k = 1; k > 1 and edge-layer worlds are missing (R2-S3) | l. 307–344, 396–418 |
+| S8 | RESOLVED (verified above) | l. 83, 114–136 |
+| N1 | RESOLVED | l. 235–236, 421–427 |
+| N2 | RESOLVED | l. 178–181, 438 |
+| N3 | RESOLVED; more deviations to add (N-3) | l. 429–438 |
+| N4 | PARTLY: "DX-FP's root" is claimed in § Changes but defined nowhere; `T`'s value-path share is undefined | l. 331, 376, 505 |
+| N5 | RESOLVED | l. 254–258, 381–385 |
+| N6 | RESOLVED; the G2 floor is only recorded (N-4) | l. 278–282, 416–418 |
+| N7 | RESOLVED in the plan; design §13 is unchanged | l. 275–277, 449 |
+| N8 | RESOLVED | l. 112–113, 387–394 |
+| N9 | RESOLVED | l. 43–44, 264, 410 |
+| N10 | RESOLVED | l. 12–23 |
+
+## 2. New SHOULDs
+
+### R2-S1. The scientific-path rule's scope contradicts the repeat rules and leaves dead ends
+
+**Location.** l. 97–100; § Phases; O2 (l. 298–299, 443–444).
+
+**The problem.** The rule reads "every dependent phase refuses to run if a scientific path changed since the record it depends on". Read literally against the "requires" column:
+- `retrodict` depends on the contract record. Its defect and version-2 re-runs (l. 286–289) change `src/` by definition, so they are refused.
+- `calibrate` depends on the discovery record, so O2's "re-run at a new commit" may change no scientific path.
+  - A deterministic trigger then simply recurs: overshoot in more than 6 frames, or a gate failure caused by code.
+  - The plan names no outcome for that case.
+  - 101 said it outright: "a code fix is a new protocol version" (`run.py:481`).
+- Other phases have no repeat rule:
+  - a contract stop for review, though the contract exposes no outcome;
+  - the freeze;
+  - `report` (101: "may re-render").
+
+Binding all of `src/` is 101's precedent (`ri.SCIENTIFIC_PATH_PREFIXES`) and is intended. In 102, however, it freezes the whole `src/` tree from the retrodiction to the report, across five user commits.
+
+**Fix.** A per-phase binding table:
+- **Before the MD-1 record nothing is bound.**
+  - `freeze` and `contract` may re-run after a stop, an incident or a reviewed fix. The freeze is re-derived and must reproduce the committed file.
+  - `retrodict` runs under its defect and revision rules.
+- **The MD-1 record binds the code.**
+  - `discover` requires no scientific change since the MD-1 record.
+  - `discover` also requires that the contract ran at that code; otherwise the contract is re-run first.
+- **`calibrate`**, one of two choices:
+  - keep 101's rule, and name the terminal label, per model, for a trigger that a re-run cannot clear (the other model continues, as in O3); or
+  - allow an explicit, reviewed calibration-code fix after a recorded stop. The fix touches neither `md1` nor the discovery's measurement path, and it re-binds the later phases to the new commit.
+- **Later phases.** `lock`, `stage1` and `confirm` follow 101; `report` may re-render.
+- **Say plainly** that this branch's `src/` is frozen from the retrodiction's commit until the report: no merge of main in that window.
+
+### R2-S2. A 160M discover incident blocks the 70M battery
+
+**Location.** l. 269, 292–295, O3.
+
+**The problem.** `calibrate` requires "the discovery record committed (or a 160M stop recorded)". An incident produces neither, so `calibrate` cannot start. Yet 70M's battery (C004's tests) does not depend on 160M.
+
+**Fix.**
+- Extend O3 and `calibrate`'s precondition to a recorded discover incident (160M `NOT_INTERPRETABLE`).
+- The lock then binds 70M only.
+- Add a tier-B world for this path.
+
+### R2-S3. The k > 1 and edge-layer schedules are unspecified, but must exist before the MD-1 record
+
+**Location.** l. 307–344; tier B, l. 406–410.
+
+**The problem.**
+- The literal arm table is "(k = 1)". With 12 heads per layer, 160M may well return k = 2 or 3 (design §13).
+- Under R2-S1, code that is missing at `discover` can never be added, so 160M would then be uninterpretable by construction.
+- Design §5 defines ρ, P1, NAT/DORM, PS and PT for k = 1 only. The plan does not say:
+  - whether the ladder, MD and GRAD arms run when k > 1;
+  - what G2's realized-read targets are for k > 1;
+  - what NEC-UP's mediation measure is for k > 1.
+
+**Fix.**
+- Add the k = 2 and k = 3 tables:
+  - NAT/DORM are dropped;
+  - the ladder, MD and GRAD arms either run without force or are dropped (choose one);
+  - G2 checks `‖P_V(x′ − x) − P_V e‖` within 1e-4;
+  - NEC-UP reports, for example, `⟨P_V(x′ − x_pl), −R⟩/s²` at `L*`;
+  - W^h runs over the 12 − k other heads.
+- Pin both tables in tier A.
+- Add tier-B worlds:
+  - k = 2;
+  - `L* = n_layers − 1`: SITE is absent, WPT edits the final residual (say so), and no block follows for G3;
+  - `L* = 0`: no NEC-UP;
+  - a naive head equal to a head of `T`, or to another naive head (the tags).
+
+### R2-S4. The attribution gradient is not attribution patching
+
+**Location.** Computation 9, l. 183–189.
+
+**The problem.**
+- Every head's result at `p_t` is written as a *detached* leaf in one pass, and the bridge sums the hooked `hook_result` (`attention.py:793–794`).
+- The gradient for an early head therefore omits every path through the later heads at `p_t`, which are now constants.
+- What it measures is DLA plus the MLP paths, not the first-order total effect that design §4 names.
+- Review 1's S1 suggestion has the same flaw.
+- The 160M discovery runs once, so the published ranking could never be corrected.
+
+**Fix.**
+- Write `a + δ` at each site, with `δ = 0` and `requires_grad`, and differentiate with respect to the δs. This gives total derivatives in the same single backward pass.
+- Test it against single-site passes on `TinyPlural`.
+
+## 3. The arm table against design §6
+
+- **Coverage.** Every §6 arm is present, with the design's class and families:
+  - 10 verdict arms;
+  - 19 qualifier arms, plus BREAD/BOFF for 70M;
+  - every secondary arm, including both ABH-PT directions, WPT, the stratum and NEC-UP.
+- **Prompts** match 101's `ArmSpec`: PC-SWAP-PL runs on the cue, PC-SWAP-REF on `ref`.
+- **Counts.**
+  - The fixed part is 117 runs for 70M (7 W^h heads) and 125 for 160M (11).
+  - Up to 6 naive-head arms give 123 and 131. These are maxima at k = 1, reached only with three distinct naive heads outside `T`.
+  - For 70M, TOP is probably `L03.H04`, which gives about 119–121.
+  - Write "at most".
+
+## 4. The specific questions
+
+- **The freeze.**
+  - Reproducing 37–60 is correct. Running `candidate_status` with `ri.PRODUCTION` and the running `taken` over candidates 1–60 in order is exactly 101's loop (`ri:881–887`). 61–96 come later, so they cannot change 37–60.
+  - Say explicitly that `taken` continues through 61–96, and that `candidate_ids_025` is computed as in `freeze_payload`.
+  - Pin 101's `confirmation-v1.json` digest as the reproduction target.
+  - The explicit-keep rule and the `FLAGGED` literal are right.
+- **The statistics.**
+  - Every `WORST` sign matches §8.2–§8.3.
+  - Voiding per arm (O1) is coherent: it leaves §8.3's ±∞ rule to weak frames.
+  - The thresholds after dropping a family are right.
+  - The serial-order rule is missing (N-2).
+- **The scientific-path rule.** Yes, any unrelated `src/` change blocks every later phase. That is intended, following 101. The scope problems are in R2-S1.
+- **The contract:** R2-S1 (it has no re-run rule) and N-4.
+- **The 70M-only path:** R2-S2.
+- **O1–O7** are honestly labelled and sensible. O2 needs R2-S1, and several choices are missing from the list (N-3).
+- **User decisions:** N-11.
+
+## 5. NOTEs
+
+**N-1. The freeze has no margin.**
+- There are 44 selectable candidates (24 + 20 unflagged) for 36 slots.
+- The AI's eight firm flags on 37–60 leave exactly 36. The three "arguable" flags would leave 33, a `FreezeShortfall`.
+- Tell the user before the human check. Ask the checker to cover all 44 in one pass, and settle the shortfall remedy in advance.
+
+**N-2. The serial-order rule.** In 160M's serial order, a not-evaluable position counts as passed for gatekeeping only (design §8.2). State this in the gatekeeping bullet (l. 370) and pin it in tier A.
+
+**N-3. Unlisted operator choices and deviations.**
+- Two calibration triggers go beyond design §7's "the only ones":
+  - more than 6 weak D frames, which is inert after step (a): drop it;
+  - a gradient gap above 1e-3: make it a named gate.
+- The trigger "a non-finite fraction *in a non-weak frame*" narrows the design's.
+- The contract's 1e-2 stop.
+- The contract's fifth prompt; the design says "the four neutral prompts only".
+- Position and direction are tested whatever M shows.
+- PT is `NOT_REACHED` unless R and I pass.
+- The rule that de-duplicates naive heads.
+
+**N-4. The contract.**
+- Stop for review if the G2 float32 floor exceeds 1e-5 (a tenth of G2's tolerance).
+- Define G5's "output along d̂_T" before d̂_T exists, for example as the max ‖Δ‖₂, which bounds any unit-axis projection.
+- Its smoke uses the neutral prompts, not the smoke texts: design §3.3 allows 160M smoke only after the MD-1 commit.
+- The neutral prompts are not `pm.Prompt`s. Name the raw-token sanctioned entry they need, and register the neutral prompts and the smoke frames as G7 sources, so their keys do not "fail closed".
+
+**N-5. Gates in retrodict and discover.** Only "landing failure" is mapped.
+- Say whether G2's target checks apply to BREAD/BOFF; they should, as incidents.
+- Say whether MD-1's patches capture G3 sites.
+- Run the read check only when MD-1 returns `T`.
+- "144 runs" becomes 216 if the plain runs are re-run.
+
+**N-6. Open definitions.**
+- DX-FP's length: the smallest positive root of a quadratic in the length; if there is none, the arm is void.
+- `T`'s value-path share.
+- γ for `RESID_POST` edits: `γ_{L*+1}`, or `ln_final`'s at the last layer.
+- KL "(`ref` or `two`)" should read "(ref or that cue's PL)" for the stratum arms.
+- The nearest ranks when weak D frames make n < 36.
+- Whether the DLA and attention medians exclude weak frames.
+- G1 against 101 by `w_c_sha256`, since 101's lock stores only the digest.
+- `{model}` in `ISO_TAG` is `ModelConfig.tag`.
+
+**N-7. The 160M test guard.** It works by name, and `rt.P160.spec` bypasses it. Add a conftest runtime guard that refuses to load the 160M revision unless `NEURAL_DECOMPILER_RUN_160M_CONTRACT` is set.
+
+**N-8. Interruption risk.**
+- The discovery is about 13k passes (45–110 min), and a crash makes 160M `NOT_INTERPRETABLE` for good.
+- Use keep-awake.
+- Optionally, ask the user whether an interruption, with no outcome observed, may resume from the last durable frame.
+
+**N-9. The integrity review.** Design §10's integrity-only review after `discover` is not mentioned.
+
+**N-10. The drafted code.** See §6.
+
+**N-11. User decisions.** Nothing blocks starting tasks 3–9.
+- O1–O3, O5 and R2-S1's terminal-outcome rule all change code that must be final before the MD-1 record. Get the user's answer before the implementation review.
+- O4 (the human check) is needed before the freeze; N-1 is for the user's planning.
+- §14 remains formally undecided, as the plan says.
+
+**N-12. Per-arm G5.** S3's per-arm G5 definitions belong in § The capture set.
+
+## 6. The drafted code against revision 2 (real divergences only)
+
+- **The smoke inputs.**
+  - `rt.SMOKE_TEXTS` is `("Bob and Dee moved {cue} spare", "Cal and Eve held {cue} small")`, with `p_c` 4.
+  - The plan's texts are Ross/Una and Seth/Ivy, with `p_c` 5.
+  - `SMOKE_CUES` is missing.
+- **The plan pin.** `rt.PLAN` still names revision 1 (`b5bea0a`).
+- **Missing constants:**
+  - `SNAPSHOT_SHA256`;
+  - `LOCK_011_SHA256`;
+  - `NEUTRAL_PROMPTS` and the L0 pair;
+  - `RETRODICTION_EXPECTED` (`md1.retrodiction_passes` hard-codes 3 and `("L03.H04",)` as defaults);
+  - D's 36 ids.
+- **The AST test** lacks the check that `HeadWeights.from_model` is called with both layer and head.
+- **These match:**
+  - `FLAGGED` (16);
+  - `TOKENIZER_SHA256`;
+  - `holm_thresholds`;
+  - the 24 pins;
+  - `md1.THRESHOLDS` and the split;
+  - the ISO tag and its projection off `𝟙` and `V`;
+  - the geometry: the centred write axes, R̃_⊥ at length `s`, ρ and λ.
