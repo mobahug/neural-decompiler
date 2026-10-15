@@ -856,3 +856,18 @@ def test_the_contract_measurements_on_the_fake_hold_and_set_the_tolerances():
     with pytest.raises(rt.PhaseError):
         rt.contract_measure(model, wrong, prompts, nouns=nouns, scorable=range(5))
     assert rt.contract_tolerances({"parallel_block": 1e-3, "g5_row": 0.0, "g5_output": 1e-3})["G3"] == pytest.approx(1e-2)
+
+
+def test_the_noun_margin_and_noun_level_ps():
+    cells = [_fractions() for _ in range(20)]
+    record = rt.epsilon_noun(cells)
+    errors = [rt.leave_one_rung_out_error(rt.ladder(_fractions(), removal=removal)) for removal in (True, False)]
+    assert record["e90"] == pytest.approx(max(errors)) and record["epsilon"] == pytest.approx(max(0.10, max(errors) / 4))
+    assert record["informative"] == (record["epsilon"] <= 0.20)
+    fractions = {**_fractions(), "NEC-DX": 0.0, "SUF-DX": 0.0}
+    rho, lam = {"NEC-DX": 1.0, "SUF-DX": 0.0}, {"NEC-DX": 0.0, "SUF-DX": 0.0}
+    fractions["SUF-DX"] = rt.interpolate(rt.ladder(fractions, removal=False), 0.0)
+    assert rt.noun_ps_share([{"fractions": fractions, "rho": rho, "lambda": lam}] * 4, 0.1) == 1.0
+    assert rt.noun_ps_share([{"fractions": {**fractions, "NEC-DX": 0.5}, "rho": rho, "lambda": lam}], 0.1) == 0.0
+    assert rt.noun_ps_share([], 0.1) is None
+    assert _label(precondition_count=7, precondition=6)["PRIMARY"] == "READ_EFFECTS_ESTABLISHED"

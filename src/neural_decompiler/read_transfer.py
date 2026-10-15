@@ -1076,25 +1076,37 @@ def freeze_payload_102(tokenizer: Any, *, exclusions: Any, human_check: Mapping[
         "human_check_sha256": pm.sha256_text(pm.canonical_json(dict(human_check))),
         "flagged": sorted(FLAGGED), "selected": selected,
         "frames": [{**frame.to_dict(), "number": number} for frame, number in zip(frames, selected)],
+        # the reserve: every other eligible candidate of 37–112, guarded by token sequence like C until the report
+        "reserve": [{**frames_by_number[number].to_dict(), "number": number} for number in sorted(frames_by_number)
+                    if number >= C_FROM_101[0] and number not in set(selected)],
         "cues": {"ref": list(REF), "cues": [list(cue) for cue in CUES]},
     }
     payload["content_sha256"] = rc.content_digest(payload)
     return payload
 
 
-def frames_from_payload(payload: Mapping[str, Any]) -> tuple[pm.Frame, ...]:
-    """C's frames from a verified confirmation payload, in order."""
+def _payload_frames(entries: Sequence[Mapping[str, Any]]) -> tuple[pm.Frame, ...]:
+    return tuple(pm.Frame(entry["template_id"], entry["frame_id"], tuple(entry["prefix_ids"]), tuple(entry["suffix_ids"]),
+                          dict(entry["cue_ids"]), entry["text_template"], origin=entry["origin"]) for entry in entries)
+
+
+def reserve_from_payload(payload: Mapping[str, Any]) -> tuple[pm.Frame, ...]:
+    """The reserve's frames (every other eligible candidate of 37–112), guarded like C."""
+    return _payload_frames(payload.get("reserve", ()))
+
+
+def frames_from_payload(payload: Mapping[str, Any], n_frames: int = N_FRAMES) -> tuple[pm.Frame, ...]:
+    """C's frames from a verified confirmation payload, in order (only a test world passes another ``n_frames``)."""
     if payload.get("experiment") != EXPERIMENT or payload.get("schema_version") != CONFIRMATION_SCHEMA_VERSION:
         raise PhaseError("not an Experiment 102 confirmation file")
     if payload.get("content_sha256") != rc.content_digest(payload):
         raise PhaseError("the confirmation file's content digest does not verify")
-    frames = tuple(pm.Frame(entry["template_id"], entry["frame_id"], tuple(entry["prefix_ids"]), tuple(entry["suffix_ids"]),
-                            dict(entry["cue_ids"]), entry["text_template"], origin=entry["origin"]) for entry in payload["frames"])
+    frames = _payload_frames(payload["frames"])
     for frame in frames:
         if frame.template_id != TEMPLATE or frame.p_t != frame.p_c + 1 or dict(frame.cue_ids) != {"sg": REF[1], "pl": PLURAL[1]}:
             raise PhaseError(f"{frame.frame_id}: the frozen frame breaks the template's structure")
-    if len(frames) != N_FRAMES or len({frame.frame_id for frame in frames}) != N_FRAMES:
-        raise PhaseError("C must hold 36 distinct frames")
+    if len(frames) != int(n_frames) or len({frame.frame_id for frame in frames}) != int(n_frames):
+        raise PhaseError(f"C must hold {int(n_frames)} distinct frames")
     return frames
 
 
@@ -1579,7 +1591,7 @@ def voided_families(voided_arms: Sequence[str]) -> set[str]:
 def model_label(*, model: str, values: Sequence[Mapping[str, float]], precondition_count: int, verdict_voided: bool,
                 voided_qualifiers: set[str], k: int, position_evaluable: bool, ps: Mapping[str, Any] | None,
                 pt: Mapping[str, Any] | None, per_item: str, collinear: bool, near_redundant: bool,
-                pc: str | None = None) -> dict[str, Any]:
+                pc: str | None = None, precondition: int = PRECONDITION) -> dict[str, Any]:
     """One model's compound label (design §8.6) with both gatekeeping orders (plan § Statistics): 160M serial; 70M
     stage 1 then one Holm stage over position, direction, B and H."""
     components: dict[str, Any] = {"MAGNITUDE": "NOT_REACHED", "POSITION": "NOT_REACHED", "DIRECTION": "NOT_REACHED", "B": "NOT_REACHED",
@@ -1587,7 +1599,7 @@ def model_label(*, model: str, values: Sequence[Mapping[str, float]], preconditi
     detail: dict[str, Any] = {}
     if verdict_voided:
         return {"PRIMARY": "NOT_INTERPRETABLE", **components, **({"PC": pc} if pc else {}), "detail": detail}
-    if precondition_count < PRECONDITION:
+    if precondition_count < int(precondition):
         return {"PRIMARY": "BEHAVIOR_PRECONDITION_NOT_MET", **components, "PER_ITEM": "NOT_EVALUABLE", **({"PC": pc} if pc else {}), "detail": detail}
     summary = {name: family_summary(name, [value[FAMILY_STATISTIC[name]] for value in values]) for name in ("R", "I")}
     stage1 = holm_stage([summary["R"], summary["I"]])
@@ -1928,3 +1940,58 @@ def contract_measure(model: Any, config: ModelConfig, prompts: Mapping[str, pm.P
                    "timing": {"forward_seconds": forward_seconds, "forward_median": ri.median(forward_seconds)},
                    "tolerances": contract_tolerances(maxima), "limits": dict(CONTRACT_LIMITS), "stops": stops})
     return record
+
+
+# ---------------------------------------------------------------------------
+# The noun-level margin and PS (design §7, §8.7), and the snapshots' digests (plan § Constants).
+
+
+def epsilon_noun(cell_fractions: Sequence[Mapping[str, float]]) -> dict[str, Any]:
+    """``ε_noun = max(0.10, e₉₀^noun/4)`` from the cell-level leave-one-rung-out error over D's qualifying cells (a noun's
+    PL shift ≤ −1 in a non-weak frame), both sides pooled; uninformative above 0.20."""
+    errors = [leave_one_rung_out_error(ladder(fractions, removal=removal)) for fractions in cell_fractions for removal in (True, False)]
+    e90 = nearest_rank_value(errors)
+    epsilon = max(EPSILON_NOUN_FLOOR, e90 / EPSILON_DIVISOR) if math.isfinite(e90) else math.nan
+    return {"cells": len(cell_fractions), "e90": e90, "epsilon": epsilon, "informative": math.isfinite(epsilon) and epsilon <= EPSILON_NOUN_CAP}
+
+
+def noun_ps_share(cells: Sequence[Mapping[str, Any]], epsilon: float) -> float | None:
+    """Noun-level PS on DX (design §8.7): the share of cells whose ``F_fn(NEC-DX)`` and ``F_fn(SUF-DX)`` lie within
+    ``ε_noun`` of the cell's own ladder at the arm's realized ``ρ`` plus ``λ`` times the cell's own OFF effect. Each cell
+    holds ``fractions`` (per arm), ``rho`` and ``lambda`` (per arm)."""
+    if not cells:
+        return None
+    agree = 0
+    for cell in cells:
+        ok = True
+        for arm in ("NEC-DX", "SUF-DX"):
+            predicted = ps_prediction(cell["fractions"], arm=arm, rho=cell["rho"][arm], lam=cell["lambda"][arm])
+            measured = float(cell["fractions"][arm])
+            ok = ok and math.isfinite(predicted) and math.isfinite(measured) and abs(measured - predicted) <= float(epsilon)
+        agree += int(ok)
+    return agree / len(cells)
+
+
+def snapshot_directory(config: ModelConfig) -> Path:
+    """The local Hugging Face snapshot of a model's pinned revision (offline; no download)."""
+    from huggingface_hub import constants as hf_constants
+
+    org, name = config.spec.model_id.split("/", 1)
+    return Path(hf_constants.HF_HUB_CACHE) / f"models--{org}--{name}" / "snapshots" / config.spec.revision
+
+
+def verify_snapshot(config: ModelConfig, directory: Path | None = None) -> dict[str, str]:
+    """Every pinned snapshot file's sha256 equals ``SNAPSHOT_SHA256`` (a refusal otherwise; checked in every launcher's
+    preflight before a model is loaded)."""
+    root = Path(directory) if directory is not None else snapshot_directory(config)
+    expected = SNAPSHOT_SHA256[config.tag]
+    found = {}
+    for name in sorted(expected):
+        path = root / name
+        if not path.exists():
+            raise PhaseError(f"{config.tag}: the snapshot file {name} is missing from {root}")
+        found[name] = rc.file_sha256(path)
+    differing = sorted(name for name in expected if found[name] != expected[name])
+    if differing:
+        raise PhaseError(f"{config.tag}: snapshot files differ from the pins: {differing}")
+    return found
