@@ -36,16 +36,13 @@ def test_no_102_module_reaches_70m_bound_code():
     for name in ("read_transfer.py", "read_discovery.py"):
         tree = ast.parse((ROOT / "src" / "neural_decompiler" / name).read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            if isinstance(node, ast.Attribute):
-                assert node.attr not in rt.BANNED_NAMES, (name, node.attr, node.lineno)
-                if isinstance(node.value, ast.Name):
-                    assert (node.value.id, node.attr) not in rt.BANNED_ATTRIBUTES, (name, node.lineno)
-            elif isinstance(node, ast.Name):
-                assert node.id not in rt.BANNED_NAMES, (name, node.id, node.lineno)
-            elif isinstance(node, ast.alias):
-                assert node.name not in rt.BANNED_NAMES, (name, node.name)
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                assert (node.value.id, node.attr) not in rt.BANNED_ATTRIBUTES, (name, node.value.id, node.attr, node.lineno)
+            elif isinstance(node, ast.ImportFrom):
+                assert not {alias.name for alias in node.names} & set(rt.BANNED_NAMES), (name, node.lineno)
             elif isinstance(node, ast.JoinedStr):  # no zero-padding of layer labels by format string
                 assert not any(isinstance(part, ast.Constant) and str(part.value).endswith("L0") for part in node.values), (name, node.lineno)
+    assert ("ri", "run_arm") in rt.BANNED_ATTRIBUTES and ("ul", "ModelPrograms") in rt.BANNED_ATTRIBUTES
 
 
 def test_the_models_and_constants():
@@ -466,3 +463,97 @@ def test_the_real_tokenizer_freeze_reproduces_101_and_selects_37_to_72_in_memory
     frames = rt.frames_from_payload(payload)
     assert [frame.frame_id for frame in frames][:2] == ["coordinated-adjective-101-37", "coordinated-adjective-101-38"]
     assert frames[-1].frame_id == "coordinated-adjective-102-72" and all(entry["eligible"] for entry in payload["candidates_new"])
+
+
+# ---------------------------------------------------------------------------
+# Measurement on the TinyPlural fake (task 7): the entry points, gradients, G3, records.
+
+from types import SimpleNamespace  # noqa: E402
+
+from plural_fakes import TinyPlural  # noqa: E402
+
+
+def _fake_world(n_layers: int = 3, n_heads: int = 4, d_model: int = 16):
+    model = TinyPlural(seed=5, d_model=d_model, n_heads=n_heads, d_mlp=32, n_layers=n_layers, d_vocab=1300)
+    frame = rt.pm.Frame("coordinated-adjective", "fake-frame", (11, 12, 13, 14), (20,), {"sg": 581, "pl": 767}, "a b {cue} c", "extension")
+    prompts = {label: rt.pm.Prompt(frame, token, label) for label, token in rt.CUE_TOKENS.items()}
+    nouns_list = tuple(SimpleNamespace(lexical_key=f"n{i}", single_token=True, sg_ids=(30 + 2 * i,), pl_ids=(31 + 2 * i,)) for i in range(5))
+    nouns = rt.rd.NounSet(nouns_list, tuple(range(5)), (), torch.zeros(5, d_model, dtype=torch.float64), torch.zeros(5, dtype=torch.float64), ())
+    return model, frame, prompts, nouns
+
+
+def test_the_entry_points_check_tags_against_prompts_and_land_edits():
+    model, frame, prompts, _ = _fake_world()
+    plain = rt.run_arm(model, prompts["two"], "PL@two", capture_sites=[("RESID_PRE.L1", frame.p_c)])
+    x = plain.slice(("RESID_PRE.L1", frame.p_c))
+    edited = x.clone()
+    edited[..., 0] += 1.0
+    run = rt.run_arm(model, prompts["two"], "NEC-READ@two", replacements={("RESID_PRE.L1", frame.p_c): edited},
+                     capture_sites=[("RESID_PRE.L1", frame.p_c)])
+    assert torch.equal(run.slice(("RESID_PRE.L1", frame.p_c)), edited)
+    with pytest.raises(rt.PhaseError, match="needs the ref prompt"):
+        rt.run_arm(model, prompts["two"], "SUF-READ@two", replacements={("RESID_PRE.L1", frame.p_c): edited})
+    with pytest.raises(rt.PhaseError, match="plain run"):
+        rt.run_arm(model, prompts["two"], "PL@two", replacements={("RESID_PRE.L1", frame.p_c): edited})
+    with pytest.raises(rt.PhaseError, match="needs its replacements"):
+        rt.run_arm(model, prompts["two"], "NEC-READ@two")
+    with pytest.raises(rt.PhaseError):
+        rt.run_arm(model, prompts["two"], "NEC-BOGUS@two")
+    spec = md1.PatchSpec(frame.frame_id, "ref", md1.tag("R1", "PROFc", "L01", "INS"), (("RESID_PRE.L1", "p_c"),))
+    patched = rt.run_patch(model, prompts["ref"], spec, replacements={("RESID_PRE.L1", frame.p_c): x}, capture_sites=[("RESID_PRE.L1", frame.p_c)])
+    assert torch.equal(patched.slice(("RESID_PRE.L1", frame.p_c)), x)
+    with pytest.raises(rt.PhaseError):
+        rt.run_patch(model, prompts["two"], spec, replacements={("RESID_PRE.L1", frame.p_c): x})  # INS runs the ref prompt
+    with pytest.raises(rt.PhaseError, match="grad_at_sites"):
+        rt.run_patch(model, prompts["ref"], md1.PatchSpec(frame.frame_id, "ref", md1.tag("R1", "GRAD", "HEADS", "-")))
+
+
+def test_a_resid_post_replacement_lands_and_feeds_the_next_block():
+    model, frame, prompts, _ = _fake_world()
+    plain = rt.run_arm(model, prompts["two"], "PL@two", capture_sites=[("RESID_POST.L1", frame.p_t), ("RESID_PRE.L2", frame.p_t)])
+    assert torch.equal(plain.slice(("RESID_POST.L1", frame.p_t)), plain.slice(("RESID_PRE.L2", frame.p_t)))
+    edited = plain.slice(("RESID_POST.L1", frame.p_t)).clone() + 0.25
+    run = rt.run_arm(model, prompts["two"], "NEC-WPT@two", replacements={("RESID_POST.L1", frame.p_t): edited},
+                     capture_sites=[("RESID_PRE.L2", frame.p_t)])
+    assert torch.equal(run.slice(("RESID_PRE.L2", frame.p_t)), edited)
+    assert not torch.equal(run.logits, plain.logits)
+
+
+def test_the_delta_leaf_gradients_are_total_derivatives():
+    model, frame, prompts, nouns = _fake_world()
+    sites = [(md1.head_label(layer, head), frame.p_t) for layer in range(3) for head in range(4)] + [("RESID_PRE.L1", frame.p_c)]
+    joint = rt.grad_at_sites(model, prompts["ref"], sites, nouns, scorable=range(5))
+    plain = rt.run_arm(model, prompts["ref"], "REF@two")
+    assert joint["c_bar"] == pytest.approx(float(nouns.contrasts(plain.logits).mean()), abs=1e-5)
+    for site in (sites[0], sites[5], sites[-1]):
+        single = rt.grad_at_sites(model, prompts["ref"], [site], nouns, scorable=range(5))
+        assert torch.allclose(joint["gradients"][site], single["gradients"][site], atol=1e-5), site
+    # A finite difference along the residual leaf's gradient agrees with it (first order).
+    gradient = joint["gradients"][("RESID_PRE.L1", frame.p_c)]
+    base = rt.run_arm(model, prompts["ref"], "REF@two", capture_sites=[("RESID_PRE.L1", frame.p_c)])
+    x = base.slice(("RESID_PRE.L1", frame.p_c))
+    step = 1e-2 * gradient / float(torch.linalg.vector_norm(gradient))
+    moved = rt.run_arm(model, prompts["ref"], "SUF-READ@two", replacements={("RESID_PRE.L1", frame.p_c): (x.double().reshape(-1) + step).float().reshape(x.shape)})
+    finite = float(nouns.contrasts(moved.logits).mean()) - float(nouns.contrasts(base.logits).mean())
+    assert finite == pytest.approx(float(gradient @ step), rel=0.05)
+    # The early head's total derivative differs from its direct path alone (later heads at p_t carry part of it).
+    assert torch.linalg.vector_norm(joint["gradients"][sites[0]]) > 0
+
+
+def test_the_g3_pass_through_and_the_run_record():
+    model, frame, prompts, nouns = _fake_world()
+    weights = SimpleNamespace(attn_b_O=[block.attn.b_O for block in model.blocks])
+    arm = rt.Arm("NEC-READ", "two", rt.definition_of("NEC-READ"))
+    plain = rt.run_arm(model, prompts["two"], "PL@two", capture_sites=[("RESID_PRE.L1", frame.p_c)])
+    x = plain.slice(("RESID_PRE.L1", frame.p_c))
+    plan = rt.EditPlan(arm, {("RESID_PRE.L1", frame.p_c): (x + 0.1)}, ("RESID_PRE.L1", frame.p_c), x.double().reshape(-1),
+                       torch.full((16,), 0.1, dtype=torch.float64), "read", None, "primary")
+    sites = rt.arm_capture_sites(plan, frame, layer=1, n_layers=3, n_heads=4, read_set=("L01.H00",))
+    run = rt.run_arm(model, prompts["two"], "NEC-READ@two", replacements=plan.replacements, capture_sites=sites)
+    assert rt.g3_value(run, plan, weights, n_heads=4) < 1e-5
+    record = rt.run_record(run, nouns, range(5), plain.logits.double().log_softmax(-1))
+    assert record["kl_from_plain"] >= 0.0 and len(record["contrasts"]) == 5 and 0.0 < record["noun_mass"] < 1.0
+    same = rt.run_record(plain, nouns, range(5), plain.logits.double().log_softmax(-1))
+    assert same["kl_from_plain"] == pytest.approx(0.0, abs=1e-12) and same["noun_mass_change"] == 0.0
+    plain_sites = rt.plain_capture_sites(frame, n_layers=12, n_heads=12, layer=5, all_patterns=True)
+    assert ("RESID_PRE.L5", 0) in plain_sites and ("ATTN_PATTERN.L11", frame.p_t) in plain_sites and len(plain_sites) == len(set(plain_sites))

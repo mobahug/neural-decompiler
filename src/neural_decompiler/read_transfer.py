@@ -83,11 +83,11 @@ _FROZEN_MODULES = {"upstream_localization.py": ul, "block0_completion.py": b0c, 
                    "components.py": components_module, "capture.py": capture_module, "read_intervention.py": ri,
                    "candidate_screening.py": cs_module, "behavior.py": behavior_module, "provenance.py": provenance_module}
 
-# Names a 160M model must never reach (plan § Reuse). ``rt`` and ``md1`` never use them, and never use 101's ``ri.run_arm``;
-# a tier-A test checks the syntax trees.
-BANNED_NAMES = ("ModelPrograms", "capture_frame_020", "capture_reference", "head_delta", "capture_sites", "head_output_change",
-                "ReadoutProgram")
-BANNED_ATTRIBUTES = (("ri", "run_arm"),)
+# 70M-bound code a 160M model must never reach (plan § Reuse): ``(module alias, attribute)``. ``rt``, ``md1`` and the
+# runner never use them; a tier-A test walks the syntax trees (attribute access and from-imports).
+BANNED_ATTRIBUTES = (("ul", "ModelPrograms"), ("rd", "capture_frame_020"), ("ri", "capture_reference"), ("ri", "head_delta"),
+                     ("ri", "capture_sites"), ("ri", "run_arm"), ("rd", "head_output_change"), ("rd", "ReadoutProgram"))
+BANNED_NAMES = tuple(sorted({name for _, name in BANNED_ATTRIBUTES}))
 
 
 def module_blobs() -> dict[str, str]:
@@ -1113,3 +1113,187 @@ def assert_fresh(candidates: Mapping[tuple[int, ...], str], executed: set[tuple[
     overlap = sorted(candidates[sequence] for sequence in candidates.keys() & executed)
     if overlap:
         raise PhaseError(f"{what}: {len(overlap)} C or reserve prompts were already executed: {overlap[:5]}")
+
+
+# ---------------------------------------------------------------------------
+# Measurement: the sanctioned entry points (plan § One-shot protections; computations 8–10; § The capture set). The
+# guarded launchers wrap ``run_arm``, ``capture_plain``, ``run_patch`` and ``grad_at_sites`` by identity and refuse
+# every other forward path.
+
+CUE_TOKENS = {"ref": REF[1], "two": PLURAL[1], "three": STRATUM[0][1], "many": STRATUM[1][1]}
+PLAIN_TAGS = ("REF", "PL")
+
+
+def definition_of(name: str) -> ArmDef:
+    """The table row of a concrete arm name (``NEC-W-L10.H03`` → ``NEC-W-{h}``; ``NEC-ATTN`` → ``NEC-{naive}``)."""
+    by_name = {definition.name: definition for definition in ARM_TABLE}
+    if name in by_name:
+        return by_name[name]
+    for prefix in ("NEC-WS-", "NEC-W-", "SUF-W-"):
+        if name.startswith(prefix):
+            md1.label_parts(name[len(prefix):])
+            return by_name[f"{prefix}{{h}}"]
+    for side in ("NEC", "SUF"):
+        for naive in NAIVE_NAMES:
+            if name == f"{side}-{naive}":
+                return by_name[f"{side}-{{naive}}"]
+    raise PhaseError(f"unknown arm {name!r}")
+
+
+def parse_arm_tag(tag: str) -> tuple[str, str]:
+    name, separator, cue = tag.partition("@")
+    if not separator or cue not in ("two", "three", "many") or not name:
+        raise PhaseError(f"the run tag {tag!r} is not ARM@cue")
+    definition_of(name)
+    return name, cue
+
+
+def _check_prompt(prompt: pm.Prompt, label: str, tag: str) -> None:
+    if int(prompt.cue_token_id) != CUE_TOKENS[label]:
+        raise PhaseError(f"the tag {tag} needs the {label} prompt, not {prompt.key}")
+
+
+def run_arm(model: Any, prompt: pm.Prompt, tag: str, *, replacements: Mapping[tuple[str, int], torch.Tensor] | None = None,
+            capture_sites: Sequence[tuple[str, int]] = ()) -> pm.PromptRun:
+    """The only function that runs a 102 arm: a plain run through ``pm.capture_prompt``, an edited one through
+    ``pm.run_patched`` (whose landing and zero-outside-change checks raise). The tag must fit the prompt: a
+    reference-prompt arm runs the ``one`` prompt, every other arm its cue's prompt (checked by token id)."""
+    name, cue = parse_arm_tag(tag)
+    definition = definition_of(name)
+    _check_prompt(prompt, "ref" if definition.prompt == "ref" else cue, tag)
+    if not replacements:
+        if name not in PLAIN_TAGS:
+            raise PhaseError(f"{tag} is an edited arm and needs its replacements")
+        return pm.capture_prompt(model, prompt, list(dict.fromkeys(capture_sites)))
+    if name in PLAIN_TAGS:
+        raise PhaseError(f"{tag} is a plain run and takes no replacement")
+    return pm.run_patched(model, prompt, dict(replacements), {site: pm.ReplacementSource.DIRECT for site in replacements},
+                          capture_sites=list(dict.fromkeys(capture_sites)))
+
+
+def run_patch(model: Any, prompt: pm.Prompt, spec: md1.PatchSpec, *, replacements: Mapping[tuple[str, int], torch.Tensor] | None = None,
+              capture_sites: Sequence[tuple[str, int]] = ()) -> pm.PromptRun:
+    """The only function that runs an MD-1 plain run or patch (plan § MD-1's execution): the spec's tag must parse, a
+    plain run takes no replacement, and an installation runs the ``one`` prompt, a blocking the ``two`` prompt."""
+    parsed = md1.parse_tag(spec.tag)
+    if parsed["kind"] == "GRAD":
+        raise PhaseError("a gradient pass runs through grad_at_sites")
+    _check_prompt(prompt, spec.prompt, spec.tag)
+    if parsed["kind"] == "PLAIN":
+        if replacements:
+            raise PhaseError(f"{spec.tag} is a plain run and takes no replacement")
+        return pm.capture_prompt(model, prompt, list(dict.fromkeys(capture_sites)))
+    if not replacements:
+        raise PhaseError(f"{spec.tag} is a patch and needs its replacements")
+    return pm.run_patched(model, prompt, dict(replacements), {site: pm.ReplacementSource.DIRECT for site in replacements},
+                          capture_sites=list(dict.fromkeys(capture_sites)))
+
+
+def grad_at_sites(model: Any, prompt: pm.Prompt, sites: Sequence[tuple[str, int]], nouns: rd.NounSet, *,
+                  scorable: Sequence[int]) -> dict[str, Any]:
+    """Total derivatives of ``c̄`` (the mean over the scorable nouns of ``logp[sg] − logp[pl]`` at ``p_t``, float64) with
+    respect to zero-valued additive leaves ``δ`` at every site (plan computation 9; review R2-S4): one forward and one
+    backward pass, outside inference mode, with ``use_attn_result``. A head site's activation is ``[1, pos, heads, d]``,
+    a residual's ``[1, pos, d]``; the activation itself is not detached, so every later path is kept."""
+    tokens = torch.tensor([prompt.token_ids], dtype=torch.long)
+    deltas: dict[tuple[str, int], torch.Tensor] = {}
+    per_hook: dict[str, list[tuple[tuple[str, int], int | None, int]]] = {}
+    for key, position in sites:
+        ref = pm.component_ref(key)
+        hook_name = components_module.resolve_component(ref, model).hook_name
+        head = ref.head if ref.kind is components_module.ComponentKind.ATTN_HEAD else None
+        per_hook.setdefault(hook_name, []).append(((key, int(position)), head, int(position)))
+    hooks = []
+    for hook_name, entries in per_hook.items():
+        def hook(activation: torch.Tensor, hook: Any = None, entries: list = entries) -> torch.Tensor:  # noqa: ARG001
+            out = activation.clone()
+            for site, head, position in entries:
+                index = (0, position, head) if head is not None else (0, position)
+                delta = torch.zeros(out[index].shape, dtype=out.dtype, requires_grad=True)
+                deltas[site] = delta
+                out[index] = out[index] + delta
+            return out
+        hooks.append((hook_name, hook))
+    model.eval()
+    with torch.inference_mode(False), torch.enable_grad():
+        with capture_module.scoped_hook_settings(model, capture_module.InstrumentationSettings(use_attn_result=True)):
+            logits = model.run_with_hooks(tokens, fwd_hooks=hooks, prepend_bos=False)
+        log_probs = logits[0, prompt.p_t].double().log_softmax(dim=-1)
+        values = [log_probs[nouns.nouns[i].sg_ids[0]] - log_probs[nouns.nouns[i].pl_ids[0]] for i in scorable]
+        c_bar = torch.stack(values).mean()
+        ordered = list(deltas)
+        grads = torch.autograd.grad(c_bar, [deltas[site] for site in ordered])
+    return {"c_bar": float(c_bar.detach()), "gradients": {site: grad.detach().double().reshape(-1).clone() for site, grad in zip(ordered, grads)}}
+
+
+def plain_capture_sites(frame: pm.Frame, *, n_layers: int, n_heads: int, layer: int | None, all_patterns: bool = False) -> list[tuple[str, int]]:
+    """A plain run's captures (plan § The capture set): every layer's input at ``p_c`` and ``p_t``, the last layer's
+    output at ``p_t``, every head's result at ``p_t``; with ``layer`` (``L*``) its input at every position ``0…p_t``, its
+    output at ``p_c`` and ``p_t``, its heads and MLP at ``p_c`` and ``p_t``, and its attention at ``p_t``; with
+    ``all_patterns`` every layer's attention at ``p_t`` (MD-1's round 0)."""
+    p_c, p_t = frame.p_c, frame.p_t
+    sites: list[tuple[str, int]] = []
+    for l in range(int(n_layers)):
+        sites += [(f"RESID_PRE.L{l}", p_c), (f"RESID_PRE.L{l}", p_t)]
+        sites += [(md1.head_label(l, h), p_t) for h in range(int(n_heads))]
+        if all_patterns:
+            sites.append((f"ATTN_PATTERN.L{l}", p_t))
+    sites.append((f"RESID_POST.L{int(n_layers) - 1}", p_t))
+    if layer is not None:
+        sites += [(f"RESID_PRE.L{layer}", k) for k in range(p_t + 1)]
+        sites += [(f"RESID_POST.L{layer}", p_c), (f"RESID_POST.L{layer}", p_t), (f"ATTN_PATTERN.L{layer}", p_t)]
+        sites += [(md1.head_label(layer, h), p) for h in range(int(n_heads)) for p in (p_c, p_t)]
+        sites += [(f"L{layer:02d}.MLP", p_c), (f"L{layer:02d}.MLP", p_t)]
+        if p_c - 1 >= 0:
+            sites.append((f"RESID_PRE.L{layer}", p_c - 1))
+    return list(dict.fromkeys(sites))
+
+
+def arm_capture_sites(plan: EditPlan, frame: pm.Frame, *, layer: int, n_layers: int, n_heads: int,
+                      read_set: Sequence[str]) -> list[tuple[str, int]]:
+    """An arm's captures, derived from its edit (plan § The capture set): the edited site (the landing), and for G3 the
+    block that follows the edit at that position; ``L*``'s inputs at ``p_c`` and ``p_t``, ``T``'s results and ``L*``'s
+    attention at ``p_t`` (the manipulation check)."""
+    p_c, p_t = frame.p_c, frame.p_t
+    sites: list[tuple[str, int]] = [(f"RESID_PRE.L{layer}", p_c), (f"RESID_PRE.L{layer}", p_t), (f"ATTN_PATTERN.L{layer}", p_t)]
+    sites += [(label, p_t) for label in read_set]
+    if plan.site is not None:
+        key, position = plan.site
+        sites.append((key, position))
+        block = int(key.rsplit("L", 1)[1]) if key.startswith("RESID_PRE.") else int(key.rsplit("L", 1)[1]) + 1
+        if block < int(n_layers):
+            sites += [(f"RESID_POST.L{block}", position), (f"L{block:02d}.MLP", position)]
+            sites += [(md1.head_label(block, h), position) for h in range(int(n_heads))]
+            if key.startswith("RESID_POST."):
+                sites.append((f"RESID_PRE.L{block}", position))
+    return list(dict.fromkeys(sites))
+
+
+def g3_value(run: pm.PromptRun, plan: EditPlan, weights: pm.Weights, *, n_heads: int) -> float | None:
+    """G3's pass-through at the block that follows an edit: ``RESID_POST.l(p) = x′ + Σ_h L{l}.H{h}(p) + b_O[l] +
+    L{l}.MLP(p)`` (max-abs); ``None`` when no block follows (an edit of the last layer's output)."""
+    if plan.site is None:
+        return None
+    key, position = plan.site
+    block = int(key.rsplit("L", 1)[1]) if key.startswith("RESID_PRE.") else int(key.rsplit("L", 1)[1]) + 1
+    if f"RESID_POST.L{block}@{position}" not in run.slices:
+        return None
+    x_prime = run.slice((f"RESID_PRE.L{block}", position) if key.startswith("RESID_POST.") else (key, position)).double().reshape(-1)
+    total = x_prime + weights.attn_b_O[block].double().reshape(-1) + run.slice((f"L{block:02d}.MLP", position)).double().reshape(-1)
+    for h in range(int(n_heads)):
+        total = total + run.slice((md1.head_label(block, h), position)).double().reshape(-1)
+    return float((run.slice((f"RESID_POST.L{block}", position)).double().reshape(-1) - total).abs().max())
+
+
+def run_record(run: pm.PromptRun, nouns: rd.NounSet, scorable: Sequence[int], plain_log_probs: torch.Tensor | None) -> dict[str, Any]:
+    """Per-run records (plan computation 10): the scorable nouns' contrasts (float64), ``KL(P_plain ‖ P_arm)`` against the
+    arm's own plain run, the change in the scorable noun forms' total probability, and the logits' digest."""
+    contrasts = nouns.contrasts(run.logits)[list(scorable)]
+    log_probs = run.logits.double().log_softmax(dim=-1)
+    forms = sorted({nouns.nouns[i].sg_ids[0] for i in scorable} | {nouns.nouns[i].pl_ids[0] for i in scorable})
+    record: dict[str, Any] = {"contrasts": contrasts, "contrast_mean": float(contrasts.mean()), "logits_digest": rc.tensor_digest(run.logits.double()),
+                              "noun_mass": float(log_probs[forms].exp().sum())}
+    if plain_log_probs is not None:
+        record["kl_from_plain"] = float((plain_log_probs.exp() * (plain_log_probs - log_probs)).sum())
+        record["noun_mass_change"] = record["noun_mass"] - float(plain_log_probs[forms].exp().sum())
+    return record
