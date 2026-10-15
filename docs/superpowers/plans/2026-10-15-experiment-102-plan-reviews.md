@@ -7,8 +7,10 @@ AI review (a Claude agent, read-only), not a human validation.
 |---|---|---|---|
 | 1 (2026-10-15) | revision 1 (`b5bea0a`) | NOT READY: 1 BLOCKER, 8 SHOULDs, 10 NOTEs | `c76b43d6a2f03340861d96c6a44645f4bd64ac4309890a5db5eaadce2b5e7083` |
 | 2 (2026-10-15, re-check) | revision 2 (`12eced1`) | READY WITH CHANGES: no BLOCKER, 4 SHOULDs, 12 NOTEs | `bbef3862a89d9a0bba13e81b665236b2f672d4f4d60a1bbf262c0e094b3a37f2` |
+| 3 (2026-10-15, change check) | revision 3 (`a61d3ce`) | READY WITH CHANGES: no BLOCKER, 2 SHOULDs, 9 NOTEs | `0b6356823ef731489c246cea5b208e0e97609cf552fbaa2104d3c0b8065efa19` |
 
-Revision 2 applies every finding of review 1; revision 3 every finding of review 2 (§ Changes of the plan).
+Revision 2 applies every finding of review 1; revision 3 every finding of review 2; revision 4 every finding of review 3
+(§ Changes of the plan).
 
 ---
 
@@ -497,3 +499,144 @@ Binding all of `src/` is 101's precedent (`ri.SCIENTIFIC_PATH_PREFIXES`) and is 
   - `md1.THRESHOLDS` and the split;
   - the ISO tag and its projection off `𝟙` and `V`;
   - the geometry: the centred write axes, R̃_⊥ at length `s`, ρ and λ.
+
+---
+
+## Review 3: change check of revision 3 (verbatim)
+
+# Experiment 102 plan revision 3 — independent AI change check
+
+**Claude, an AI; read-only. An AI review, not human validation.** 2026-10-15.
+
+**Scope.** Plan revision 3 (`a61d3ce`, sha256 `29df6dd4f92f951f…`) against:
+- review 2;
+- `git diff 12eced1 a61d3ce`;
+- design revision 5 (`6f22c20`, sha256 `d67bd73191cae1c8…`).
+
+**Verified without a model.**
+- **The bridge.** Pythia's attention bridge, with `use_attn_result`, returns the summed hooked `hook_result`, with no
+  detach (`attention.py:793–797`; `joint_qkv_position_embeddings_attention.py:221`).
+- **101's precedents.** The calibrate re-run rule (`run.py:476–481`) and the G2-floor note (`ri:1821`).
+- **The freeze.** A tokenizer-only re-run of `ri.candidate_status` over 1–60, then 61–112, with the running `taken` map
+  and the 101-adjective and 101-text rules. All 52 new candidates are eligible (`p_c` 4–7).
+
+**Repository.** I changed nothing. HEAD moved to `8ee9f57` during the check (the operator's tasks 5–8); the plan and the
+design are unchanged since `a61d3ce`.
+
+## Verdict: READY WITH CHANGES
+
+No BLOCKER, two SHOULDs, nine NOTEs. Nothing blocks tasks 3–11. S-1 and S-2 change code that is frozen at the MD-1
+record, so settle them before task 12.
+
+## 1. Review-2 findings
+
+| finding | status | rev-3 lines |
+|---|---|---|
+| R2-S1 | PARTLY: the terminal label is unwired; O2 and O8 conflict (S-2, N-c) | 100–116, 331–337, 516–528 |
+| R2-S2 | RESOLVED; see N-f and N-h | 110, 295, 322–327, 471 |
+| R2-S3 | PARTLY: design §5, §8.7 and §8.9 items are missing (S-1) | 385–396, 470–472 |
+| R2-S4 | RESOLVED (correct; N-e) | 199–208, 472 |
+| N-1, N-2, N-3 | RESOLVED | 271–276; 424–427; 508–513 |
+| N-4 | RESOLVED; see N-d | 283–284, 304–311 |
+| N-5 | RESOLVED; see N-g | 328–330 |
+| N-6 | RESOLVED; see N-a and N-b | 209–214, 406–409, 432–437 |
+| N-7, N-8, N-9, N-12 | RESOLVED | 480; 494–496; 323–325; 255–257 |
+| N-10, N-11 | RESOLVED; see N-h | 555–559; 531–538 |
+
+## 2. The questions asked
+
+- **Binding table against the repeat rules and O8.** Sound for `discover`, `lock`, `stage1`, `confirm` and `report`.
+  The rest is S-2 and N-c.
+- **k = 2/3 rules against the design.**
+  - `ρ_V` reduces to §5's `ρ` at k = 1, since `⟨P_V e, R⟩/s² = ⟨e, w_c⟩/Δr`.
+  - NEC-UP's measure reduces the same way.
+  - Off-read and ISO edits lie in `V^⊥`, because `V ⊂ 𝟙^⊥`.
+  - The gaps are in S-1.
+- **The δ-leaf gradient.** Correct.
+  - Each site carries `a + δ`, with `a` computed from upstream. One `autograd.grad` call therefore gives the total
+    derivative at `δ = 0`, with every later path live.
+  - The committed `rt.grad_at_sites` matches: it clones the activation without detaching and adds `δ` out of place.
+- **The contract's stops.** The `‖Δ‖₂` bound for G5 is valid. The rest is N-d.
+- **DX-FP's quadratic.** The variance, `eps` and centring are right. The sign is wrong for NEC (N-a); the committed
+  `footprint_length` already takes a sign.
+- **The value-path share.** N-b.
+- **The 70M-only path after a discover incident.** Coherent; see N-f.
+- **Design revision 5.** The rules are consistent; on the texts, see N-i.
+
+## 3. Findings
+
+### SHOULD
+
+**S-1. The k = 2/3 tables drop or omit design items** (l. 385–393).
+- **Equal-length MD and GRAD arms.** Dropping them loses §8.9's `B^u` for MD and GRAD, which the design preregisters
+  for every k.
+  **Fix:** keep both arms as secondary arms.
+- **PER_ITEM.** Its noun-level PS criterion (§8.7) needs `ε_noun`, and `ε_noun` needs the dropped ladder (§7).
+  **Fix:** at k > 1, use the first two criteria and record the third as not tested.
+- **Design §5's k > 1 rules are missing:** B's collinearity, the median of `‖P_V Δx̂_c‖`; and H's `_NEAR_REDUNDANT`,
+  judged by the smallest principal cosine.
+  **Fix:** add both. List the kept arms explicitly; "needs `ρ`" is ambiguous now that `ρ_V` exists.
+
+**S-2. The O8 terminal stop is unwired, and O2 contradicts it** (l. 331–337, 519–528).
+- **The label.** `CALIBRATION_STOPPED_<trigger>` is in no §8.6 table.
+  **Fix:** make it a PRIMARY value, with the other components `NOT_REACHED`. Add a 160M verdict row and a deviation.
+- **A 70M stop.** The plan does not say what the 160M verdict becomes.
+  **Fix:** append `METHOD_POSITIVE_CONTROL_NOT_EVALUABLE` (a case §8.5 lacks). The lock then binds only the surviving
+  model.
+- **"No file for it".** Two things are unstated.
+  **Fix:** say whether there is one calibration file or one per model, and give the exit code when one model stops and
+  the other completes.
+- **O2 against O8.** O2 permits a re-run after any stop or incident; O8 makes stops caused by a property of the model
+  terminal; the table cites O8 alone.
+  **Fix:** merge the two. Incidents follow 101's rule; code-caused stops need a reviewed fix. Say how the calibration
+  ledger is reused.
+- **The boundary O8 relies on.** The runner can check only `read_discovery.py`'s path: `rt` and `run.py` hold both the
+  measurement path and the calibration code.
+  **Fix:** pin the measurement functions by digest in the MD-1 record, or state that the review alone enforces the
+  boundary.
+
+### NOTE
+
+- **N-a. DX-FP's sign** (l. 432–434).
+  - For NEC, `x′ = x − t·u`, so the linear term is `−2t⟨Cx, u⟩`.
+  - **Fix:** write the term with the signed edit direction, and take `F` from the READ run with the same frame and
+    direction.
+- **N-b. The value-path share** (l. 434–435). Pin:
+  - the base run (e.g. `one`, `e = +Δx`, the `one` run's attention row);
+  - the cue;
+  - the treatment of weak frames;
+  - the k > 1 form.
+- **N-c. Binding-table wording** (l. 109, 114).
+  - "The contract ran at that commit" can never hold literally, because the MD-1 record is committed after the
+    contract.
+    **Fix:** say "no scientific path changed since the contract's commit". A contract re-run needs authorization 0.
+  - "Frozen from the retrodiction's commit" contradicts the defect and revision re-runs.
+    **Fix:** "from the MD-1 record's protocol commit".
+  - Re-running `freeze` and `contract` goes beyond design §4.4 and §10.
+    **Fix:** list these re-runs under Deviations.
+- **N-d. The contract's new stops** (l. 305–309).
+  - The G2 floor has no defined quantity, site or unit. 101 notes the floor scales with `‖x‖` and bites at small `s`,
+    neither of which is known before the discovery.
+    **Fix:** measure the absolute error along unit directions at every `RESID_PRE`, record `‖x‖`, and report the floor
+    at `L*` in calibration.
+  - `rt.run_tokens` is in neither the sanctioned entries (l. 451–456) nor tier C's guards.
+    **Fix:** add it to both, allow-listed to the neutral and smoke token sequences.
+- **N-e. The δ-leaf check** (l. 472). The single-site comparison runs on `TinyPlural` only.
+  **Fix:** add the same comparison in tier C, on 70M's spent D prompts.
+- **N-f. The 70M-only path** (l. 295, 325–327).
+  - After a discover incident, the plan does not name the record that stands in for the discovery record, who commits
+    it, or the lock's binding of it.
+  - A 160M stop does yield a committed discovery record, so the MD-1 fallback is needed only after an incident.
+- **N-g. Gates in `retrodict` and `discover`** (l. 328–330). State two outcomes there: a G3 tolerance failure (an
+  incident) and gate GG on the attribution passes (recorded only).
+- **N-h. Stale text.**
+  - `DESIGN = {path, 4, c97b866}` (l. 127); the tier-A read-back of §15 needs revision 5.
+  - O3 (l. 521) omits the incident.
+  - The heading of § Operator defaults (l. 516) still says "before the freeze".
+- **N-i. The new texts 97–112** (AI judgment). Measured against the design's own flags:
+  - **Noun readings:** 102 `hopeful` ("hopefuls") and 106 `tough` ("hired two toughs").
+  - **Both:** 108 `elderly` ("the elderly"; "visited one another").
+  - **Reciprocal:** 111 ("chased one another").
+  - **Arguable:** 103 and 104, both "spent {cue}" (a money or duration reading).
+
+  **Fix:** list these as AI flags for the human checker. The margin holds: 43 candidates remain for 36 slots.

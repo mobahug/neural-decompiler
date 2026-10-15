@@ -3,13 +3,19 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Plan revision 3** (2026-10-15). It implements the design
+**Plan revision 4** (2026-10-15). It implements the design
 `docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md`, revision 5 (`6f22c20`; revision
-5 changed only the frames). Revision 1 (`b5bea0a`) had an independent AI plan review: **NOT READY**, one BLOCKER, eight
-SHOULDs and ten NOTEs. Revision 2 (`12eced1`) applied all of them; its independent AI re-check: **READY WITH CHANGES**,
-no BLOCKER, four SHOULDs and twelve NOTEs. Revision 3 applies all of those (§ Changes). The re-check found that
-nothing blocks tasks 3–9; the user's answers in § Questions for the user are needed before the implementation review. The companion `2026-10-15-experiment-102-api-map.md` is a read-only survey of
-the reusable code ("API map §n"). Every review cited is an AI review, not a human validation.
+5 changed only the frames).
+- Revision 1 (`b5bea0a`) had an independent AI plan review: **NOT READY**, one BLOCKER, eight SHOULDs and ten NOTEs.
+- Revision 2 (`12eced1`) applied all of them. Its independent AI re-check: **READY WITH CHANGES**, no BLOCKER, four
+  SHOULDs and twelve NOTEs.
+- Revision 3 (`a61d3ce`) applied all of those. Its independent AI change check: **READY WITH CHANGES**, no BLOCKER, two
+  SHOULDs and nine NOTEs; nothing blocks tasks 3–11, and the two SHOULDs must be settled before task 12.
+- Revision 4 applies all of those (§ Changes).
+
+The user's answers in § Questions for the user are needed before the implementation review. The companion
+`2026-10-15-experiment-102-api-map.md` is a read-only survey of the reusable code ("API map §n"). The reviews are
+verbatim in `2026-10-15-experiment-102-plan-reviews.md`. Every review cited is an AI review, not a human validation.
 
 **Authorization basis, and what is not decided.**
 - On 2026-10-15 the user answered "do it!" to the operator's recommendation "Approve 102 revision 4 and authorize only
@@ -22,8 +28,8 @@ the reusable code ("API map §n"). Every review cited is an AI review, not a hum
   operator's defaults, not the user's decisions; the user may change any of them before the implementation review
   (§ Questions for the user).
 - **A process deviation.** The operator began drafting tasks 3–5 (MD-1's decision logic, the pins, part of the
-  geometry, with tier-A tests) while review 1 was still open, against task 1's order. That code is uncommitted. It is
-  checked against this revision before any commit, and the implementation review covers it.
+  geometry, with tier-A tests) while review 1 was still open, against task 1's order. That code was checked against
+  revision 3 and committed in tasks 3–5; the implementation review covers it.
 
 ## Goal
 
@@ -59,7 +65,7 @@ Implement the design for both models:
 | models | `models.load_model`, `PYTHIA_70M`, `PYTHIA_160M` (loaded by SHA; the 160M cache has no `refs/`) | `ModelConfig.check`; a counted load per spec in each launcher |
 | tokenizer | `AutoTokenizer.from_pretrained(model_id, revision=…)` | the tokenizer digest check |
 | frames, prompts | `pm.Frame`, `pm.Prompt`, `pm._build_new_frame`; D from `ul.load_frozen_inputs(...).pool`, filtered by `ri.TEMPLATE`, with 101's labels (`ref`, `cardinal:pl`, `three`, `many`) | C's frames rebuilt from the tokenizer |
-| forward with edits | `pm.run_patched`, `pm.capture_prompt` and their landing and zero-outside-change checks; sites `RESID_PRE.L{l}`, `RESID_POST.L{l}`, `L{ll}.H{hh}`, `L{ll}.MLP`, `ATTN_PATTERN.L{l}` | `rt.run_arm`, `rt.run_patch`, `rt.capture_plain` |
+| forward with edits | `pm.run_patched`, `pm.capture_prompt` and their landing and zero-outside-change checks; sites `RESID_PRE.L{l}`, `RESID_POST.L{l}`, `L{ll}.H{hh}`, `L{ll}.MLP`, `ATTN_PATTERN.L{l}` | `rt.run_arm` (plain runs included), `rt.run_patch`, `rt.run_tokens` |
 | gradients | none exist (API map §5) | `rt.grad_at_sites` (computation 9) |
 | contrasts | `rd.NounSet.build(pm.Weights.from_model(model), exposed, ())`, `NounSet.contrasts` (float64), 79 scorable nouns | KL and noun mass at run time |
 | head weights | `ht.HeadWeights.from_model(model, layer, head)` with **explicit** layer and head (an AST test); `atp.ReferenceRow`, `ht.reconstruct_head_result` (G5) | — |
@@ -103,17 +109,20 @@ Implement the design for both models:
 
   | phase | bound by | may re-run |
   |---|---|---|
-  | `freeze` | nothing | after a stop, an incident or a reviewed fix; it must reproduce the committed file if one exists |
-  | `contract` | nothing | after a stop, an incident or a reviewed fix (it exposes no outcome) |
+  | `freeze` | nothing | after a stop, an incident or a reviewed fix, and only while no confirmation file is committed (a deviation from design §10) |
+  | `contract` | nothing | after a stop, an incident or a reviewed fix, each time under authorization 0 (it exposes no outcome; a deviation from design §10) |
   | `retrodict` | nothing before the MD-1 record | under its defect and revision rules (§ Phases) |
-  | `discover` | **the MD-1 record's commit**: no scientific path changed since; the contract ran at that commit (else the contract is re-run first) | never |
-  | `calibrate` | the discovery record's commit (or, after a 160M stop or incident, the MD-1 record's) | O8 |
-  | `lock`, `stage1`, `confirm` | the calibration record's commit, then the lock's | `lock` after a refusal only; `stage1` and `confirm` never |
+  | `discover` | **the MD-1 record's protocol commit**: no scientific path changed since it, nor since the contract's commit (else the contract is re-run first, under authorization 0) | never |
+  | `calibrate` | the committed discovery record's protocol commit (the record exists after a result, a stop or an incident) | per model, § Phases (`calibrate`) |
+  | `lock`, `stage1`, `confirm` | each model's latest calibration record, then the lock's | `lock` after a refusal only; `stage1` and `confirm` never |
   | `report` | the lock's | may re-render |
 
-  **This branch's `src/` is frozen from the retrodiction's commit until the report**, apart from O8's reviewed
-  calibration fix: no merge of `main` and no unrelated change in that window. Every path the discovery can take (k = 1,
-  2, 3; `L*` first or last) is therefore coded and tested before the retrodiction.
+  **This branch's `src/` is frozen from the MD-1 record's protocol commit until the report**, apart from a reviewed
+  calibration fix (§ Phases), which may not touch the discovery path. There is no merge of `main` and no unrelated
+  change in that window. Every path the discovery can take (k = 1, 2, 3; `L*` first or last) is therefore coded and
+  tested before the retrodiction. **The discovery path is pinned by function** (review 3 S-2): the MD-1 and discovery
+  records hold the sha256 of the source of every function named in `rt.DISCOVERY_PATH` (all of `md1`, and `rt`'s and
+  `run.py`'s measurement and round functions). A calibration re-run refuses if any of them differs.
 - **Phase discipline.** 101's three failure classes (refusal exit 1, stop for review exit 3, incident exit 2); a ledger
   on disk before any prompt of a round; atomic state; no incident with a result. Repeats only as § Phases allows.
 - **No outcome before its phase.** No code, test or script runs a C or reserve prompt before `stage1`, or any 160M
@@ -124,7 +133,8 @@ Implement the design for both models:
 
 ## Constants (a tier-A test pins every one)
 
-- **Identity:** `EXPERIMENT = "102"`, `EXPERIMENT_DIR`, `DESIGN = {path, 4, c97b866}`, `PLAN = {path, revision, commit}`.
+- **Identity:** `EXPERIMENT = "102"`, `EXPERIMENT_DIR`, `DESIGN = {path, 5, 6f22c20}`, `PLAN = {path, revision, commit}`.
+- **The discovery path:** `rt.DISCOVERY_PATH`, the functions whose source digests the MD-1 and discovery records hold.
 - **Models:** `P70 = ("p70", PYTHIA_70M, 6, 8, 512, 64)`, `P160 = ("p160", PYTHIA_160M, 12, 12, 768, 64)`; the fixed
   model order within every phase: 70M, then 160M.
 - **Snapshots** (sha256 of each file, checked in every launcher's preflight):
@@ -274,6 +284,13 @@ allowed keys itself, from the round specification and the saved measurements of 
   and the checker's name and date. **The freeze refuses unless every selected frame has an explicit `keep`**: a
   replacement can never enter unchecked. Fewer than 36 selectable frames is a `FreezeShortfall` (exit 3, nothing
   written). This is a new obligation for the user, created by the design's §15 (operator default O4).
+- **AI flags for the check** (review 3 N-i). These are an AI judgment and advisory; they are not a selection rule.
+  - Beyond design §15's flags on 37–60: 102 `hopeful` and 106 `tough` (noun readings: "hopefuls", "hired two toughs");
+    108 `elderly` (a noun reading, and "visited one another"); and 111 (`chased`, a reciprocal reading).
+  - Arguably 103 and 104 ("spent {cue}", a money or duration reading).
+  - These contest revision 5's note that 97–112 were pre-screened.
+  - The experiment README lists every checkable candidate with its flags for the checker. If every firm and arguable
+    flag were upheld, 43 candidates would remain for 36 slots.
 - **`confirmation-v1.json`** holds the frames (ids, token ids, `p_c`, `p_t`, texts) in order, the eligibility of all 60
   candidates with each failed rule, the human check's sha256, the cue order and the exclusion sources' digests. **The S2
   manifests and arm schedules are not in it**: they depend on the discovery and are bound by the lock (review S5).
@@ -292,8 +309,8 @@ allowed keys itself, from the round specification and the saved measurements of 
 | `contract` | **0** | the freeze committed | 160M on the neutral prompts and the L0 pair only | `contract-v1.json` (operator, after review) |
 | `retrodict` | **1** | the contract committed | 70M on D: MD-1's rounds, then the read check | the retrodiction record; on a pass, `md1-record.json` (**the user commits**) |
 | `discover` | **2** | the MD-1 record committed, unchanged, no scientific path changed since | 160M on D: MD-1's rounds, once | `discovery-160m.json` (**the user commits**) |
-| `calibrate` | **3** | the discovery record committed, or a 160M stop or discover incident recorded | each model on D, every arm, GRAD | `calibration-v1.json` (operator, after review) |
-| `lock` | none | the calibration committed | no forward; the weights (G1) | `preregistration-lock.json`, `preregistration.md` (**the user commits**) |
+| `calibrate` | **3** | the discovery record committed (after a result, a stop or an incident) | each model on D, every arm, GRAD | `calibration-p70.json`, `calibration-p160.json` (operator, after review) |
+| `lock` | none | each model's latest calibration record committed | no forward; the weights (G1) | `preregistration-lock.json`, `preregistration.md` (**the user commits**) |
 | `stage1` | **4** | the lock committed | REF, PL, stratum PL on C, each model | stage-1 states and the PT table (**the user commits**) |
 | `confirm` | **5** | the stage-1 files committed | the barrier; every stage-2 run once | measurements and the result |
 | `report` | none | a completed confirm or an incident | no forward; the weights (G6) | `report.md` |
@@ -301,15 +318,22 @@ allowed keys itself, from the round specification and the saved measurements of 
 - **The user commits** are checked as "committed, unchanged, verifies, and no scientific path changed since" — one git
   identity cannot prove who committed (review N7); the phase README records the manual step. Commits are unsigned
   (operator default O7).
-- **`contract`:** refusals (the freeze not committed; the model's sizes; the snapshot hashes); a **stop for review** if
-  NOOP is not bit for bit, the L0 identity fails, the parallel-block identity exceeds 1e-2, the G2 float32 floor of a
-  REPLACE edit exceeds 1e-5 (a tenth of G2's tolerance), or the backward pass fails; G5's output check, before any
-  `d̂_T` exists, uses the maximum ‖Δ‖₂ of the recomputed head result, which bounds any unit-axis projection; its smoke
-  uses the neutral prompts (design §3.3 allows 160M smoke on the smoke texts only after the MD-1 commit), through the
-  raw-token sanctioned entry `rt.run_tokens`;
-  otherwise it records the architecture, the identities' maxima, the G2 float32 floor of a REPLACE edit, a timed forward
-  and backward pass, and 160M's G3/G5 tolerances (the larger of 70M's and 10× the measured maximum). The runner's phase
-  is the only producer of `contract-v1.json`; `tests/test_pythia_160m_contract.py` calls the same code.
+- **`contract`:**
+  - **Refusals:** the freeze not committed; the model's sizes; the snapshot hashes.
+  - **Stops for review:** NOOP is not bit for bit; the L0 identity fails; the parallel-block identity exceeds 1e-2; the
+    G2 floor exceeds 1e-5 (a tenth of G2's tolerance); or the backward pass fails.
+  - **The G2 floor** (review 3 N-d): on each neutral prompt, at its last position and at every `RESID_PRE.l`, apply the
+    REPLACE `x′ = x + u` along a fixed unit, mean-zero direction `u` (tag `102|g2floor|{l}`). The floor is
+    `|⟨x′_landed − x, u⟩ − 1|` in float64, recorded with `‖x‖`. Calibration reports the floor at `L*` against D's `s`.
+  - **G5's output check:** before any `d̂_T` exists, it uses the maximum ‖Δ‖₂ of the recomputed head result, which bounds
+    any unit-axis projection.
+  - **The smoke** uses the neutral prompts; design §3.3 allows 160M smoke on the smoke texts only after the MD-1 commit.
+    It goes through the raw-token sanctioned entry `rt.run_tokens`, which refuses any token sequence that is not a
+    neutral prompt, the L0 pair or a smoke text.
+  - **Records:** otherwise the phase records the architecture, the identities' maxima, the G2 floors, a timed forward
+    and backward pass, and 160M's G3/G5 tolerances (the larger of 70M's and 10× the measured maximum).
+  - The runner's phase is the only producer of `contract-v1.json`; `tests/test_pythia_160m_contract.py` calls the same
+    code.
 - **`retrodict`:** refusals (preconditions, the scientific-path rule); incidents after a round's ledger (G0, a landing
   failure, an exception); a failed pass rule is recorded as a completed result `RETRODICTION_FAILED` (exit 3). Repeats,
   enforced by the phase rules:
@@ -319,22 +343,52 @@ allowed keys itself, from the round specification and the saved measurements of 
     its principle, and a fresh authorization 1;
   - never once `discover` has started; a defect found after the discovery makes the 160M verdict `NOT_INTERPRETABLE`
     and is never fixed by a re-run.
-- **`discover`:** refusals (the MD-1 record not committed or changed, a scientific path changed since it, the contract
-  not run at its commit); incidents after a ledger (→ 160M `NOT_INTERPRETABLE`); a stop is a completed result. An
-  **integrity-only AI review** follows (did MD-1 run as committed?), before the user commits the discovery record
-  (design §10). **After a 160M stop or a discover incident** the 70M battery continues: `calibrate`, `lock`, `stage1`,
-  `confirm` and `report` for 70M only; the lock binds 70M only; the 160M verdict is the stop label or
-  `NOT_INTERPRETABLE` (O3).
-- **Gates in `retrodict` and `discover`** (review N-5): every patch and arm lands (incident otherwise); the profile
-  patches capture G3's sites; BREAD/BOFF's G2 targets are checked (incidents); the read check runs only when MD-1
-  returns `T` (it needs 144 runs and reuses round 0's plain runs).
-- **`calibrate`:** revision triggers (design §7): a gate failure on any arm (gate GG included: a gradient gap above
-  1e-3); `‖off_c‖ < s` in more than 6 of 36 D frames; a non-finite fraction. A trigger stops the phase for that model
-  (exit 3, no file for it); the other model continues. **What follows a stop** (O8): a trigger that is a property of the
-  model and the read (overshoot; a non-finite fraction from a vanishing shift) is terminal for that model, whose label
-  becomes `CALIBRATION_STOPPED_<trigger>`; a trigger caused by code may be cleared by a reviewed fix that touches
-  neither `md1` nor the discovery's measurement path, after an independent review confirms the defect, with a fresh
-  authorization 3; the fix re-binds the later phases to its commit.
+- **`discover`:**
+  - **Refusals:** the MD-1 record not committed or changed; a scientific path changed since it or since the contract's
+    commit.
+  - **Incidents** after a ledger make 160M `NOT_INTERPRETABLE`. A stop is a completed result.
+  - **The record** (review 3 N-f): once a ledger exists, the phase writes `discovery-160m.json` in every case, with
+    `status` `result`, `stop` (with its label) or `incident` (with the incidents, the ledger's digest and the verdict
+    `NOT_INTERPRETABLE`).
+  - An **integrity-only AI review** follows (did MD-1 run as committed?). **The user commits the record** in every case
+    (design §10), and `calibrate` is always bound by it.
+  - **After a 160M stop or a discover incident** the 70M battery continues: `calibrate`, `lock`, `stage1`, `confirm` and
+    `report` run for 70M only. The lock binds 70M and the committed discovery record. The 160M verdict is the stop label
+    or `NOT_INTERPRETABLE` (O3).
+- **Gates in `retrodict` and `discover`** (reviews N-5, 3 N-g):
+  - Every patch and arm lands; otherwise an incident.
+  - The profile patches capture G3's sites; a G3 value above the model's tolerance is an incident.
+  - BREAD/BOFF's G2 targets are checked; a failure is an incident.
+  - Gate GG on the 18 attribution passes is recorded only, since the attribution scores decide nothing.
+  - The read check runs only when MD-1 returns `T`. It needs 144 runs and reuses round 0's plain runs.
+- **`calibrate`** (review 3 S-2; O2, O8):
+  - **Records.** There is one record per model, `calibration-p70.json` and `calibration-p160.json`, in the fixed model
+    order. A re-run writes `calibration-<model>-r<n>.json`; earlier records stay. A model whose discovery stopped or had
+    an incident has no record.
+  - **Triggers** (design §7): a gate failure on any arm, gate GG included (a gradient gap above 1e-3); `‖off_c‖ < s` in
+    more than 6 of 36 D frames; a non-finite fraction. A trigger stops that model's calibration. Its record is written
+    with `status: "stopped"` and the triggers, and holds no frozen quantity; the other model continues. The phase exits
+    3 if any model stopped, else 0.
+  - **A stop is terminal by default.**
+    - The model's label becomes `CALIBRATION_STOPPED_<OVERSHOOT | NONFINITE | GATE_<gate>>`. This is a PRIMARY value;
+      every other component is `NOT_REACHED`, and PER_ITEM is `NOT_EVALUABLE`.
+    - The 160M verdict is `CALIBRATION_STOPPED_160M_<trigger>`: the read could not be calibrated on D, and nothing is
+      said about MD-1's read on C.
+    - After a 70M stop, PC is `PC_NOT_EVALUABLE`, and every 160M verdict that involves a read carries
+      `METHOD_POSITIVE_CONTROL_NOT_EVALUABLE`.
+    - The lock binds only the surviving model. If both stop, `lock` refuses and `report` renders the stops.
+  - **Clearing a gate stop.** Only a gate stop may be cleared, by a code fix, and only after an independent review
+    confirms a code defect and names it in the state.
+    - The fix may not change any function of `rt.DISCOVERY_PATH`, nor `md1.THRESHOLDS` or `md1.VERSION`.
+    - It needs a fresh authorization 3.
+    - The re-run calibrates the stopped model only, under a new ledger name (`calibrate|<model>|r<n>`) over the same
+      spent D keys, and writes the next record.
+    - Overshoot and non-finite stops are properties of the model and the read, and are never cleared.
+  - **Incidents** (an exception, G1, G7 after a ledger, an interruption) end the phase (exit 2), and records already
+    written stand. They follow 101's rule: a re-run only at a new commit with no scientific path changed since the
+    incident's commit, under a fresh authorization 3 and a new ledger name. The re-run calibrates only the models
+    without a record.
+  - Calibration also reports the G2 floor at `L*` against D's `s` (review 3 N-d).
 - **`lock`** binds: the confirmation, contract, MD-1, discovery and calibration records with their sha256s; every frozen
   direction of each model; `ε`, `τ(ρ)`, the pooled curves, the OFF medians and `ε_noun`; each model's literal arm
   schedule with classes and its S1 and S2 manifests; the tolerances, labels, scope string and gatekeeping orders; the
@@ -382,15 +436,32 @@ Tags are `ARM@cue`, with canonical head labels (`NEC-W-L10.H03@two`). `rt.run_ar
 **At most** 123 runs per frame for 70M and 131 for 160M at k = 1 (117 and 125 without naive arms). A naive head that is in
 `T`, or equals another naive head, gets no arm of its own; the record says which (operator default O9's de-duplication).
 
-**k = 2 or 3** (review R2-S3; pinned as two further literal tables):
-- dropped: NAT and DORM; the ladder rungs and NEC-AMP; the equal-length MD and GRAD arms (PS and PT are
-  `NOT_TESTED_MULTI_HEAD`);
-- kept: the verdict arms (READ/OFF with `R = P_V Δx`, PTX with `P_W` over every head of `T`, SUF-NEG), DX (B), H with
-  `V^(−)`, every secondary arm that does not need `ρ`, ISO orthogonal to `V`, W^h over the `n_heads − k` other heads,
-  HEAD arms over all of `T`;
-- G2 for read edits: `‖P_V(x′ − x) − P_V e‖ ≤ 1e-4`; for off-read and ISO edits `‖P_V(x′ − x)‖ ≤ 1e-4·s`; the reported
-  read change is `ρ_V(e) = −⟨P_V e, R⟩/s²` (removal) or `+⟨P_V e, R⟩/s²` (installation);
-- NEC-UP's mediation measure: `⟨P_V(x′_{L*} − x_pl,L*), −R⟩/s²`.
+**k = 2 or 3** (reviews R2-S3, 3 S-1). The schedule is derived from the literal table by its `k1` and `multi`
+columns, and pinned in tier A for k = 2 and 3.
+- **Dropped:** the ladder rungs NEC/SUF-LM50, -L25, -L50 and -L75, and NEC-AMP, which need the ladder and so `ρ` on one
+  axis; NAT and DORM. PS and PT are `NOT_TESTED_MULTI_HEAD`.
+- **Kept, with the same class:**
+  - REF, PL and NOOP;
+  - NEC/SUF-READ and -OFF, with `R = P_V Δx`;
+  - NEC/SUF-PTX, with `P_W` over every head of `T`;
+  - SUF-NEG;
+  - NEC/SUF-DX (B);
+  - NEC/SUF-HREAD and -HOFF, with `V^(−)`;
+  - 70M's BREAD and BOFF;
+  - every secondary arm of the k = 1 table except NAT and DORM: PT, ABH-PT, WPT, PC-SWAP, PC1, LDA, IX-{MD, PC1, LDA,
+    GRAD}, DX-FP, ISO-1…8 (orthogonal to `V`), W^h and WS^h over the `n_heads − k` other heads, the naive heads,
+    HEAD-NEC/SUF and -V over all of `T`, ABH, SITE, PREV, NEC-UP, and the stratum arms.
+- **Kept as secondary** (review 3 S-1): NEC/SUF-MD and NEC/SUF-GRAD, for §8.9's `B^u`, which the design preregisters
+  at every k.
+- **G2:** for read edits, `‖P_V(x′ − x) − P_V e‖ ≤ 1e-4`; for off-read and ISO edits, `‖P_V(x′ − x)‖ ≤ 1e-4·s`. The
+  reported read change is `ρ_V(e) = −⟨P_V e, R⟩/s²` (removal) or `+⟨P_V e, R⟩/s²` (installation).
+- **NEC-UP's mediation measure:** `⟨P_V(x′_{L*} − x_pl,L*), −R⟩/s²`.
+- **B's collinearity** (design §5): at k > 1, the median over D of `‖P_V Δx̂_c‖`; at k = 1, the median of
+  `cos(CΔx, ŵ)`. The threshold is 0.9.
+- **H's `_NEAR_REDUNDANT`:** `cos(V, V^(−))` is the smallest principal cosine, the smallest singular value of
+  `Q_Vᵀ Q_{V^(−)}`. The threshold is 0.98.
+- **PER_ITEM at k > 1:** only the first two criteria, the shares and the exception nouns. Noun-level PS needs `ε_noun`,
+  which needs the ladder; it is recorded as not tested.
 
 **Edge layers:** `L* = n_layers − 1` — SITE is absent, WPT edits the final residual, and no block follows for G3 (WPT's
 G3 is landing only); `L* = 0` — no NEC-UP.
@@ -429,12 +500,24 @@ G3 is landing only); `L* = 0` — no NEC-UP.
   whenever R and I pass, whatever M shows; PS and PT are evaluated whenever R and I pass (k = 1), and are `NOT_REACHED`
   otherwise. PC is `NOT_EVALUABLE` after a voided BREAD/BOFF arm, a failed 70M precondition, or a 70M verdict-arm failure.
 - **Stratum:** each cue's weak status from its own `Δc_full`; R and I counts and medians per cue; no force.
-- **Definitions** (review N-6): DX-FP's length is the smallest positive root of the quadratic in `t` that sets
-  `t²‖γ ⊙ Cu‖² = F²·((‖Cx‖² + 2t⟨Cx, Cu⟩ + t²‖Cu‖²)/d + eps)` (the footprint `F` of READ's edit, LayerNorm's population
-  variance); with no positive root the arm is void. `T`'s value-path share is the median over D of
-  `⟨δ_V, ΔT⟩/‖ΔT‖²`, with `δ_V` the -V formula applied to the plain cue change. G1 against 101 compares the sha256 of
-  70M's `w_c` bytes with 101's lock `w_c_sha256`, and the recomputation from the weights within 1e-9. `{model}` in
-  `ISO_TAG` is `ModelConfig.tag`.
+- **Definitions** (reviews N-6, 3 N-a, 3 N-b):
+  - **DX-FP's length** is the smallest positive root of the quadratic in `t` that sets
+    `t²‖γ ⊙ Cu‖² = F²·((‖Cx‖² + 2σt⟨Cx, Cu⟩ + t²‖Cu‖²)/d + eps)`.
+    - The edit is `x′ = x + σt·u`, with `σ = −1` for NEC and `+1` for SUF.
+    - `F` is the footprint of the READ run with the same frame and direction: NEC-READ for NEC-DX-FP, SUF-READ for
+      SUF-DX-FP.
+    - LayerNorm's variance is the population variance.
+    - With no positive root, the arm is void.
+  - **`T`'s value-path share,** per non-weak D frame:
+    - the base is the `ref` run, and the edit is `e = +Δx`, the plain cue change at `RESID_PRE.L*`, `p_c`, cue `two`;
+    - for each `h ∈ T`, `δ_V^h = A_ref^h[p_t, p_c]·(LN(x_ref + e) − LN(x_ref)) W_V^h W_O^h`, with the `ref` run's
+      attention row;
+    - the share is `⟨Σ_h δ_V^h, Σ_h ΔT_h⟩/‖Σ_h ΔT_h‖²`, where `ΔT_h` is the `two` run's result at `p_t` minus the `ref`
+      run's;
+    - the reported value is its median over the non-weak frames, with their count. At k = 1 the sums have one term.
+  - **G1 against 101** compares the sha256 of 70M's `w_c` bytes with 101's lock `w_c_sha256`, and the recomputation from
+    the weights within 1e-9.
+  - **`{model}`** in `ISO_TAG` is `ModelConfig.tag`.
 - **Reported outputs** (review N4): `T`'s value-path share; every edit's Mahalanobis length; the natural ranges of `r`;
   160M's calibration by D1 and D2; the Spearman of `F(NEC-DX)` against PT; the KL and noun-mass records.
 
@@ -449,7 +532,8 @@ G3 is landing only); `L* = 0` — no NEC-UP.
 ## One-shot protections and guarded launchers (review N8)
 
 101's pattern (API map §12): phase rules (`rt.assert_phase_allowed`, with the repeats above); the non-production
-refusal; sanctioned entries `rt.run_arm`, `rt.run_patch`, `rt.capture_plain`, `rt.grad_at_sites`, wrapped by identity;
+refusal; sanctioned entries `rt.run_arm` (plain runs through the REF and PL tags), `rt.run_patch`, `rt.grad_at_sites` and
+`rt.run_tokens` (the neutral prompts, the L0 pair and the smoke texts only), wrapped by identity;
 sealed models (class-level sealing once, instance-level per model); a counted load per spec; both snapshots' hashes in
 preflight; `(model, key)` allowed sets; write allow-lists; O_EXCL sentinels; rehearsal and smoke modes on the smoke
 texts. The launchers are written with their phases, under `evidence/`. Tier-A AST tests: the import ban covers
@@ -466,17 +550,22 @@ texts. The launchers are written with their phases, under `evidence/`. Tier-A AS
   gatekeeping order, voiding and label; non-finite handling; a static guard that only the 160M contract file names
   `PYTHIA_160M` among the tests and that its skip reads only `NEURAL_DECOMPILER_RUN_160M_CONTRACT`.
 - **Tier B:** the runner on `TinyPlural` worlds (6 × 8 and 12 × 12, d_model 48) under a **non-production
-  configuration** (`rt.TestConfiguration`: small frame counts, thresholds and an expected retrodiction outcome the world
-  can meet), which production refuses; one forced-stop world per stop label; worlds with k = 2, with `L*` the last
+  configuration** (the runner's `Configuration` with test values: small frame counts, thresholds and an expected
+  retrodiction outcome the world can meet), which production refuses; one forced-stop world per stop label; worlds with k = 2, with `L*` the last
   layer, with `L* = 0`, and with naive heads that coincide with `T` or with each other; a discover incident followed by
   the 70M-only path; the δ-leaf gradients against single-site passes; refusals, stops, incidents, ledgers,
   accounting, the user-commit checks, the repeat rules, the 70M-only path after a 160M stop, the barrier, voiding by
   arm, GRAD on the differentiable fake; production refuses injected loaders.
-- **Tier C (70M, spent prompts only):** a REPLACE at an arbitrary `RESID_PRE` and at `RESID_POST.L` lands, and the
-  latter equals the next `RESID_PRE`; NOOP; head clamps with a residual edit in one pass; GRAD after an inference-mode
-  forward on the same model instance, with its leaf and `c̄` gap; the real-tokenizer freeze in memory with a fake human
-  check, writing nothing; `validate`'s real loaders; guards that refuse any C, reserve or 160M D prompt by token
-  sequence on every entry, `rt.grad_at_sites` included, and every outcome function.
+- **Tier C (70M, spent prompts only):**
+  - a REPLACE at an arbitrary `RESID_PRE` and at `RESID_POST.L` lands, and the latter equals the next `RESID_PRE`;
+  - NOOP;
+  - head clamps with a residual edit in one pass;
+  - GRAD after an inference-mode forward on the same model instance, with its leaf and `c̄` gap;
+  - the δ-leaf gradients against single-site passes on spent D prompts (review 3 N-e);
+  - the real-tokenizer freeze in memory with a fake human check, writing nothing;
+  - `validate`'s real loaders;
+  - guards that refuse any C, reserve or 160M D prompt by token sequence on every entry (`rt.grad_at_sites` and
+    `rt.run_tokens` included) and in every outcome function.
 - **A runtime guard** in `tests/conftest.py` refuses any load of 160M's revision unless
   `NEURAL_DECOMPILER_RUN_160M_CONTRACT` is set (review N-7); the static guard alone works by name.
 - **The 160M contract test** (`tests/test_pythia_160m_contract.py`): runs only with `NEURAL_DECOMPILER_RUN_160M_CONTRACT`
@@ -512,26 +601,37 @@ texts. The launchers are written with their phases, under `evidence/`. Tier-A AS
   I pass.
 - Naive heads are de-duplicated against `T` and each other.
 - Revision 5 of the design added candidates 97–112 (frames only).
+- `freeze` and `contract` may re-run (§ Global constraints), beyond design §4.4's and §10's "each phase runs once".
+  Neither exposes an outcome, and each contract re-run needs authorization 0 (review 3 N-c).
+- Calibration records are per model (review 3 S-2).
+  - A calibration stop is a terminal label, `CALIBRATION_STOPPED_<trigger>`, with a 160M verdict row,
+    `CALIBRATION_STOPPED_160M_<trigger>`. Design §8.6 has neither.
+  - After a 70M stop, 160M's read verdicts carry `METHOD_POSITIVE_CONTROL_NOT_EVALUABLE`, a case §8.5 does not list.
+- At k > 1, NEC/SUF-MD and -GRAD run as secondary arms, for §8.9's `B^u`; PER_ITEM uses its first two criteria (review
+  3 S-1).
+- The discovery path is pinned by function digests in the MD-1 and discovery records (review 3 S-2).
+- The contract's G2 floor is defined along unit directions at every `RESID_PRE` (review 3 N-d).
 
-## Operator defaults (the user may change any before the freeze)
+## Operator defaults (the user may change any before the implementation review)
 
 - **O1. Voiding** is per arm, for every frame (§ Statistics), resolving design §8.3 against §9.
-- **O2. Calibration may re-run** only after a recorded stop or incident, at a new commit, with MD-1, `T` and the discovery
-  record untouched, and a fresh authorization 3.
-- **O3. After a 160M stop the 70M battery continues** to its own confirmation.
+- **O2. Calibration re-runs** (merged with O8; review 3 S-2): after an incident, 101's rule applies (a new commit, no
+  scientific path changed since the incident's commit, a fresh authorization 3); after a stop, O8 applies.
+- **O3. After a 160M discovery stop or a discover incident** the 70M battery continues to its own confirmation.
 - **O4. The human linguistic check** is performed by the user or a person the user names, and committed by the user.
 - **O5. D12 is "later":** no third model in 102.
 - **O6. The smoke and neutral inputs** of § Constants.
 - **O7. User commits are unsigned;** the checks prove "committed and unchanged", not authorship.
-- **O8. After a calibration stop:** a trigger that is a property of the model and the read is terminal for that model
-  (`CALIBRATION_STOPPED_<trigger>`); a trigger caused by code may be cleared by an independently reviewed fix outside
-  `md1` and the discovery's measurement path (§ Phases).
+- **O8. After a calibration stop:** the stop is terminal for that model (`CALIBRATION_STOPPED_<trigger>`). Only a gate
+  stop may be cleared: by an independently reviewed code fix outside `rt.DISCOVERY_PATH`, with a fresh authorization 3
+  (§ Phases).
 - **O9. Interruptions** are incidents, with no resume (§ Runtime); naive heads are de-duplicated (§ The arm tables).
 
 ## Questions for the user (before the implementation review; review N-11)
 
-1. Accept or change O1 (per-arm voiding), O2 and O8 (calibration re-runs and terminal stops), O3 (70M continues after a
-   160M stop or incident), O5 (no third model) and O9 (no resume after an interruption).
+1. Accept or change O1 (per-arm voiding), O2 and O8 (calibration re-runs and terminal stops, with the new labels
+   `CALIBRATION_STOPPED_*`), O3 (70M continues after a 160M stop or incident), O5 (no third model) and O9 (no resume
+   after an interruption).
 2. O4: who performs the human linguistic check, which must be committed before the freeze; it covers 60 candidates for
    36 slots (design revision 5).
 3. Optionally O7: signed commits for the four user commits.
@@ -550,18 +650,21 @@ texts. The launchers are written with their phases, under `evidence/`. Tier-A AS
 - [x] **1a. The plan review.** Revision 1: NOT READY (1 BLOCKER, 8 SHOULDs, 10 NOTEs).
 - [x] **1b. The re-check of revision 2:** READY WITH CHANGES (no BLOCKER, 4 SHOULDs, 12 NOTEs); revision 3 applies them.
   Nothing blocks tasks 3–9; § Questions for the user before task 12.
+- [x] **1c. The change check of revision 3:** READY WITH CHANGES (no BLOCKER, 2 SHOULDs, 9 NOTEs); revision 4 applies
+  them.
 - [x] **2. The API map.** Committed beside this plan.
-- [ ] **3. Skeleton.** Constants, `ModelConfig`, pins, snapshot and lock digests, smoke and neutral inputs, the import
-  ban and AST checks, labels and keys at both sizes, `TestConfiguration`. Tier A. (Drafted early, unreviewed.)
-- [ ] **4. MD-1.** Computations 1–5, the round specifications and the key grammar. Tier A. (Decision logic drafted early,
-  unreviewed.)
-- [ ] **5. Reads, geometry, edits and baselines.** Each model's reads, computations 6–7, the literal arm tables, G1, G2.
-  Tier A. (Geometry drafted early, unreviewed.)
-- [ ] **6. The freeze and G7.** Tier A; tier C in memory.
-- [ ] **7. Measurement.** The sanctioned entries, the capture set, clamps, MD-1's rounds, head arms, gradients. Tier B;
-  tier C on spent 70M prompts.
-- [ ] **8. Calibration and the PT table.** Computations 11–12, the weak-frame rule, the triggers. Tier A.
-- [ ] **9. Statistics, labels and the verdict.** § Statistics. Tier A.
+- [x] **3. Skeleton** (`4da1200`). Constants, `ModelConfig`, pins, snapshot and lock digests, smoke and neutral inputs,
+  the import ban and AST checks, labels and keys at both sizes. Tier A. The test configuration is the runner's (task 10).
+- [x] **4. MD-1** (`4da1200`, `e2176d7`). Computations 1–5, the round specifications and the key grammar. Tier A.
+- [x] **5. Reads, geometry, edits and baselines** (`4e69cb5`, `24b7446`). Each model's reads, computations 6–7, the
+  literal arm tables, G1, G2. Tier A.
+- [x] **6. The freeze and G7** (`601e758`). Tier A, with the real tokenizer in memory.
+- [x] **7. Measurement** (`0654a58`). The sanctioned entries, the capture set, G3, the run records, the δ-leaf gradients.
+  The rounds' execution is the runner's (task 10); tier C is task 11.
+- [x] **8. Calibration and the PT table** (`8ee9f57`). Computations 11–12, the weak-frame rule, the triggers. Tier A.
+- [x] **9. Statistics, labels and the verdict** (`bdd17f9`). § Statistics. Tier A.
+- [ ] **9b. Revision 4's code changes.** The k > 1 `multi` column (MD and GRAD secondary), B's collinearity and H's
+  principal cosine, `CALIBRATION_STOPPED_*`, `rt.DISCOVERY_PATH`, `rt.run_tokens`, the G2 floor. Tier A.
 - [ ] **10. The runner.** All phases, repeats, the 70M-only path, the lock, the barrier. Tier B.
 - [ ] **11. Integration.** `conftest`, `.gitignore`, the README, the 160M contract file (not run). Tiers A, B, C (70M).
 - [ ] **12. The implementation review.** Independent and read-only; fix and re-review until it passes.
@@ -620,3 +723,19 @@ within the design.
 | N-10: the drafted code | its divergences are fixed in tasks 3–5 |
 | N-11: user decisions | § Questions for the user |
 | N-12: per-arm G5 | § The capture set |
+
+### Revision 4 (the change check of revision 3)
+
+| finding | change |
+|---|---|
+| S-1: the k = 2/3 tables | the kept arms listed explicitly; MD and GRAD kept as secondary arms (`B^u`); B's collinearity and H's principal cosine at k > 1; PER_ITEM's two criteria |
+| S-2: the calibration stop unwired | per-model records; `CALIBRATION_STOPPED_<trigger>` as a PRIMARY value and a 160M verdict row; `METHOD_POSITIVE_CONTROL_NOT_EVALUABLE` after a 70M stop; exit codes; O2 merged into O8; incidents by 101's rule; `rt.DISCOVERY_PATH` digests; deviations |
+| N-a: DX-FP's sign | the signed quadratic; `F` from the READ run with the same frame and direction |
+| N-b: the value-path share | the base run, the edit, the attention row, the cue, weak frames, the k > 1 form |
+| N-c: binding-table wording | "no scientific path changed since the contract's commit"; `src/` frozen from the MD-1 record's protocol commit; freeze and contract re-runs listed as deviations |
+| N-d: the contract's stops | the G2 floor defined; `rt.run_tokens` sanctioned, allow-listed and guarded |
+| N-e: the δ-leaf check | also in tier C on spent 70M D prompts |
+| N-f: the 70M-only path | the discovery record in every case (result, stop, incident), committed by the user; the lock binds it |
+| N-g: gates in retrodict and discover | G3 failures are incidents; GG on attribution passes is recorded only |
+| N-h: stale text | `DESIGN` revision 5; O3 includes the incident; the defaults' heading |
+| N-i: the new texts | AI flags for the human checker on 102, 106, 108 and 111 (and arguably 103, 104); advisory |
