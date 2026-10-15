@@ -58,8 +58,8 @@ EXPERIMENT = "102"
 EXPERIMENT_DIR = "experiments/102-blind-read-discovery-transfer"
 DESIGN = {"path": "docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md", "revision": 5,
           "commit": "6f22c20"}
-PLAN = {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 6,
-        "commit": "a5e9039"}
+PLAN = {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 7,
+        "commit": "364ae92"}
 
 
 class PhaseError(RuntimeError):
@@ -1813,17 +1813,29 @@ def _own(obj: Any, module_name: str) -> bool:
     return getattr(obj, "__module__", None) == module_name
 
 
-def discovery_closure(roots: Mapping[str, Any], *, runner_globals: Mapping[str, Any] | None = None,
-                      runner_class: type | None = None) -> dict[str, Any]:
+_REPOSITORY = str(Path(__file__).resolve().parents[2])
+
+
+def _pinnable(value: Any) -> bool:
+    """A constant the closure may digest: never a module, and never a value whose repr names the checkout's path (the
+    digests must not depend on where the repository lives; final re-check, SHOULD-1)."""
+    return not inspect.ismodule(value) and _REPOSITORY not in repr(value)
+
+
+def discovery_closure(roots: Mapping[str, Any], *, runner_globals: Mapping[str, Any] | None = None, runner_class: type | None = None,
+                      shallow: Sequence[str] = (), opaque: Sequence[str] = ()) -> dict[str, Any]:
     """Every object the discovery's code reaches from ``roots`` (the runner's discovery functions): the runner's
     functions and methods it calls by name or through ``self``, and every ``rt`` function, class and constant reached
-    through ``rt.X`` or, inside ``rt``, by bare name — transitively. Modules and imported names are excluded (the pinned
-    modules are bound by their blobs, ``md1`` by its file digest)."""
+    through ``rt.X`` or, inside ``rt``, by bare name — transitively. Modules, imported names and path-valued constants are
+    excluded (the pinned modules are bound by their blobs, ``md1`` by its file digest); the runner class itself is never
+    queued whole (its methods are reached one by one); a ``shallow`` root is digested but not walked, and an ``opaque``
+    method is neither digested nor walked (the closure's own bookkeeping)."""
     module = sys.modules[__name__]
-    rt_names = {name: value for name, value in vars(module).items() if not name.startswith("__") and not inspect.ismodule(value)
+    rt_names = {name: value for name, value in vars(module).items() if not name.startswith("__") and _pinnable(value)
                 and (_own(value, __name__) or not (inspect.isfunction(value) or inspect.isclass(value)))}
     runner_module = getattr(runner_class, "__module__", None)
-    runner_names = {name: value for name, value in (runner_globals or {}).items() if not name.startswith("__") and not inspect.ismodule(value)
+    runner_names = {name: value for name, value in (runner_globals or {}).items() if not name.startswith("__") and _pinnable(value)
+                    and value is not runner_class
                     and (_own(value, runner_module) or not (inspect.isfunction(value) or inspect.isclass(value) or callable(value)))}
     out: dict[str, Any] = {}
     queue = list(roots.items())
@@ -1832,7 +1844,7 @@ def discovery_closure(roots: Mapping[str, Any], *, runner_globals: Mapping[str, 
         if name in out:
             continue
         out[name] = obj
-        if not (inspect.isfunction(obj) or inspect.isclass(obj) or inspect.ismethod(obj)):
+        if name in shallow or not (inspect.isfunction(obj) or inspect.isclass(obj) or inspect.ismethod(obj)):
             continue
         try:
             tree = ast.parse(textwrap.dedent(inspect.getsource(obj)))
@@ -1843,7 +1855,7 @@ def discovery_closure(roots: Mapping[str, Any], *, runner_globals: Mapping[str, 
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
                 if node.value.id == "rt" and node.attr in rt_names:
                     queue.append((f"rt.{node.attr}", rt_names[node.attr]))
-                elif node.value.id == "self" and runner_class is not None:
+                elif node.value.id == "self" and runner_class is not None and node.attr not in opaque:
                     member = inspect.getattr_static(runner_class, node.attr, None)
                     function = getattr(member, "__func__", member)
                     if inspect.isfunction(function) and _own(function, runner_module):
@@ -1857,13 +1869,13 @@ def discovery_closure(roots: Mapping[str, Any], *, runner_globals: Mapping[str, 
 
 
 def discovery_path_digests(roots: Mapping[str, Any] | None = None, *, runner_globals: Mapping[str, Any] | None = None,
-                           runner_class: type | None = None) -> dict[str, str]:
+                           runner_class: type | None = None, shallow: Sequence[str] = (), opaque: Sequence[str] = ()) -> dict[str, str]:
     """``{name: sha256}`` over ``md1``'s file and the discovery closure of ``roots`` (with ``DISCOVERY_PATH``'s entry
     points always included)."""
     module = sys.modules[__name__]
     start = {f"rt.{name}": getattr(module, name) for name in DISCOVERY_PATH}
     start.update(dict(roots or {}))
-    closure = discovery_closure(start, runner_globals=runner_globals, runner_class=runner_class)
+    closure = discovery_closure(start, runner_globals=runner_globals, runner_class=runner_class, shallow=shallow, opaque=opaque)
     out = {"md1": rc.file_sha256(Path(md1.__file__))}
     out.update({name: source_digest(obj) for name, obj in sorted(closure.items())})
     return out

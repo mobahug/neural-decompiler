@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Experiment 102 through isolated phases (design revision 5, ``6f22c20``; plan revision 6, ``a5e9039``).
+"""Run Experiment 102 through isolated phases (design revision 5, ``6f22c20``; plan revision 7, ``364ae92``).
 
 - **``validate``** checks the pins and the real inputs (D's ids and order, the split, 011's lock, 101's record, the earlier
   ledgers' committed digests, G7's reconstruction) without a model.
@@ -406,20 +406,24 @@ class no_forward:
         self._saved = [(rt, name, getattr(rt, name)) for name in self._RT] + [(pm, name, getattr(pm, name)) for name in self._PM]
         for module, name, _ in self._saved:
             setattr(module, name, refuse)
-        self._had_own = self.model is not None and "run_with_hooks" in vars(self.model)
-        self._own = vars(self.model).get("run_with_hooks") if self.model is not None else None
-        if self.model is not None:
-            vars(self.model)["run_with_hooks"] = refuse
+        self._own: dict[str, Any] = {}
+        if self.model is not None:  # the model's own entries too: run_with_hooks, forward (model(...)), a fake's _forward
+            for name in ("run_with_hooks", "forward", "_forward"):
+                if hasattr(self.model, name):
+                    if name in vars(self.model):
+                        self._own[name] = vars(self.model)[name]
+                    vars(self.model)[name] = refuse
         return self
 
     def __exit__(self, *exc: Any) -> None:
         for module, name, value in self._saved:
             setattr(module, name, value)
         if self.model is not None:
-            if self._had_own:
-                vars(self.model)["run_with_hooks"] = self._own
-            else:
-                vars(self.model).pop("run_with_hooks", None)
+            for name in ("run_with_hooks", "forward", "_forward"):
+                if name in self._own:
+                    vars(self.model)[name] = self._own[name]
+                else:
+                    vars(self.model).pop(name, None)
 
 
 @dataclass(frozen=True)
@@ -639,15 +643,66 @@ class Runner:
     def _end(state: dict[str, Any], phase: str) -> None:
         state["phases"].get(phase, {}).pop("running", None)
 
+    @staticmethod
+    def _ran(state: Mapping[str, Any], phase: str, info: Mapping[str, Any]) -> bool:
+        """Whether an interrupted run wrote its first ledger (before it, nothing ran: a refusal, not an incident)."""
+        names = list(state["ledgers"])
+        if phase == "contract":
+            return any(name == f"contract|p160|a{info.get('attempt')}" for name in names)
+        prefix = {"retrodict": f"retrodict|p70|a{info.get('attempt')}|", "discover": "discover|",
+                  "calibrate": f"calibrate|{info.get('model')}|r{info.get('revision')}|", "stage1": "stage1|", "confirm": "confirm|"}[phase]
+        return any(name.startswith(prefix) for name in names)
+
+    def _restored(self, state: dict[str, Any], phase: str, info: Mapping[str, Any]) -> bool:
+        """A run killed after writing its record but before clearing its mark completed: restore its outcome from the record
+        (final re-check, NOTE-1)."""
+        block = state["phases"][phase]
+        if phase == "discover" and self.file("discovery").exists():
+            record = _json(self.file("discovery"))
+            if record.get("protocol_commit") == info.get("commit") and record.get("status") in ("result", "stop"):
+                block.update({"status": record["status"], "stop": record.get("stop")})
+                return True
+        if phase == "retrodict":
+            path = self.experiment_dir / f"retrodiction-a{info.get('attempt')}.json"
+            if path.exists():
+                attempt = _json(path)
+                block["attempts"] = list(block.get("attempts", [])) + [{key: attempt[key] for key in ("attempt", "kind", "commit", "version", "thresholds",
+                                                                                                    "review", "runtime", "outcome") if key in attempt}]
+                block["status"] = "passed" if attempt["outcome"] == "passed" else "failed"
+                return True
+        if phase == "calibrate":
+            name = calibration_name(info["model"], info["revision"])
+            if (self.experiment_dir / name).exists():
+                record = _json(self.experiment_dir / name)
+                block.setdefault("models", {})[info["model"]] = {"status": record["status"], "revision": info["revision"], "file": name,
+                                                                 "commit": record["protocol_commit"], "kind": info["kind"],
+                                                                 "clearable": bool(record.get("stop") and record["stop"]["clearable"])}
+                return True
+        if phase == "stage1" and self.file("stage1").exists():
+            block["status"] = "complete"
+            return True
+        return False
+
     def _recover_interrupted(self, state: dict[str, Any]) -> None:
-        """Every model phase whose run died after its marker (a kill, a power loss) becomes a recorded incident, with the
-        consequences a recorded incident has: a failed attempt, an incident discovery record, an incident calibration."""
+        """Every model phase whose run died after its marker (a kill, a power loss): a run that never wrote a ledger is
+        withdrawn; a run whose record exists is restored from it; any other becomes a recorded incident, with the
+        consequences a recorded incident has (a failed attempt, an incident discovery record, an incident calibration)."""
         for phase in MODEL_PHASES:
             info = state["phases"].get(phase, {}).get("running")
             if not info:
                 continue
-            error = IncidentError(f"interrupted: the {phase} run that started at {info.get('at')} never recorded an outcome")
             block = state["phases"][phase]
+            if not self._ran(state, phase, info):
+                block.pop("running", None)
+                if block.get("status") == "running":
+                    del state["phases"][phase]
+                self.write_state(state)
+                continue
+            if self._restored(state, phase, info):
+                block.pop("running", None)
+                self.write_state(state)
+                continue
+            error = IncidentError(f"interrupted: the {phase} run that started at {info.get('at')} never recorded an outcome")
             if phase in ("contract", "retrodict"):
                 block["attempts"] = list(block.get("attempts", [])) + [{**{k: v for k, v in info.items() if k != "at"}, "outcome": "incident"}]
                 if phase == "retrodict":
@@ -656,12 +711,14 @@ class Runner:
             elif phase == "calibrate":
                 block.setdefault("models", {})[info["model"]] = {"status": "incident", "revision": info["revision"], "commit": info["commit"],
                                                                  "kind": info["kind"]}
-            self.record_incident(state, phase, error, commit=info.get("commit"), interrupted=True)
+            self.record_incident(state, phase, error, commit=info.get("commit"), interrupted=True)  # a pending fix stays pending
             if phase == "discover":
                 ledgers = {name: pm.sha256_text(pm.canonical_json(sorted(keys))) for name, keys in state["ledgers"].items() if name.startswith("discover|")}
-                self.write_file("discovery", {"experiment": rt.EXPERIMENT, "kind": "the 160M discovery record (the user commits it after the integrity review)",
-                                              "status": "incident", "verdict": "NOT_INTERPRETABLE", "incidents": block.get("incidents", []),
-                                              "ledgers": ledgers, **self.provenance(state)})
+                base = {"experiment": rt.EXPERIMENT, "kind": "the 160M discovery record (the user commits it after the integrity review)",
+                        **dict(info.get("base", {}))}
+                base.setdefault("protocol_commit", info.get("commit"))  # the interrupted run's own commit, never HEAD's
+                self.write_file("discovery", {**base, "status": "incident", "verdict": "NOT_INTERPRETABLE", "incidents": block.get("incidents", []),
+                                              "ledgers": ledgers})
 
     def write_file(self, name: str, payload: dict[str, Any], *, filename: str | None = None) -> Path:
         """A phase file in canonical JSON with its content digest (non-finite numbers encoded)."""
@@ -1134,8 +1191,14 @@ class Runner:
                 "run.Runner._read_check_analysis": Runner._read_check_analysis, "run.Runner.nouns_for": Runner.nouns_for, "run.Inputs": Inputs,
                 "run.Runner.retrodict": Runner.retrodict, "run.Runner.discover": Runner.discover}
 
+    # The phase functions are pinned as written but not walked (final re-check, SHOULD-1: walking them pinned the whole
+    # runner, so no calibration fix could ever pass); the closure's own bookkeeping is opaque.
+    DISCOVERY_SHALLOW = ("run.Runner.retrodict", "run.Runner.discover")
+    DISCOVERY_OPAQUE = ("discovery_roots", "discovery_digests")
+
     def discovery_digests(self) -> dict[str, str]:
-        return rt.discovery_path_digests(self.discovery_roots(), runner_globals=globals(), runner_class=Runner)
+        return rt.discovery_path_digests(self.discovery_roots(), runner_globals=globals(), runner_class=Runner, shallow=self.DISCOVERY_SHALLOW,
+                                         opaque=self.DISCOVERY_OPAQUE)
 
     def _read_check(self, state: dict[str, Any], prefix: str, *, model: Any, config: rt.ModelConfig, context: Mapping[str, Any],
                     prompts: Mapping[str, Mapping[str, pm.Prompt]], tolerances: Mapping[str, float], forbidden: Mapping[tuple[int, ...], str],
@@ -1280,27 +1343,29 @@ class Runner:
             verdict["cos_w_c_md1_011"] = float(w_md1 @ w_011) / float(torch.linalg.vector_norm(w_md1) * torch.linalg.vector_norm(w_011))
         outcome = "passed" if verdict["passes"] else "RETRODICTION_FAILED"
         attempts = attempts + [{**entry, "outcome": outcome}]
+        # The records first, then the state that clears the mark (final re-check, NOTE-1).
+        if verdict["passes"]:
+            written = self.write_file("md1", {"experiment": rt.EXPERIMENT, "kind": "the MD-1 record (the user commits it before discover)",
+                                              "version": md1.VERSION, "thresholds": dict(md1.THRESHOLDS),
+                                              "md1_source_sha256": rc.file_sha256(Path(md1.__file__)), "discovery_path": self.discovery_digests(),
+                                              "attempts": attempts,
+                                              "retrodiction": {"attempt": attempt, "kind": kind, "md1": record, "read_check": check, "verdict": verdict},
+                                              **provenance})
+        elif self.file("md1").exists():
+            self.file("md1").unlink()  # a superseded candidate record (design §4.4): the failing attempt stands
+        self.write_file("attempt", {"experiment": rt.EXPERIMENT, "kind": "a retrodiction attempt", **entry, "outcome": outcome,
+                                    "summary": {"stop": record["stop"], "layer": record.get("layer"), "read_set": record.get("read_set"),
+                                                "read_check": None if check is None else {"N": check["N"], "S": check["S"], "passes": check["passes"]},
+                                                "verdict": verdict}, **provenance}, filename=f"retrodiction-a{attempt}.json")
         block["attempts"] = attempts
         block["record"] = normalized({"md1": record, "read_check": check, "retrodiction": verdict})
         block["status"] = "passed" if verdict["passes"] else "failed"
         self._end(state, "retrodict")
         self.write_state(state)
-        self.write_file("attempt", {"experiment": rt.EXPERIMENT, "kind": "a retrodiction attempt", **entry, "outcome": outcome,
-                                    "summary": {"stop": record["stop"], "layer": record.get("layer"), "read_set": record.get("read_set"),
-                                                "read_check": None if check is None else {"N": check["N"], "S": check["S"], "passes": check["passes"]},
-                                                "verdict": verdict}, **provenance}, filename=f"retrodiction-a{attempt}.json")
         if not verdict["passes"]:
-            if self.file("md1").exists():
-                self.file("md1").unlink()  # a superseded candidate record (design §4.4): the failing attempt stands
             self.log(f"RETRODICTION_FAILED (attempt {attempt}, {kind}): structural {verdict['structural']}, read check {verdict['read_check']}; "
                      "no MD-1 record stands (design §4.4: a revision once, or a reviewed defect fix)")
             return 3
-        written = self.write_file("md1", {"experiment": rt.EXPERIMENT, "kind": "the MD-1 record (the user commits it before discover)",
-                                          "version": md1.VERSION, "thresholds": dict(md1.THRESHOLDS),
-                                          "md1_source_sha256": rc.file_sha256(Path(md1.__file__)), "discovery_path": self.discovery_digests(),
-                                          "attempts": attempts,
-                                          "retrodiction": {"attempt": attempt, "kind": kind, "md1": record, "read_check": check, "verdict": verdict},
-                                          **provenance})
         self.log(f"the retrodiction passed (L*={record['layer']}, T={record['read_set']}); wrote {written.name} for review; THE USER COMMITS IT")
         return 0
 
@@ -1339,11 +1404,11 @@ class Runner:
         nouns, scorable = self.nouns_for(model, inputs)
         prefix = f"discover|{config.tag}"
         provenance = self.provenance(state)
-        state["phases"]["discover"] = {"status": "running", "commit": provenance["protocol_commit"], "started": pm.utc_now(), "runtime": runtime}
-        self._begin(state, "discover", {"commit": provenance["protocol_commit"]})
         base = {"experiment": rt.EXPERIMENT, "kind": "the 160M discovery record (the user commits it after the integrity review)",
                 "md1_record_sha256": rc.file_sha256(self.file("md1")), "contract_sha256": rc.file_sha256(self.file("contract")),
                 "discovery_path": self.discovery_digests(), **provenance}
+        state["phases"]["discover"] = {"status": "running", "commit": provenance["protocol_commit"], "started": pm.utc_now(), "runtime": runtime}
+        self._begin(state, "discover", {"commit": provenance["protocol_commit"], "base": base})
         try:
             record, _ = self._md1(state, prefix, model=model, config=config, frames=inputs.d_frames, prompts=prompts, tolerances=tolerances,
                                   forbidden=forbidden, nouns=nouns, scorable=scorable)
@@ -1358,10 +1423,10 @@ class Runner:
                                           "ledgers": ledgers})
             return code
         status = "result" if record["found"] else "stop"
+        written = self.write_file("discovery", {**base, "status": status, "stop": record["stop"], "md1": record})  # the record first, then the mark
         state["phases"]["discover"].update({"status": status, "stop": record["stop"]})
         self._end(state, "discover")
         self.write_state(state)
-        written = self.write_file("discovery", {**base, "status": status, "stop": record["stop"], "md1": record})
         self.log(f"the 160M discovery: {status} ({record['stop'] or 'L*=' + str(record['layer']) + ', T=' + str(record['read_set'])}); wrote "
                  f"{written.name}; an integrity-only review follows; THE USER COMMITS IT")
         return 0
@@ -1650,6 +1715,9 @@ class Runner:
             raise PhaseError("calibration may not run once the lock exists")
         battery = ["p70"] + (["p160"] if discovery["status"] == "result" else [])
         block = state["phases"].setdefault("calibrate", {"models": {}})
+        pending = block.get("fix_pending")
+        if pending is not None and fix_review is None:
+            raise PhaseError("a reviewed fix run did not complete; re-run calibrate with --fix-review (every model that is not terminal re-runs)")
         to_run: list[tuple[str, str]] = []
         for tag in battery:
             previous = block["models"].get(tag)
@@ -1668,16 +1736,17 @@ class Runner:
         if not to_run:
             raise PhaseError("no model to calibrate: every model is calibrated, terminally stopped, or awaits a reviewed fix")
         if fix_review is not None:
-            fixed = [tag for tag, _ in to_run if block["models"].get(tag, {}).get("status") in ("stopped", "incident")]
-            if not fixed:
-                raise PhaseError("a calibration fix clears a gate stop or an incident; there is none")
             review = Path(self.root) / fix_review
             if not review.exists() or not self.tracked(review) or not self.clean(review):
                 raise PhaseError("the calibration fix's independent review must be committed")
-            for tag in fixed:
-                changed = self.changed_paths(block["models"][tag]["commit"])
-                if changed is None or not scientific_changes(changed):
-                    raise PhaseError("a gate stop or a code-caused incident is cleared only by a committed code fix")
+            if pending is None:  # a new fix: it must clear something, by a committed code change since what it clears
+                fixed = [tag for tag, _ in to_run if block["models"].get(tag, {}).get("status") in ("stopped", "incident")]
+                if not fixed:
+                    raise PhaseError("a calibration fix clears a gate stop or an incident; there is none")
+                for tag in fixed:
+                    changed = self.changed_paths(block["models"][tag]["commit"])
+                    if changed is None or not scientific_changes(changed):
+                        raise PhaseError("a gate stop or a code-caused incident is cleared only by a committed code fix")
             if self.discovery_digests() != md1_record["discovery_path"]:
                 raise PhaseError("the fix touches the discovery path (its digests differ from the MD-1 record's)")
             if md1_record["version"] != md1.VERSION or pm.canonical_json(md1_record["thresholds"]) != pm.canonical_json(md1.THRESHOLDS):
@@ -1692,6 +1761,9 @@ class Runner:
                     raise PhaseError(f"{tag}: a re-run after a calibrate incident needs a new commit with no scientific path changed (101's "
                                      "rule), or a reviewed fix (--fix-review)")
         inputs = self.inputs()
+        if fix_review is not None:  # the fix run is atomic: until every model it covers has a record, the lock refuses
+            block["fix_pending"] = {"review": fix_review, "commit": self.head(), "models": [tag for tag, _ in to_run]}
+            self.write_state(state)
         stopped = False
         for tag, kind in sorted(to_run, key=lambda item: MODEL_ORDER.index(item[0])):
             previous = block["models"].get(tag)
@@ -1723,6 +1795,8 @@ class Runner:
             self.write_state(state)
             stopped = stopped or record["status"] == "stopped"
             self.log(f"{tag}: calibration {record['status']}{' (' + record['stop']['trigger'] + ')' if record['status'] == 'stopped' else ''}; wrote {name}")
+        if block.pop("fix_pending", None) is not None:
+            self.write_state(state)
         return 3 if stopped else 0
 
     def _g1_directions(self, reads: rt.ModelReads, directions: rt.FrozenDirections, pairs: Mapping[str, rt.PairGeometry], tag: str,
@@ -1980,14 +2054,17 @@ class Runner:
         discovery = self.committed("discovery")
         self.require_committed_code()
         state = self.load_state()
+        self._recover_interrupted(state)
         path = self.file("lock")
         if path.exists() and self.tracked(path):
             raise PhaseError("the lock is committed; it is never rewritten")
+        if state["phases"].get("calibrate", {}).get("fix_pending"):
+            raise PhaseError("a reviewed fix run did not complete; calibrate with --fix-review first")
         calibrations = self._calibration_records(state, discovery)
         self.check_confirmation(state, md1_record, discovery, *calibrations.values())
         for record in calibrations.values():  # a terminal stop is bound by its digest alone (re-reviews A and B)
-            if record["status"] == "calibrated":
-                self.require_unchanged_since(record, record["_file"])
+            if record["status"] == "calibrated" or record.get("stop", {}).get("clearable"):
+                self.require_unchanged_since(record, record["_file"])  # a clearable stop too (final re-check, SHOULD-2)
         surviving = [tag for tag in MODEL_ORDER if tag in calibrations and calibrations[tag]["status"] == "calibrated"]
         if not surviving:
             raise PhaseError("every model's calibration stopped: there is nothing to lock (the report renders the stops)")
@@ -2052,7 +2129,7 @@ class Runner:
                       f"- Margins and ε_noun: {(model['calibration'] or {}).get('margins')}; {model['epsilon_noun']}.",
                       f"- Arms per frame: {len(model['schedule'])}; S1 {len(model['manifests']['S1'])} keys, S2 {len(model['manifests']['S2'])} keys.",
                       f"- Tolerances: {model['tolerances']}."]
-        lines += ["", "Labels, thresholds and orders: design revision 5 §8 and plan revision 6 § Statistics, bound by the lock's digest.", ""]
+        lines += ["", "Labels, thresholds and orders: design revision 5 §8 and plan revision 7 § Statistics, bound by the lock's digest.", ""]
         return "\n".join(lines)
 
     def _check_lock(self, lock: Mapping[str, Any], *, error: type[Exception] = PhaseError) -> None:
@@ -2467,7 +2544,15 @@ class Runner:
         incident (exit 2)."""
         if record not in ("md1", "discovery"):
             raise PhaseError("verify reads --record md1 or --record discovery")
-        payload = self.committed(record)
+        self.require_committed_code()
+        path_record = self.file(record)
+        if not path_record.exists():
+            raise PhaseError(f"{FILES[record]} does not exist")
+        payload = _json(path_record)  # the integrity review runs before the user commits it: its own digest must verify
+        if payload.get("content_sha256") != rc.content_digest(payload):
+            raise PhaseError(f"{FILES[record]}'s content digest does not verify")
+        if payload.get("discovery_path") != self.discovery_digests():
+            raise PhaseError("the discovery path's code differs from the record's digests")
         section = payload["retrodiction"]["md1"] if record == "md1" else payload.get("md1")
         if section is None:
             raise PhaseError(f"{FILES[record]} holds no MD-1 measurements (status {payload.get('status')})")

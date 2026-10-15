@@ -3,8 +3,8 @@
 **Status (2026-10-15): implemented, not run.** No phase has run; no model has been loaded for 102 except in tests on
 fakes. Design [revision 5](../../docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md)
 (`6f22c20`, proposed, not decided: §14 awaits the user) and plan
-[revision 6](../../docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md) (`a5e9039`),
-after three AI plan reviews, three AI implementation reviews and two AI re-reviews of the fixes
+[revision 7](../../docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md) (`364ae92`),
+after three AI plan reviews, three AI implementation reviews and three AI re-checks of the fixes
 ([verbatim](../../docs/superpowers/plans/2026-10-15-experiment-102-implementation-reviews.md)). Every review cited is an
 AI review, not human validation; the human expert review recommended before the freeze has not taken place.
 
