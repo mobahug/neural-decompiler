@@ -388,3 +388,81 @@ def test_the_baseline_directions_are_centred_unit_and_oriented():
     assert 1 <= report["nat_k"] <= 3 * n and 0.0 < report["nat_norm_inside"] <= 1.0
     assert frozen.naive_reads["ATTN"][0] == 2 and "WS-L05.H01" in frozen.covectors
     assert set(report["digests"]) == set(frozen.directions)
+
+
+# ---------------------------------------------------------------------------
+# The freeze and G7 (task 6).
+
+
+def _human_check(flags=()):
+    return {"experiment": "102", "kind": "human linguistic check", "checker": "A. Reviewer", "date": "2026-10-16",
+            "decisions": {str(number): ({"decision": "flag", "reason": "noun reading"} if number in flags else {"decision": "keep"})
+                          for number in rt.checkable_candidates()}}
+
+
+def test_the_human_check_must_cover_exactly_the_checkable_candidates():
+    assert len(rt.checkable_candidates()) == 60 and rt.checkable_candidates()[:24] == tuple(range(37, 61))
+    assert not set(rt.checkable_candidates()) & rt.FLAGGED
+    assert set(rt.validate_human_check(_human_check()).values()) == {"keep"}
+    record = _human_check()
+    del record["decisions"]["61"]
+    with pytest.raises(rt.PhaseError, match="missing"):
+        rt.validate_human_check(record)
+    record = _human_check()
+    record["decisions"]["73"] = {"decision": "keep"}  # a flagged candidate may not be checked in
+    with pytest.raises(rt.PhaseError, match="extra"):
+        rt.validate_human_check(record)
+    record = _human_check()
+    record["decisions"]["40"] = {"decision": "flag"}
+    with pytest.raises(rt.PhaseError, match="reason"):
+        rt.validate_human_check(record)
+    with pytest.raises(rt.PhaseError):
+        rt.validate_human_check({**_human_check(), "checker": " "})
+
+
+def test_the_selection_takes_the_first_36_kept_eligible_frames_and_never_a_flagged_one():
+    every = set(rt.checkable_candidates())
+    assert rt.select_frames(every, rt.validate_human_check(_human_check())) == list(range(37, 61)) + list(range(61, 73))
+    flags = {39, 41, 43, 44, 48, 50, 53, 58}  # the AI's firm flags of design §15
+    picked = rt.select_frames(every, rt.validate_human_check(_human_check(flags)))
+    assert len(picked) == 36 and not set(picked) & flags and picked[-1] == 94 and 73 not in picked  # 16 + 61–72 + 75–79 + 90, 91, 94
+    assert rt.select_frames(every - {37}, rt.validate_human_check(_human_check()))[0] == 38
+    with pytest.raises(rt.FreezeShortfall):
+        rt.select_frames(every, rt.validate_human_check(_human_check(set(list(every)[:25]))))
+
+
+def test_g7_isolation_by_token_sequence_fails_closed():
+    frame = rt.pm.Frame("coordinated-adjective", "f-1", (1, 2, 3, 4), (9,), {"sg": 581, "pl": 767}, "x {cue} y", "extension")
+    other = rt.pm.Frame("coordinated-adjective", "f-2", (1, 2, 3, 4), (9,), {"sg": 581, "pl": 767}, "x {cue} y", "extension")
+    candidates = rt.prompt_sequences([frame])
+    assert len(candidates) == 4
+    executed = rt.executed_sequences(["f-2|ref|581|S1", "f-2|two|767"], {"f-2": other}, what="test ledger")
+    with pytest.raises(rt.PhaseError, match="already executed"):
+        rt.assert_fresh(candidates, executed, what="test")  # same tokens under another frame id: caught by sequence
+    with pytest.raises(rt.PhaseError, match="no source"):
+        rt.executed_sequences(["f-9|ref|581"], {"f-2": other}, what="test ledger")
+    rt.assert_fresh(candidates, rt.executed_sequences(["f-2|three|1264"], {"f-2": rt.pm.Frame(
+        "coordinated-adjective", "f-2", (5, 6, 7, 8), (9,), {"sg": 581, "pl": 767}, "z {cue} y", "extension")}, what="t"), what="t")
+
+
+@pytest.mark.pythia_smoke
+def test_the_real_tokenizer_freeze_reproduces_101_and_selects_37_to_72_in_memory():
+    import json
+    from transformers import AutoTokenizer
+    tokenizer = AutoTokenizer.from_pretrained(rt.P70.spec.model_id, revision=rt.P70.spec.revision)
+    record_path = ROOT / ri.CONFIRMATION_RELATIVE_PATH
+    assert rt.rc.file_sha256(record_path) == rt.CONFIRMATION_101_FILE_SHA256
+    record_101 = json.loads(record_path.read_text(encoding="utf-8"))
+    sys_path = str(ROOT / "experiments" / "101-read-component-intervention")
+    import sys
+    sys.path.insert(0, sys_path)
+    try:
+        import run as run101  # noqa: PLC0415
+        exclusions = run101.Runner()._base().exclusions
+    finally:
+        sys.path.remove(sys_path)
+    payload = rt.freeze_payload_102(tokenizer, exclusions=exclusions, human_check=_human_check(), record_101=record_101)
+    assert payload["selected"] == list(range(37, 73)) and payload["content_sha256"] == rt.rc.content_digest(payload)
+    frames = rt.frames_from_payload(payload)
+    assert [frame.frame_id for frame in frames][:2] == ["coordinated-adjective-101-37", "coordinated-adjective-101-38"]
+    assert frames[-1].frame_id == "coordinated-adjective-102-72" and all(entry["eligible"] for entry in payload["candidates_new"])

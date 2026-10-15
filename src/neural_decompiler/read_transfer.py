@@ -950,3 +950,166 @@ def freeze_directions(*, x_ref: Sequence[torch.Tensor], x_cues: Mapping[str, Seq
         report["cosines_with_w_hat"] = {name: float(vector @ w_hat.double()) for name, vector in directions.items()}
     report["digests"] = {name: rc.tensor_digest(vector) for name, vector in sorted(directions.items())}
     return FrozenDirections(directions, covectors, naive), report
+
+
+# ---------------------------------------------------------------------------
+# The freeze (plan § The freeze; design §15) and G7's token-sequence isolation. Tokenizer only.
+
+CONFIRMATION_RELATIVE_PATH = f"{EXPERIMENT_DIR}/confirmation-v1.json"
+HUMAN_CHECK_RELATIVE_PATH = f"{EXPERIMENT_DIR}/human-linguistic-check.json"
+CONFIRMATION_SCHEMA_VERSION = 1
+CONFIRMATION_101_FILE_SHA256 = "6da26cd7d137510bef384af3a581e857244376c0b5825f071c069ebaabc10922"  # 101's committed confirmation-v1.json (the reproduction target)
+FREEZE_RULES_102 = {
+    "from_101": "candidates 37–60 are 101's, rebuilt with pm._build_new_frame and checked by ri.candidate_status under ri.PRODUCTION "
+                "with the running taken map over 1–60 in order, exactly as 101's freeze; their eligibility must reproduce 101's record",
+    "new": "candidates 61–112 are checked the same way, the taken map continuing, frames named coordinated-adjective-102-{nn}; their text "
+           "may equal no 101 candidate's text, and their adjective no 101 candidate's adjective (the taken map)",
+    "flagged": "the design's flagged candidates are never selected",
+    "human_check": "the committed human check covers, in one pass, every candidate that could enter C (37–60 and the unflagged of 61–112); "
+                   "a candidate is selected only if it is eligible, unflagged and marked keep; the first 36 such form C",
+    "shortfall": "fewer than 36 selectable frames writes nothing and stops for review",
+}
+
+
+class FreezeShortfall(RuntimeError):
+    """Fewer selectable frames than C needs: nothing is written; the design is revised (exit 3)."""
+
+
+def checkable_candidates() -> tuple[int, ...]:
+    """Every candidate that could enter C, in selection order: 37–60, then the unflagged of 61–112."""
+    return tuple(C_FROM_101) + tuple(number for number, _ in NEW_CANDIDATES if number not in FLAGGED)
+
+
+def validate_human_check(record: Mapping[str, Any]) -> dict[int, str]:
+    """The committed human check (plan § The freeze): ``experiment`` 102, a checker and a date, and one decision
+    (``keep`` or ``flag``, with a reason) for exactly every checkable candidate."""
+    if record.get("experiment") != EXPERIMENT or record.get("kind") != "human linguistic check":
+        raise PhaseError("not Experiment 102's human linguistic check")
+    if not str(record.get("checker", "")).strip() or not str(record.get("date", "")).strip():
+        raise PhaseError("the human check names no checker or no date")
+    decisions = record.get("decisions")
+    if not isinstance(decisions, Mapping):
+        raise PhaseError("the human check has no decisions")
+    numbers = {int(key) for key in decisions}
+    expected = set(checkable_candidates())
+    if numbers != expected:
+        raise PhaseError(f"the human check must cover exactly the {len(expected)} checkable candidates; missing "
+                         f"{sorted(expected - numbers)}, extra {sorted(numbers - expected)}")
+    out: dict[int, str] = {}
+    for key, entry in decisions.items():
+        decision = entry.get("decision") if isinstance(entry, Mapping) else None
+        if decision not in ("keep", "flag"):
+            raise PhaseError(f"candidate {key}: the decision must be keep or flag")
+        if decision == "flag" and not str(entry.get("reason", "")).strip():
+            raise PhaseError(f"candidate {key}: a flag needs a reason")
+        out[int(key)] = decision
+    return out
+
+
+def select_frames(eligible: set[int] | frozenset[int], decisions: Mapping[int, str], n_frames: int = N_FRAMES) -> list[int]:
+    """The first ``n_frames`` checkable candidates, in order, that are eligible and kept (never a flagged one)."""
+    selected: list[int] = []
+    for number in checkable_candidates():
+        if number in FLAGGED:
+            continue
+        if number in eligible and decisions.get(number) == "keep" and len(selected) < n_frames:
+            selected.append(number)
+    if len(selected) < n_frames:
+        raise FreezeShortfall(f"{len(selected)} selectable frames of the {n_frames} C needs")
+    return selected
+
+
+def _renamed(frame: pm.Frame, number: int) -> pm.Frame:
+    return pm.Frame(frame.template_id, NEW_FRAME_ID_FORMAT.format(number=int(number)), frame.prefix_ids, frame.suffix_ids, dict(frame.cue_ids),
+                    frame.text_template, origin=frame.origin)
+
+
+def freeze_payload_102(tokenizer: Any, *, exclusions: Any, human_check: Mapping[str, Any], record_101: Mapping[str, Any],
+                       n_frames: int = N_FRAMES) -> dict[str, Any]:
+    """``confirmation-v1.json``'s content: 101's candidates reproduced, the new candidates checked, the human check applied,
+    and the first ``n_frames`` selectable frames, in order. A shortfall raises before anything exists to write."""
+    decisions = validate_human_check(human_check)
+    candidate_ids_025 = frozenset(ids[0] for word in exclusions.candidate_words_025 if len(ids := pm._encode(tokenizer, " " + word)) == 1)
+    taken: dict[int, int] = {}
+    statuses_101: list[dict[str, Any]] = []
+    frames_by_number: dict[int, pm.Frame] = {}
+    for number, text in enumerate(ri.FRAME_CANDIDATES, start=1):
+        entry, frame = ri.candidate_status(tokenizer, number, text, exclusions, ri.PRODUCTION, candidate_ids_025, taken)
+        statuses_101.append(entry)
+        if entry["eligible"] and frame is not None:
+            taken[int(entry["adjective_id"])] = number
+            frames_by_number[number] = frame
+    if statuses_101 != list(record_101["candidates"]):
+        raise PhaseError("101's candidates do not reproduce 101's committed eligibility record")
+    texts_101 = {entry["text"] for entry in record_101["candidates"]}
+    statuses_new: list[dict[str, Any]] = []
+    for number, text in NEW_CANDIDATES:
+        entry, frame = ri.candidate_status(tokenizer, number, text, exclusions, ri.PRODUCTION, candidate_ids_025, taken)
+        entry = dict(entry, frame_id=NEW_FRAME_ID_FORMAT.format(number=number), reasons=list(entry["reasons"]))
+        if text in texts_101:
+            entry["reasons"].append("the text equals a 101 candidate's text")
+            entry["eligible"] = False
+        statuses_new.append(entry)
+        if entry["eligible"] and frame is not None:
+            taken[int(entry["adjective_id"])] = number
+            frames_by_number[number] = _renamed(frame, number)
+    eligible = {status["number"] for status in (*statuses_101, *statuses_new) if status["eligible"]}
+    selected = select_frames(eligible, decisions, n_frames)
+    frames = [frames_by_number[number] for number in selected]
+    payload = {
+        "experiment": EXPERIMENT, "schema_version": CONFIRMATION_SCHEMA_VERSION,
+        "kind": "Experiment 102's confirmation frames C, frozen from the tokenizer, the text rules and the committed human check alone; "
+                "no model output",
+        "design": dict(DESIGN), "plan": dict(PLAN), "rules": dict(FREEZE_RULES_102), "exclusions": dict(exclusions.record),
+        "candidates_101_sha256": pm.sha256_text(pm.canonical_json(statuses_101)), "candidates_new": statuses_new,
+        "human_check_sha256": pm.sha256_text(pm.canonical_json(dict(human_check))),
+        "flagged": sorted(FLAGGED), "selected": selected,
+        "frames": [{**frame.to_dict(), "number": number} for frame, number in zip(frames, selected)],
+        "cues": {"ref": list(REF), "cues": [list(cue) for cue in CUES]},
+    }
+    payload["content_sha256"] = rc.content_digest(payload)
+    return payload
+
+
+def frames_from_payload(payload: Mapping[str, Any]) -> tuple[pm.Frame, ...]:
+    """C's frames from a verified confirmation payload, in order."""
+    if payload.get("experiment") != EXPERIMENT or payload.get("schema_version") != CONFIRMATION_SCHEMA_VERSION:
+        raise PhaseError("not an Experiment 102 confirmation file")
+    if payload.get("content_sha256") != rc.content_digest(payload):
+        raise PhaseError("the confirmation file's content digest does not verify")
+    frames = tuple(pm.Frame(entry["template_id"], entry["frame_id"], tuple(entry["prefix_ids"]), tuple(entry["suffix_ids"]),
+                            dict(entry["cue_ids"]), entry["text_template"], origin=entry["origin"]) for entry in payload["frames"])
+    for frame in frames:
+        if frame.template_id != TEMPLATE or frame.p_t != frame.p_c + 1 or dict(frame.cue_ids) != {"sg": REF[1], "pl": PLURAL[1]}:
+            raise PhaseError(f"{frame.frame_id}: the frozen frame breaks the template's structure")
+    if len(frames) != N_FRAMES or len({frame.frame_id for frame in frames}) != N_FRAMES:
+        raise PhaseError("C must hold 36 distinct frames")
+    return frames
+
+
+def prompt_sequences(frames: Sequence[pm.Frame], cue_ids: Sequence[int] = (REF[1], PLURAL[1], STRATUM[0][1], STRATUM[1][1])) -> dict[tuple[int, ...], str]:
+    """Every prompt of these frames with these cues, by token-id sequence (→ ``frame_id|cue``)."""
+    return {frame.prompt_ids(int(cue)): f"{frame.frame_id}|{int(cue)}" for frame in frames for cue in cue_ids}
+
+
+def executed_sequences(ledger_keys: Sequence[str], frames_by_id: Mapping[str, pm.Frame], *, what: str) -> set[tuple[int, ...]]:
+    """The token-id sequences of a ledger's executed prompts (keys ``frame_id|word|token_id[|tag]``). A key whose frame is
+    in no source fails closed (plan § The freeze, review N5)."""
+    out: set[tuple[int, ...]] = set()
+    for key in ledger_keys:
+        parts = str(key).split("|")
+        if len(parts) < 3:
+            raise PhaseError(f"{what}: malformed ledger key {key!r}")
+        frame = frames_by_id.get(parts[0])
+        if frame is None:
+            raise PhaseError(f"{what}: ledger key {key!r} names a frame in no source")
+        out.add(frame.prompt_ids(int(parts[2])))
+    return out
+
+
+def assert_fresh(candidates: Mapping[tuple[int, ...], str], executed: set[tuple[int, ...]], *, what: str) -> None:
+    """G7: no C or reserve prompt's token-id sequence was executed in the given ledger (a refusal before any ledger of
+    the phase; an incident after)."""
+    overlap = sorted(candidates[sequence] for sequence in candidates.keys() & executed)
+    if overlap:
+        raise PhaseError(f"{what}: {len(overlap)} C or reserve prompts were already executed: {overlap[:5]}")
