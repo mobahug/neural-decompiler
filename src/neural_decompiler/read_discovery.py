@@ -369,14 +369,15 @@ def naive_selections(*, attention_all: Mapping[str, float | None], dla: Mapping[
     return {"ATTN": argmax_label(attention_all), "DLA": argmax_label(dla), "TOP": argmax_label(singleton_all)}
 
 
-def read_check(n_values: Sequence[float], s_values: Sequence[float], minimum: int = READ_CHECK_COUNT) -> dict[str, Any]:
+def read_check(n_values: Sequence[float], s_values: Sequence[float], minimum: int = READ_CHECK_COUNT,
+               median_floor: float = READ_CHECK_MEDIAN) -> dict[str, Any]:
     """The retrodiction's read check (design §4.4): ``N_f > 0`` and ``S_f > 0`` in at least 30 of 36 D frames each, with
-    medians ≥ 0.5. A weak frame enters as −∞ (it can only fail). Only a test world passes another minimum."""
+    medians ≥ 0.5. A weak frame enters as −∞ (it can only fail). Only a test world passes another minimum or floor."""
     def side(values: Sequence[float]) -> dict[str, Any]:
         cleaned = [float(value) for value in values]
         count = sum(1 for value in cleaned if value > 0.0)
         middle = ri.median(cleaned)
-        return {"count": count, "median": middle, "passes": count >= int(minimum) and middle is not None and middle >= READ_CHECK_MEDIAN}
+        return {"count": count, "median": middle, "passes": count >= int(minimum) and middle is not None and middle >= float(median_floor)}
     removal, installation = side(n_values), side(s_values)
     return {"N": removal, "S": installation, "passes": removal["passes"] and installation["passes"]}
 

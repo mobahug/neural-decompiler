@@ -1,0 +1,590 @@
+"""Experiment 102's runner on TinyPlural worlds (tier B; plan § Testing).
+
+Each world is a deterministic fake: two TinyPlural models standing in for 70M and 160M (their own sizes, under a
+non-production ``Configuration`` that the real repository refuses), eight D frames, six C frames and a reserve, oriented
+nouns, injected inputs, a freeze builder, raw prompts and git. Nothing here loads a pinned model or tokenizer. The
+worlds check every phase end to end, the refusals, the repeat rules, the stops and incidents, the 70M-only path, the
+calibration stops, the barrier, the accounting and the report's recomputation.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import math
+import sys
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+import torch
+
+from neural_decompiler import cue_rotation as cr
+from neural_decompiler import plural_mechanism as pm
+from neural_decompiler import read_discovery as md1
+from neural_decompiler import read_transfer as rt
+from neural_decompiler import readout_calibration as rc
+from neural_decompiler.candidate_screening import Split
+from neural_decompiler.models import PYTHIA_70M, PYTHIA_160M
+from plural_fakes import TinyPlural
+
+ROOT = Path(__file__).parents[1]
+
+
+def _load_runner_module():
+    spec = importlib.util.spec_from_file_location("experiment_102_runner", ROOT / "experiments/102-blind-read-discovery-transfer/run.py")
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+run = _load_runner_module()
+
+N_D, N_C = 8, 6
+PERMISSIVE = {"concentration_delta": -100.0, "concentration_level": -100.0, "attention_min": 0.0, "joint_d1": -100.0, "joint_d2": -100.0}
+LABELS = {"ref": "ref", "two": "cardinal:pl", "three": "three", "many": "many"}
+
+
+def make_model(seed: int, n_layers: int = 3, n_heads: int = 4, d_model: int = 16, scale: float = 4.0) -> TinyPlural:
+    """A TinyPlural whose number cues sit far from ``one`` along a fixed direction, so the plural shift is large."""
+    model = TinyPlural(seed=seed, d_model=d_model, n_heads=n_heads, d_mlp=32, n_layers=n_layers, d_vocab=1300)
+    model.cfg.d_head = d_model // n_heads
+    generator = torch.Generator().manual_seed(1000 + seed)
+    direction = torch.randn(d_model, generator=generator)
+    base = model.embed.W_E[rt.REF[1]].clone()
+    for token, factor in ((rt.PLURAL[1], 1.0), (rt.STRATUM[0][1], 0.9), (rt.STRATUM[1][1], 0.8)):
+        model.embed.W_E[token] = base + scale * factor * direction + 0.2 * torch.randn(d_model, generator=generator)
+    return model
+
+
+def d_frames() -> tuple[pm.Frame, ...]:
+    return tuple(pm.Frame("coordinated-adjective", f"coordinated-adjective-{i}", (100 + i, 110, 120 + i, 130), (140 + i,),
+                          {"sg": rt.REF[1], "pl": rt.PLURAL[1]}, f"d {i} {{cue}} x", "extension") for i in range(1, N_D + 1))
+
+
+def c_frames(start: int = 200, count: int = N_C, name: str = "coordinated-adjective-102") -> list[pm.Frame]:
+    return [pm.Frame("coordinated-adjective", f"{name}-{60 + i}", (start + i, start + 10, start + 20 + i, start + 30), (start + 40 + i,),
+                     {"sg": rt.REF[1], "pl": rt.PLURAL[1]}, f"c {i} {{cue}} y", "extension") for i in range(1, count + 1)]
+
+
+def make_nouns(count: int = 6) -> tuple[pm.Noun, ...]:
+    return tuple(pm.Noun(f"n{i}", Split.DEVELOPMENT, "simple-suffix", (30 + 2 * i,), (31 + 2 * i,)) for i in range(count))
+
+
+def plant_number_agreement(model: Any, frames: tuple[pm.Frame, ...], nouns: tuple[pm.Noun, ...], *, target: float = 6.0, seed: int = 0) -> None:
+    """Make the fake agree in number by construction: each noun's plural unembedding column is its singular column plus
+    ``β·δ̂``, where ``δ̂`` is the mean change of the final LayerNorm output at ``p_t`` under the plural cue; ``β`` puts the
+    median plural shift near ``-target`` nats."""
+    def final(frame: pm.Frame, cue: int) -> torch.Tensor:
+        captured = {}
+        model.run_with_hooks(torch.tensor([frame.prompt_ids(cue)]), fwd_hooks=[("ln_final.hook_out", lambda value, hook: captured.setdefault("x", value))])
+        return captured["x"][0, frame.p_t].detach()
+    changes = torch.stack([final(frame, rt.PLURAL[1]) - final(frame, rt.REF[1]) for frame in frames])
+    direction = changes.mean(0) / changes.mean(0).norm()
+    beta = target / float((changes @ direction).median())
+    generator = torch.Generator().manual_seed(seed)
+    for noun in nouns:
+        model.unembed.W_U[:, noun.pl_ids[0]] = model.unembed.W_U[:, noun.sg_ids[0]] + beta * direction + 0.05 * torch.randn(direction.shape, generator=generator)
+
+
+def raw_prompts() -> dict[str, pm.Prompt]:
+    out = {f"neutral-{i}": pm.Prompt(rt._raw_frame(f"neutral-{i}", (400 + i, 410, 420 + i, 430), "n"), 430, "raw") for i in range(1, 5)}
+    out["l0-a"] = pm.Prompt(rt._raw_frame("l0-a", (500, 501, 502, 503), "a"), 503, "raw")
+    out["l0-b"] = pm.Prompt(rt._raw_frame("l0-b", (500, 504, 502, 503), "b"), 503, "raw")
+    return out
+
+
+@dataclass
+class World:
+    root: Path
+    models: dict[str, Any]
+    configs: dict[str, rt.ModelConfig]
+    nouns: tuple[pm.Noun, ...]
+    expected: dict[str, Any]
+    lock_011: dict[str, Any]
+    thresholds: dict[str, float] = field(default_factory=lambda: dict(PERMISSIVE))
+    thresholds_160m: dict[str, float] | None = None
+    commit: list[str] = field(default_factory=lambda: ["c0ffee0"])
+    changed: list[str] = field(default_factory=list)
+    messages: list[str] = field(default_factory=list)
+    loads: list[str] = field(default_factory=list)
+    fail_after: dict[str, int] = field(default_factory=dict)
+    extra_executed: dict[str, list[str]] = field(default_factory=dict)
+
+    @property
+    def config(self) -> Any:
+        return run.Configuration("test", tuple(frame.frame_id for frame in d_frames()), N_D // 2, N_C, 0, 0, 3, self.expected,
+                                 (self.configs["p70"], self.configs["p160"]), read_check_median=-math.inf, md1_thresholds=dict(self.thresholds),
+                                 md1_thresholds_160m=None if self.thresholds_160m is None else dict(self.thresholds_160m))
+
+    def inputs(self, root: Path, tracked: Any) -> Any:
+        frames = d_frames()
+        spent = [cr.tagged_key(pm.Prompt(frame, rt.CUE_TOKENS[cue], LABELS[cue]), "S1") for frame in frames for cue in LABELS]
+        return run.Inputs(frames, dict(LABELS), None, {}, self.lock_011, {"101-calibration": spent, **self.extra_executed},
+                          {frame.frame_id: frame for frame in (*frames, *c_frames())}, self.nouns, {"authenticated": [], "unauthenticated": []})
+
+    def load_model(self, spec: Any) -> Any:
+        tag = "p70" if spec.revision == PYTHIA_70M.revision else "p160"
+        self.loads.append(tag)
+        model = self.models[tag]
+        if tag in self.fail_after:
+            return _Failing(model, self.fail_after[tag])
+        return model
+
+    def freeze_builder(self, tokenizer: Any, *, exclusions: Any, human_check: Any, record_101: Any, n_frames: int) -> dict[str, Any]:
+        frames, reserve = c_frames(), c_frames(start=600, count=2, name="coordinated-adjective-102-r")
+        return {"experiment": rt.EXPERIMENT, "schema_version": rt.CONFIRMATION_SCHEMA_VERSION, "kind": "a test world's C",
+                "selected": list(range(61, 61 + n_frames)), "frames": [{**frame.to_dict(), "number": 61 + i} for i, frame in enumerate(frames[:n_frames])],
+                "reserve": [{**frame.to_dict(), "number": 90 + i} for i, frame in enumerate(reserve)]}
+
+    def runner(self, **overrides: Any) -> Any:
+        options = dict(root=self.root, config=self.config, model_loader=self.load_model, tokenizer_loader=lambda spec: object(),
+                       inputs_loader=self.inputs, freeze_builder=self.freeze_builder, raw_prompt_builder=lambda tokenizer: raw_prompts(),
+                       snapshot_verifier=lambda config: None, tracked=lambda path: True, clean=lambda path: True, head=lambda: self.commit[0],
+                       changed_paths=lambda commit: list(self.changed), versions=lambda: {"torch": torch.__version__}, log=self.messages.append)
+        options.update(overrides)
+        return run.Runner(**options)
+
+    def file(self, name: str) -> Path:
+        return self.root / rt.EXPERIMENT_DIR / name
+
+    def state(self) -> dict[str, Any]:
+        return json.loads((self.root / "outputs/experiment-102/results.json").read_text(encoding="utf-8"))
+
+
+class _Failing:
+    """A model that raises after ``count`` forward passes (an incident after a ledger)."""
+
+    def __init__(self, model: Any, count: int) -> None:
+        self._model, self._count = model, count
+        self.cfg = model.cfg
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._model, name)
+
+    def run_with_hooks(self, *args: Any, **kwargs: Any) -> Any:
+        self._count -= 1
+        if self._count < 0:
+            raise RuntimeError("the fake model failed mid-round")
+        return self._model.run_with_hooks(*args, **kwargs)
+
+
+def human_check(root: Path) -> None:
+    path = root / rt.EXPERIMENT_DIR / "human-linguistic-check.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"experiment": "102", "kind": "human linguistic check", "checker": "a test", "date": "2026-10-15", "decisions": {}}),
+                    encoding="utf-8")
+
+
+def make_world(root: Path, *, seeds: tuple[int, int] = (3, 4), layers: tuple[int, int] = (3, 4), expected: dict[str, Any] | None = None,
+               lock_011: dict[str, Any] | None = None, thresholds: dict[str, float] | None = None,
+               thresholds_160m: dict[str, float] | None = None) -> World:
+    models = {"p70": make_model(seeds[0], n_layers=layers[0]), "p160": make_model(seeds[1], n_layers=layers[1])}
+    configs = {"p70": rt.ModelConfig("p70", PYTHIA_70M, layers[0], 4, 16, 4), "p160": rt.ModelConfig("p160", PYTHIA_160M, layers[1], 4, 16, 4)}
+    nouns = make_nouns()
+    for index, model in enumerate(models.values()):
+        plant_number_agreement(model, d_frames(), nouns, seed=index)
+    world = World(root, models, configs, nouns, expected or {"layer": -1, "read_set": ()}, lock_011 or {},
+                  thresholds=dict(thresholds or PERMISSIVE), thresholds_160m=None if thresholds_160m is None else dict(thresholds_160m))
+    human_check(root)
+    return world
+
+
+def probe(tmp_path_factory: Any, **kwargs: Any) -> dict[str, Any]:
+    """MD-1's 70M outcome in a world (a retrodiction against an impossible expectation records it)."""
+    world = make_world(tmp_path_factory.mktemp("probe"), **kwargs)
+    runner = world.runner()
+    assert runner.freeze() == 0 and runner.contract() == 0
+    assert runner.retrodict() == 3
+    record = world.state()["phases"]["retrodict"]["record"]["md1"]
+    return {"layer": record["layer"], "read_set": tuple(record["read_set"]), "space": record["read"]["space"], "record": record, "world": kwargs}
+
+
+@pytest.fixture(scope="module")
+def outcome(tmp_path_factory: Any) -> dict[str, Any]:
+    return probe(tmp_path_factory)
+
+
+def passing_world(root: Path, outcome: dict[str, Any], **kwargs: Any) -> World:
+    expected = {"layer": outcome["layer"], "read_set": outcome["read_set"]}
+    lock_011 = {"test_space": outcome["space"], "test_layer": outcome["layer"], "test_read_set": list(outcome["read_set"])}
+    return make_world(root, expected=expected, lock_011=lock_011, **{**outcome.get("world", {}), **kwargs})
+
+
+def through(world: World, last: str) -> Any:
+    """Run the phases in order up to ``last``, each expected to succeed."""
+    runner = world.runner()
+    for phase in ("freeze", "contract", "retrodict", "discover", "calibrate", "lock", "stage1", "confirm", "report"):
+        code = getattr(runner, phase)()
+        assert code == 0, (phase, code, world.messages[-3:])
+        if phase == last:
+            return runner
+    return runner
+
+
+# ---------------------------------------------------------------------------
+# The world and the production guards.
+
+
+def test_production_refuses_a_test_world(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    with pytest.raises(rt.PhaseError, match="real repository"):
+        run.Runner(config=world.config)
+    with pytest.raises(rt.PhaseError, match="inputs_loader"):
+        run.Runner(inputs_loader=world.inputs)
+    with pytest.raises(rt.PhaseError, match="freeze_builder"):
+        run.Runner(freeze_builder=world.freeze_builder)
+    assert run.Runner().production
+
+
+def test_the_probe_world_has_a_plural_shift_and_a_read(outcome: dict[str, Any]) -> None:
+    record = outcome["record"]
+    assert record["behavior"]["count"] >= N_D - 2  # the oriented nouns make most frames non-weak
+    assert record["found"] and len(outcome["read_set"]) >= 1
+
+
+# ---------------------------------------------------------------------------
+# The full pipeline on both models.
+
+
+def test_every_phase_runs_once_end_to_end(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "report")
+    state = world.state()
+    for phase in ("contract", "retrodict", "discover", "calibrate", "lock", "stage1", "confirm", "report"):
+        assert phase in state["phases"], phase
+    for name in ("confirmation-v1.json", "contract-v1.json", "md1-record.json", "discovery-160m.json", "calibration-p70.json",
+                 "calibration-p160.json", "preregistration-lock.json", "preregistration.md", "stage1-table.json", "report.md"):
+        assert world.file(name).exists(), name
+    verdict = state["phases"]["confirm"]["verdict"]
+    assert verdict["verdict"].startswith(("MD1_", "NOT_INTERPRETABLE", "BEHAVIOR_")) and "scope" in verdict
+    results = state["phases"]["confirm"]["results"]
+    assert set(results) == {"p70", "p160"} and "PC" in results["p70"]["score"]["label"]
+    for tag in ("p70", "p160"):
+        accounting = results[tag]["accounting"]
+        assert accounting["planned"] == accounting["executed"] + len(accounting["void"])
+    # Every ledger key is unique per ledger; stage 2's keys never repeat stage 1's.
+    ledgers = state["ledgers"]
+    s1 = {key for name, keys in ledgers.items() if name.startswith("stage1|") for key in keys}
+    s2 = {key for name, keys in ledgers.items() if name.startswith("confirm|") for key in keys}
+    assert s1 and s2 and not s1 & s2
+    # The discovery path digests bind the MD-1 record and the discovery record.
+    md1_record = json.loads(world.file("md1-record.json").read_text())
+    discovery = json.loads(world.file("discovery-160m.json").read_text())
+    assert md1_record["discovery_path"] == discovery["discovery_path"] == rt.discovery_path_digests(runner.discovery_functions())
+    # The report recomputes every label (G6) and may re-render.
+    assert runner.report() == 0
+
+
+# ---------------------------------------------------------------------------
+# Refusals, repeat rules, stops and incidents.
+
+
+def _write(path: Path, text: str = "an AI review (test world)\n") -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return str(path)
+
+
+def _rewrite(path: Path, change: Any) -> dict[str, Any]:
+    """Edit a committed phase file in a test world, re-digesting it; returns the original."""
+    original = json.loads(path.read_text(encoding="utf-8"))
+    payload = change(json.loads(json.dumps(original)))
+    payload["content_sha256"] = rc.content_digest(payload)
+    path.write_text(pm.canonical_json(payload) + "\n", encoding="utf-8")
+    return original
+
+
+def test_every_phase_refuses_out_of_order_and_runs_once(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = world.runner()
+    with pytest.raises(rt.PhaseError, match="confirmation-v1.json must be committed"):
+        runner.contract()
+    assert runner.freeze() == 0
+    with pytest.raises(rt.PhaseError, match="never overwrites"):
+        runner.freeze()
+    with pytest.raises(rt.PhaseError, match="contract-v1.json must be committed"):
+        runner.retrodict()
+    assert runner.contract() == 0
+    with pytest.raises(rt.PhaseError, match="contract stands"):
+        runner.contract()
+    with pytest.raises(rt.PhaseError, match="md1-record.json must be committed"):
+        runner.discover()
+    assert runner.retrodict() == 0
+    with pytest.raises(rt.PhaseError, match="passed"):
+        runner.retrodict()
+    world.changed = ["src/neural_decompiler/read_transfer.py"]
+    with pytest.raises(rt.PhaseError, match="scientific paths changed"):
+        runner.discover()
+    world.changed = ["docs/notes.md", f"{rt.EXPERIMENT_DIR}/README.md"]  # not scientific
+    assert runner.discover() == 0
+    world.changed = []
+    with pytest.raises(rt.PhaseError, match="never re-run"):
+        runner.discover()
+    with pytest.raises(rt.PhaseError, match="once discover"):
+        runner.contract()
+    with pytest.raises(rt.PhaseError, match="preregistration-lock.json must be committed"):
+        runner.stage1()
+    assert runner.calibrate() == 0
+    with pytest.raises(rt.PhaseError, match="no model to calibrate"):
+        runner.calibrate()
+    assert runner.lock() == 0
+    with pytest.raises(rt.PhaseError, match="never rewritten"):
+        runner.lock()
+    with pytest.raises(rt.PhaseError, match="once the lock"):
+        runner.calibrate()
+    with pytest.raises(rt.PhaseError, match="stage1-table.json must be committed"):
+        runner.confirm()
+    assert runner.stage1() == 0
+    with pytest.raises(rt.PhaseError, match="runs once"):
+        runner.stage1()
+    assert runner.confirm() == 0
+    with pytest.raises(rt.PhaseError, match="runs once"):
+        runner.confirm()
+    assert run.main(["confirm"], runner=runner) == 1  # a refusal exits 1 through the command line
+
+
+def test_a_failed_retrodiction_writes_nothing_and_follows_the_repeat_rules(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    world = make_world(tmp_path)  # an expectation MD-1 cannot meet
+    runner = world.runner()
+    assert runner.freeze() == 0 and runner.contract() == 0
+    assert runner.retrodict() == 3 and not world.file("md1-record.json").exists()
+    review = _write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "review.md")
+    relative = str(Path(review).relative_to(tmp_path))
+    with pytest.raises(rt.PhaseError, match="exactly one"):
+        runner.retrodict()
+    with pytest.raises(rt.PhaseError, match="code fix"):
+        runner.retrodict(defect_review=relative)
+    world.changed, world.commit[0] = ["src/neural_decompiler/read_discovery.py"], "c0ffee1"
+    assert runner.retrodict(defect_review=relative) == 3
+    with pytest.raises(rt.PhaseError, match="MD-1 v2"):
+        runner.retrodict(revision_review=relative)
+    monkeypatch.setattr(md1, "VERSION", "MD-1 v2")
+    with pytest.raises(rt.PhaseError, match="version or thresholds"):
+        runner.retrodict(defect_review=relative)
+    assert runner.retrodict(revision_review=relative) == 3
+    with pytest.raises(rt.PhaseError, match="once"):
+        runner.retrodict(revision_review=relative)
+    attempts = world.state()["phases"]["retrodict"]["attempts"]
+    assert [attempt["kind"] for attempt in attempts] == ["first", "defect", "revision"]
+    assert all(attempt["outcome"] == "RETRODICTION_FAILED" for attempt in attempts)
+    assert {name.split("|")[2] for name in world.state()["ledgers"] if name.startswith("retrodict|")} == {"a1", "a2", "a3"}
+
+
+def test_a_discover_incident_leaves_the_70m_battery(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = world.runner()
+    for phase in ("freeze", "contract", "retrodict"):
+        assert getattr(runner, phase)() == 0
+    world.fail_after["p160"] = 40  # in round 1, after its ledger
+    assert runner.discover() == 2
+    record = json.loads(world.file("discovery-160m.json").read_text())
+    assert record["status"] == "incident" and record["verdict"] == "NOT_INTERPRETABLE" and record["ledgers"]
+    del world.fail_after["p160"]
+    with pytest.raises(rt.PhaseError, match="never re-run"):
+        runner.discover()
+    loads_before = len(world.loads)
+    for phase in ("calibrate", "lock", "stage1", "confirm", "report"):
+        assert getattr(runner, phase)() == 0, phase
+    assert "p160" not in world.loads[loads_before:]
+    assert not world.file("calibration-p160.json").exists()
+    state = world.state()
+    assert set(state["phases"]["confirm"]["results"]) == {"p70"}
+    assert state["phases"]["confirm"]["verdict"]["verdict"] == "NOT_INTERPRETABLE"
+
+
+def test_a_discovery_stop_ends_the_160m_part(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome, thresholds_160m={**PERMISSIVE, "joint_d1": 100.0})
+    through(world, "report")
+    record = json.loads(world.file("discovery-160m.json").read_text())
+    assert record["status"] == "stop" and record["stop"] == md1.STOP_NO_COMPACT_READ
+    verdict = world.state()["phases"]["confirm"]["verdict"]
+    assert verdict["verdict"] == "MD1_DISCOVERY_STOPPED_NO_COMPACT_READ" and "appended" not in verdict
+    assert not world.file("calibration-p160.json").exists()
+
+
+def _tight_g3(world: World) -> dict[str, Any]:
+    def change(payload: dict[str, Any]) -> dict[str, Any]:
+        payload["record"]["tolerances"]["G3"] = 1e-30  # a test world's stand-in for a gate defect
+        return payload
+    return _rewrite(world.file("contract-v1.json"), change)
+
+
+def test_a_calibration_gate_stop_is_terminal_by_default(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "discover")
+    _tight_g3(world)
+    assert runner.calibrate() == 3
+    record = json.loads(world.file("calibration-p160.json").read_text())
+    assert record["status"] == "stopped" and record["stop"]["trigger"] == "GATE_G3" and record["stop"]["clearable"]
+    assert record["label"]["PRIMARY"] == "CALIBRATION_STOPPED_GATE_G3" and "directions" not in record
+    assert json.loads(world.file("calibration-p70.json").read_text())["status"] == "calibrated"
+    with pytest.raises(rt.PhaseError, match="no model to calibrate"):
+        runner.calibrate()
+    for phase in ("lock", "stage1", "confirm", "report"):
+        assert getattr(runner, phase)() == 0, phase
+    lock = json.loads(world.file("preregistration-lock.json").read_text())
+    assert set(lock["models"]) == {"p70"} and lock["stopped"]["p160"]["trigger"] == "GATE_G3"
+    verdict = world.state()["phases"]["confirm"]["verdict"]
+    assert verdict["verdict"] == "CALIBRATION_STOPPED_160M_GATE_G3" and "appended" not in verdict
+
+
+def test_a_reviewed_fix_clears_a_gate_stop_only_outside_the_discovery_path(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "discover")
+    original = _tight_g3(world)
+    assert runner.calibrate() == 3
+    review = str(Path(_write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "fix-review.md")).relative_to(tmp_path))
+    with pytest.raises(rt.PhaseError, match="code fix"):
+        runner.calibrate(fix_review=review)
+    world.changed, world.commit[0] = ["src/neural_decompiler/read_transfer.py"], "c0ffee2"
+    world.file("contract-v1.json").write_text(pm.canonical_json(original) + "\n", encoding="utf-8")
+    monkeypatch.setattr(rt, "DISCOVERY_PATH", rt.DISCOVERY_PATH[:-1])  # as if the fix changed a discovery-path function
+    with pytest.raises(rt.PhaseError, match="discovery path"):
+        runner.calibrate(fix_review=review)
+    monkeypatch.undo()
+    assert runner.calibrate(fix_review=review) == 0
+    assert json.loads(world.file("calibration-p160-r2.json").read_text())["status"] == "calibrated"
+    assert json.loads(world.file("calibration-p160.json").read_text())["status"] == "stopped"  # the record stays
+    world.changed = []
+    assert runner.lock() == 0
+    lock = json.loads(world.file("preregistration-lock.json").read_text())
+    assert lock["models"]["p160"]["calibration_file"] == "calibration-p160-r2.json" and not lock["stopped"]
+
+
+def test_a_calibrate_incident_follows_101s_rerun_rule(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "discover")
+    world.fail_after["p70"] = 60  # inside the arms round
+    assert runner.calibrate() == 2
+    del world.fail_after["p70"]
+    with pytest.raises(rt.PhaseError, match="101's rule"):
+        runner.calibrate()
+    world.commit[0], world.changed = "c0ffee3", ["src/neural_decompiler/read_transfer.py"]
+    with pytest.raises(rt.PhaseError, match="101's rule"):
+        runner.calibrate()
+    world.changed = []
+    assert runner.calibrate() == 0
+    models = world.state()["phases"]["calibrate"]["models"]
+    assert models["p70"]["revision"] == 2 and models["p70"]["file"] == "calibration-p70-r2.json" and models["p160"]["revision"] == 1
+
+
+def test_the_barrier_refuses_a_spent_stage_2_key_and_g6_is_an_incident(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "stage1")
+    lock = json.loads(world.file("preregistration-lock.json").read_text())
+    world.extra_executed = {"elsewhere": [lock["models"]["p70"]["manifests"]["S2"][0]]}
+    with pytest.raises(rt.PhaseError, match="already in a ledger"):
+        runner.confirm()
+    world.extra_executed = {}
+
+    def change(table: dict[str, Any]) -> dict[str, Any]:
+        digests = table["models"]["p70"]["logits_digests"]
+        digests[sorted(digests)[0]] = "0" * 64
+        return table
+    _rewrite(world.file("stage1-table.json"), change)
+    assert runner.confirm() == 2
+    assert "G6" in world.state()["phases"]["confirm"]["incidents"][0]["message"]
+
+
+def test_the_report_recomputes_every_label(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "confirm")
+    path = world.root / "outputs/experiment-102/confirm/p70.pt"
+    saved = torch.load(path, weights_only=False)
+    frame = next(iter(saved["measurements"]))
+    saved["measurements"][frame]["NEC-READ@two"]["c_bar"] += 1.0
+    torch.save(saved, path)
+    assert runner.report() == 2
+    assert "G6" in world.state()["phases"]["report"]["incidents"][0]["message"]
+
+
+def test_a_contract_stop_writes_nothing(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    prompts = raw_prompts()
+    prompts["l0-b"] = pm.Prompt(rt._raw_frame("l0-b", (500, 504, 502, 503, 505), "b"), 505, "raw")  # not one position apart
+    runner = world.runner(raw_prompt_builder=lambda tokenizer: prompts)
+    assert runner.freeze() == 0
+    assert runner.contract() == 3 and not world.file("contract-v1.json").exists()
+    assert world.state()["phases"]["contract"]["record"]["stops"] == ["L0_IDENTITY_FAILED"]
+
+
+def test_the_executor_accounts_exactly_once_and_guards_by_token_sequence() -> None:
+    model = make_model(3)
+    config = rt.ModelConfig("p70", PYTHIA_70M, 3, 4, 16, 4)
+    frame = d_frames()[0]
+    nouns = rt.rd.NounSet.build(pm.Weights.from_model(model), make_nouns(), ())
+    two = pm.Prompt(frame, rt.PLURAL[1], "two")
+    ref = pm.Prompt(frame, rt.REF[1], "ref")
+    guarded = pm.Prompt(c_frames()[0], rt.PLURAL[1], "two")
+    keys = [cr.tagged_key(two, "PL@two"), cr.tagged_key(ref, "REF@two"), cr.tagged_key(guarded, "PL@two")]
+    ex = run.Executor(model=model, config=config, keys=keys, forbidden={tuple(guarded.token_ids): "C test"}, nouns=nouns,
+                      scorable=nouns.exposed_scorable)
+    ex.arm(two, "PL@two")
+    with pytest.raises(rt.IncidentError, match="twice"):
+        ex.arm(two, "PL@two")
+    with pytest.raises(rt.IncidentError, match="not in the round's ledger"):
+        ex.arm(pm.Prompt(frame, rt.STRATUM[0][1], "three"), "PL@three")
+    with pytest.raises(rt.IncidentError, match="G7"):
+        ex.arm(guarded, "PL@two")
+    with pytest.raises(rt.IncidentError, match="exact-once"):
+        ex.finish()
+
+
+# ---------------------------------------------------------------------------
+# The edge worlds: L* the first layer, L* the last layer, and k = 2.
+
+
+@pytest.fixture(scope="module")
+def edges(tmp_path_factory: Any) -> dict[str, dict[str, Any]]:
+    return {"first": probe(tmp_path_factory, seeds=(4, 5)), "last": probe(tmp_path_factory, seeds=(5, 6)),
+            "k2": probe(tmp_path_factory, thresholds={**PERMISSIVE, "joint_d1": 0.35}, thresholds_160m=dict(PERMISSIVE))}
+
+
+def _schedule_tags(world: World, tag: str) -> set[str]:
+    return {entry["tag"] for entry in json.loads(world.file(f"calibration-{tag}.json").read_text())["schedule"]}
+
+
+def test_a_first_layer_read_has_no_upstream_arm(tmp_path: Path, edges: dict[str, Any]) -> None:
+    assert edges["first"]["layer"] == 0
+    world = passing_world(tmp_path, edges["first"])
+    through(world, "report")
+    tags = _schedule_tags(world, "p70")
+    assert "NEC-UP@two" not in tags and "NEC-SITE@two" in tags
+
+
+def test_a_last_layer_read_has_no_layer_control_and_edits_the_final_residual(tmp_path: Path, edges: dict[str, Any]) -> None:
+    """This world's 160M also overshoots on D (‖off_c‖ < s in more than 6 frames): a terminal stop no fix may clear."""
+    assert edges["last"]["layer"] == 2
+    world = passing_world(tmp_path, edges["last"])
+    runner = through(world, "discover")
+    assert runner.calibrate() == 3
+    stop = json.loads(world.file("calibration-p160.json").read_text())["stop"]
+    assert stop["trigger"] == "OVERSHOOT" and not stop["clearable"]
+    review = str(Path(_write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "fix-review.md")).relative_to(tmp_path))
+    world.changed, world.commit[0] = ["src/neural_decompiler/read_transfer.py"], "c0ffee4"
+    with pytest.raises(rt.PhaseError, match="no model to calibrate"):
+        runner.calibrate(fix_review=review)
+    world.changed = []
+    for phase in ("lock", "stage1", "confirm", "report"):
+        assert getattr(runner, phase)() == 0, phase
+    assert world.state()["phases"]["confirm"]["verdict"]["verdict"] == "CALIBRATION_STOPPED_160M_OVERSHOOT"
+    tags = _schedule_tags(world, "p70")
+    assert not {"NEC-SITE@two", "SUF-SITE@two"} & tags and {"NEC-WPT@two", "NEC-UP@two"} <= tags
+    saved = torch.load(world.root / "outputs/experiment-102/confirm/p70.pt", weights_only=False)
+    assert all(entry["NEC-WPT@two"]["g3"] is None for entry in saved["measurements"].values())  # no block follows the last layer
+
+
+def test_a_two_head_read_runs_the_k_2_battery(tmp_path: Path, edges: dict[str, Any]) -> None:
+    assert len(edges["k2"]["read_set"]) == 2
+    world = passing_world(tmp_path, edges["k2"])
+    through(world, "report")
+    record = json.loads(world.file("calibration-p70.json").read_text())
+    classes = {entry["tag"]: entry["class"] for entry in record["schedule"]}
+    assert classes["NEC-MD@two"] == "secondary" and classes["NEC-DX@two"] == "qualifier" and "NEC-L25@two" not in classes
+    assert record["calibration"] is None and record["reads"]["k"] == 2
+    score = world.state()["phases"]["confirm"]["results"]["p70"]["score"]
+    assert score["label"]["PS"] in ("NOT_TESTED_MULTI_HEAD", "NOT_REACHED") and score["per_item"]["third_criterion"] == "not tested"
