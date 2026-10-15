@@ -71,8 +71,8 @@ def test_the_models_and_constants():
 def test_the_pinned_inputs_of_plan_revision_4():
     assert rt.DESIGN == {"path": "docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md", "revision": 5,
                          "commit": "6f22c20"}
-    assert rt.PLAN == {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 4,
-                       "commit": "ceede84"}
+    assert rt.PLAN == {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 5,
+                       "commit": "f6cfcf8"}
     assert set(rt.SNAPSHOT_SHA256) == {"p70", "p160"}
     for model in ("p70", "p160"):
         assert set(rt.SNAPSHOT_SHA256[model]) == {"config.json", "model.safetensors", "special_tokens_map.json", "tokenizer.json",
@@ -266,9 +266,10 @@ def test_every_arm_of_a_schedule_builds_and_its_g2_is_exact_when_the_edit_lands(
                            gamma_eps=gamma_eps, fp_target=0.5)
         if plan.site is not None and plan.kind not in ("identity",):
             after = plan.replacements[plan.site]
-            values = rt.g2_values_102(plan, after, reads)
+            pair = rt.pair_geometry(state.vector("ref", "RESID_PRE.L5", "p_c"), state.vector(arm.cue, "RESID_PRE.L5", "p_c"), reads.primary)
+            values = rt.g2_values_102(plan, after, reads, reference_length=pair.s)
             assert values["edit_max_abs_error"] < 1e-5, arm.tag
-            assert values.get("direction_error", 0.0) < 1e-6, arm.tag
+            assert values.get("direction_error", 0.0) < 1e-5 and values["length_error"] < 1e-5, arm.tag  # float32 landing, G2's 1e-4
         for (key, _), tensor in plan.replacements.items():
             assert tensor.dtype == torch.float32 and key in {k.split("@")[0] for k in state.runs[arm.prompt]}, arm.tag
 
@@ -805,11 +806,15 @@ def test_the_calibration_stop_labels_and_the_160m_verdict_row():
     assert after_70m_stop["appended"] == "METHOD_POSITIVE_CONTROL_NOT_EVALUABLE"
 
 
-def test_the_discovery_path_digests_cover_md1_and_the_measurement_functions():
+def test_the_discovery_path_is_the_transitive_closure_of_its_entry_points():
     digests = rt.discovery_path_digests({"run.Runner._round": rt.run_patch})
-    assert set(digests) == {"md1", *(f"rt.{name}" for name in rt.DISCOVERY_PATH), "run.Runner._round"}
+    assert {"md1", "run.Runner._round", *(f"rt.{name}" for name in rt.DISCOVERY_PATH)} <= set(digests)
+    # reached transitively from the entry points (implementation reviews 1 S3, 3 S5): helpers, classes and constants
+    assert {"rt.centre", "rt.projector", "rt.realized_rho", "rt.TOLERANCES_70M", "rt.PairGeometry", "rt.definition_of", "rt.ARM_TABLE"} <= set(digests)
+    assert not any(name in digests for name in ("rt.torch", "rt.pm", "rt.md1", "rt.replace", "rt.Fraction"))  # modules and imports are not
     assert digests["md1"] == rt.rc.file_sha256(Path(md1.__file__)) and digests["run.Runner._round"] == digests["rt.run_patch"]
     assert digests == rt.discovery_path_digests({"run.Runner._round": rt.run_patch})
+    assert rt.source_digest(rt.ARM_TABLE) == rt.pm.sha256_text(repr(rt.ARM_TABLE))
 
 
 def test_rho_v_is_the_fraction_of_the_read_part_moved_at_k_2():
@@ -890,7 +895,50 @@ def test_only_the_160m_contract_file_names_160m_and_its_skip_reads_only_its_own_
 def test_the_session_refuses_a_160m_load_without_the_contract_variable(monkeypatch):
     monkeypatch.delenv("NEURAL_DECOMPILER_RUN_160M_CONTRACT", raising=False)
     from transformer_lens.model_bridge import TransformerBridge
+    assert getattr(TransformerBridge, "_neural_decompiler_160m_guard", False)  # never call the loader unless the guard is installed
     with pytest.raises(RuntimeError, match="refused: Pythia-160M"):
         TransformerBridge.boot_transformers("EleutherAI/pythia-160m-deduped", revision=rt.P160.spec.revision)
     with pytest.raises(RuntimeError, match="refused: Pythia-160M"):
         rt.models_module.load_model(rt.P160.spec)
+
+
+def test_the_implementation_reviews_fixes_in_rt():
+    # Stratum arms are secondary (implementation reviews 2 S5, 3 B1).
+    schedule = rt.arm_schedule(model="p70", k=1, layer=3, n_layers=6, n_heads=8, read_set=("L03.H04",), naive={})
+    stratum = [arm for arm in schedule if arm.cue in ("three", "many")]
+    assert len(stratum) == 10 and all(arm.cls == "secondary" and arm.definition.families == ("stratum",) for arm in stratum)
+    assert next(arm for arm in schedule if arm.tag == "NEC-READ@two").cls == "verdict"
+    # READ's planned ρ of 1 + 2e-16 is 1 (review 2 S1); beyond the slack it is outside the ladder.
+    points = rt.ladder(_fractions(), removal=True)
+    assert rt.interpolate(points, 1.0 + 2.2e-16) == rt.interpolate(points, 1.0) and math.isnan(rt.interpolate(points, 1.0 + 1e-6))
+    # NaN propagates through the frame statistics (review 2 N4).
+    assert math.isnan(rt.nan_min(0.5, math.nan)) and math.isnan(rt.nan_min(math.nan, 0.5)) and rt.nan_min(0.5, 0.2) == 0.2
+    nan_frame = rt.frame_values({**_good_fractions(), "SUF-DX": math.nan}, 0.9, weak=False)
+    assert math.isnan(nan_frame["B"])
+    # PC is appended on the specificity verdict and never on C's precondition (review 2 S6, N5).
+    specific = _label(values=[{**value, "A_neg": -1.0} for value in _values()])
+    verdict = rt.verdict_160m(specific, discovery_stop=None, behavior_absent=False, incident=False, pc="PC_FAILED")
+    assert verdict["verdict"] == "MD1_READ_SPECIFICITY_NOT_ESTABLISHED_160M" and verdict["appended"] == "METHOD_POSITIVE_CONTROL_FAILED"
+    unmet = rt.verdict_160m(_label(precondition_count=1), discovery_stop=None, behavior_absent=False, incident=False, pc="PC_FAILED")
+    assert unmet["verdict"] == "BEHAVIOR_PRECONDITION_NOT_MET_ON_C" and "appended" not in unmet
+
+
+def test_g2_judges_a_short_swap_on_the_reads_scale():
+    state, reads, directions = _world()
+    arm = rt.Arm("NEC-WS-L05.H03", "two", rt.definition_of("NEC-WS-L05.H03"), head="L05.H03")
+    plan = rt.arm_edit(arm, state, reads, rt.FrozenDirections(directions.directions, {"WS-L05.H03": directions.covectors["WS-L05.H03"] * 1e-6},
+                                                               directions.naive_reads), model_tag="p160")
+    pair = rt.pair_geometry(state.vector("ref", "RESID_PRE.L5", "p_c"), state.vector("two", "RESID_PRE.L5", "p_c"), reads.primary)
+    after = plan.replacements[plan.site]
+    own_scale = rt.g2_values_102(plan, after, reads)
+    read_scale = rt.g2_values_102(plan, after, reads, reference_length=pair.s)
+    assert read_scale["length_error"] <= own_scale["length_error"] and read_scale["length_error"] < 1e-4
+
+
+def test_the_human_check_texts_must_be_the_candidates():
+    record = _human_check()
+    record["decisions"]["37"] = {"decision": "keep", "text": "Nate and Olive fed {cue} sick"}
+    rt.validate_human_check(record)
+    record["decisions"]["37"] = {"decision": "keep", "text": "Nate and Olive fed {cue} well"}
+    with pytest.raises(rt.PhaseError, match="not the candidate's"):
+        rt.validate_human_check(record)

@@ -3,9 +3,10 @@
 **Status (2026-10-15): implemented, not run.** No phase has run; no model has been loaded for 102 except in tests on
 fakes. Design [revision 5](../../docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md)
 (`6f22c20`, proposed, not decided: §14 awaits the user) and plan
-[revision 4](../../docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md) (`ceede84`).
-Every review cited is an AI review, not human validation; the human expert review recommended before the freeze has
-not taken place.
+[revision 5](../../docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md) (`f6cfcf8`),
+after three AI plan reviews and three AI implementation reviews
+([verbatim](../../docs/superpowers/plans/2026-10-15-experiment-102-implementation-reviews.md)). Every review cited is an
+AI review, not human validation; the human expert review recommended before the freeze has not taken place.
 
 102 tests whether MD-1, a fixed procedure that found 70M's read (C004's variable), finds a read in Pythia-160M on spent
 data alone, and whether that read passes the same causal battery on 36 fresh frames, with specificity controls and
@@ -38,8 +39,12 @@ C004's Level-4 battery on 70M with 011's read, with MD-1's own 70M read as a pos
 | `calibrate` | **3** | `calibration-p70.json`, `calibration-p160.json` | the operator, after review |
 | `lock` | none (weights only) | `preregistration-lock.json`, `preregistration.md` | **the user** |
 | `stage1` | **4** | `stage1-table.json` | **the user** |
-| `confirm` | **5** | the measurements and the result (in `outputs/experiment-102/`) | — |
+| `confirm` | **5** | `confirm-result.json`; the measurements (in `outputs/experiment-102/`) | — |
 | `report` | none | `report.md` | — |
+
+Every attempt and incident also leaves a file here (`retrodiction-a<n>.json`, `incident-<phase>-<n>.json`); with any of
+them, the runner refuses to start from a missing `outputs/experiment-102/results.json`. Every phase that writes a record
+refuses uncommitted changes under `src/` or to `run.py`.
 
 Before any phase: restore `outputs/experiment-020/results.json` from 023's committed archive (see
 `experiments/023-block0-completion/evidence/archive/`); `validate` checks every input it needs. Run with the

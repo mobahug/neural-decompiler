@@ -14,9 +14,11 @@ function here may route a 160M model through 70M-bound code (``ul.ModelPrograms`
 
 from __future__ import annotations
 
+import ast
 import inspect
 import math
 import sys
+import textwrap
 import time
 from dataclasses import dataclass, replace
 from fractions import Fraction
@@ -56,8 +58,8 @@ EXPERIMENT = "102"
 EXPERIMENT_DIR = "experiments/102-blind-read-discovery-transfer"
 DESIGN = {"path": "docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md", "revision": 5,
           "commit": "6f22c20"}
-PLAN = {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 4,
-        "commit": "ceede84"}
+PLAN = {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 5,
+        "commit": "f6cfcf8"}
 
 
 class PhaseError(RuntimeError):
@@ -598,9 +600,9 @@ def arm_schedule(*, model: str, k: int, layer: int, n_layers: int, n_heads: int,
             continue
         arms.append(Arm(definition.name, "two", definition))
     by_name = {definition.name: definition for definition in ARM_TABLE}
-    for cue in ("three", "many"):
+    for cue in ("three", "many"):  # the stratum (design §6): secondary arms, a gate failure voids that arm alone
         for name in STRATUM_ARMS:
-            arms.append(Arm(name, cue, by_name[name]))
+            arms.append(Arm(name, cue, replace(by_name[name], cls="secondary", families=("stratum",))))
     tags = [arm.tag for arm in arms]
     if len(set(tags)) != len(tags):
         raise ValueError("duplicate arm tags in a schedule")
@@ -833,11 +835,14 @@ def arm_edit(arm: Arm, state: PlainState, reads: ModelReads, directions: FrozenD
     raise ValueError(f"unknown edit {edit_name!r}")
 
 
-def g2_values_102(plan: EditPlan, after: torch.Tensor, reads: ModelReads, pair: PairGeometry | None = None) -> dict[str, float]:
+def g2_values_102(plan: EditPlan, after: torch.Tensor, reads: ModelReads, pair: PairGeometry | None = None,
+                  reference_length: float | None = None) -> dict[str, float]:
     """G2 for one residual edit, from the captured slice after the edit (float64): the realized change against the
-    intended (max-abs), the read change against the intended (``⟨·, w_c⟩`` for k = 1, ``‖P_V ·‖`` otherwise), the centred
-    length (relative), the direction (1 − cos for "along" and "read" edits; ``‖P_V Ce‖/‖Ce‖`` for orthogonal edits), and
-    the realized ``ρ`` (k = 1, edits at ``RESID_PRE.L*``, ``p_c``)."""
+    intended (max-abs); the read change against the intended (``⟨·, w_c⟩`` for k = 1, ``‖P_V C·‖`` otherwise); the centred
+    length; the direction (the realized change's component perpendicular to the intended one for "read", "along" and
+    "swap" edits; ``‖P_V Ce‖`` for orthogonal edits) — the length and the direction relative to ``max(‖Ce‖, s)`` with
+    ``s = reference_length`` (implementation review 2, S3/N1: a short swap is judged on the read's scale, and the
+    direction like 101's sine); and the realized ``ρ`` (k = 1, edits at ``RESID_PRE.L*``, ``p_c``)."""
     if plan.kind in ("identity", "head") or plan.edit is None or plan.base is None:
         return {}
     space = _space(reads, plan.space_name)
@@ -852,11 +857,14 @@ def g2_values_102(plan: EditPlan, after: torch.Tensor, reads: ModelReads, pair: 
     realized_c, intended_c = centre(realized), centre(intended)
     intended_norm = float(torch.linalg.vector_norm(intended_c))
     realized_norm = float(torch.linalg.vector_norm(realized_c))
-    out["length_error"] = abs(realized_norm - intended_norm) / max(intended_norm, 1e-12)
-    if plan.kind in ("read", "along", "swap") and intended_norm > 0.0 and realized_norm > 0.0:
-        out["direction_error"] = 1.0 - float(realized_c @ intended_c) / (realized_norm * intended_norm)
-    if plan.kind == "orthogonal" and realized_norm > 0.0:
-        out["direction_error"] = float(torch.linalg.vector_norm(projector(space.basis) @ realized_c)) / realized_norm
+    scale = max(intended_norm, float(reference_length or 0.0), 1e-12)
+    out["length_error"] = abs(realized_norm - intended_norm) / scale
+    if plan.kind in ("read", "along", "swap") and intended_norm > 0.0:
+        unit_intended = intended_c / intended_norm
+        perpendicular = realized_c - float(realized_c @ unit_intended) * unit_intended
+        out["direction_error"] = float(torch.linalg.vector_norm(perpendicular)) / scale
+    if plan.kind == "orthogonal":
+        out["direction_error"] = float(torch.linalg.vector_norm(projector(space.basis) @ realized_c)) / scale
     if pair is not None and space.k == 1 and pair.dr is not None and plan.site is not None:
         out["rho"] = realized_rho(realized, pair.dr, removal=plan.arm.prompt != "ref", w_c=space.w_c)
     if pair is not None and space.k > 1 and plan.site is not None:
@@ -1006,8 +1014,11 @@ def validate_human_check(record: Mapping[str, Any]) -> dict[int, str]:
     if numbers != expected:
         raise PhaseError(f"the human check must cover exactly the {len(expected)} checkable candidates; missing "
                          f"{sorted(expected - numbers)}, extra {sorted(numbers - expected)}")
+    texts = {**dict(enumerate(ri.FRAME_CANDIDATES, start=1)), **dict(NEW_CANDIDATES)}
     out: dict[int, str] = {}
     for key, entry in decisions.items():
+        if isinstance(entry, Mapping) and "text" in entry and entry["text"] != texts[int(key)]:
+            raise PhaseError(f"candidate {key}: the check's text is not the candidate's")
         decision = entry.get("decision") if isinstance(entry, Mapping) else None
         if decision not in ("keep", "flag"):
             raise PhaseError(f"candidate {key}: the decision must be keep or flag")
@@ -1342,10 +1353,20 @@ def ladder(fractions: Mapping[str, float], *, removal: bool) -> tuple[tuple[floa
     return tuple((rho, (1.0 if removal else 0.0) if name is None else float(fractions[name])) for name, rho in rungs)
 
 
+RHO_SLACK = 1e-9  # a planned ρ within this of a ladder end is that end (implementation review 2, S1: READ's ρ is 1 + 2e-16)
+
+
 def interpolate(points: Sequence[tuple[float, float]], rho: float) -> float:
-    """Linear interpolation of a ladder at ``ρ``; ``nan`` outside [−1, 1] or at a non-finite rung."""
+    """Linear interpolation of a ladder at ``ρ``; ``nan`` beyond [−1, 1] (with ``RHO_SLACK``) or at a non-finite rung."""
     rho = float(rho)
-    if not math.isfinite(rho) or rho < points[0][0] or rho > points[-1][0]:
+    if not math.isfinite(rho):
+        return math.nan
+    low, high = points[0][0], points[-1][0]
+    if low - RHO_SLACK <= rho < low:
+        rho = low
+    elif high < rho <= high + RHO_SLACK:
+        rho = high
+    if rho < low or rho > high:
         return math.nan
     for (x0, y0), (x1, y1) in zip(points, points[1:]):
         if x0 <= rho <= x1:
@@ -1484,19 +1505,26 @@ SCOPE_STRING = ("MD-1 v{version}; coordinated one/two noun-number agreement; one
                 "the read-discovery recipe, not the decompiled programs")
 
 
+def nan_min(*values: float) -> float:
+    """``min`` that propagates NaN (Python's ``min`` drops a NaN in second place; implementation review 2, N4)."""
+    floats = [float(value) for value in values]
+    return math.nan if any(math.isnan(value) for value in floats) else min(floats)
+
+
 def frame_values(fractions: Mapping[str, float], a_neg: float, *, weak: bool) -> dict[str, float]:
-    """One frame's statistics for the cue ``two`` (design §8.2); a weak frame takes ``WORST`` everywhere."""
+    """One frame's statistics for the cue ``two`` (design §8.2); a weak frame takes ``WORST`` everywhere; a void arm's
+    NaN propagates (its family is voided by class)."""
     if weak:
         return dict(WORST)
     f = fractions
     f_rem, f_ins = float(f["NEC-READ"]), float(f["SUF-READ"])
     out = {"F_rem": f_rem, "F_ins": f_ins, "N": f["NEC-OFF"] - f_rem, "S": f_ins - f["SUF-OFF"], "A_neg": float(a_neg)}
     if "NEC-PTX" in f:
-        out["Z"] = min((1.0 - f_rem) - 2.0 * (1.0 - f["NEC-PTX"]), f_ins - 2.0 * f["SUF-PTX"])
+        out["Z"] = nan_min((1.0 - f_rem) - 2.0 * (1.0 - f["NEC-PTX"]), f_ins - 2.0 * f["SUF-PTX"])
     if "NEC-DX" in f:
-        out["B"] = min(f["NEC-DX"] - f_rem, f_ins - f["SUF-DX"])
+        out["B"] = nan_min(f["NEC-DX"] - f_rem, f_ins - f["SUF-DX"])
     if "NEC-HREAD" in f:
-        out["H"] = min(f["NEC-HOFF"] - f["NEC-HREAD"], f["SUF-HREAD"] - f["SUF-HOFF"])
+        out["H"] = nan_min(f["NEC-HOFF"] - f["NEC-HREAD"], f["SUF-HREAD"] - f["SUF-HOFF"])
         out["NI_rem"], out["NI_ins"] = f["NEC-HREAD"] - f_rem, f_ins - f["SUF-HREAD"]
     return {name: float(value) for name, value in out.items()}
 
@@ -1683,14 +1711,16 @@ def verdict_160m(label: Mapping[str, Any] | None, *, discovery_stop: str | None,
     elif label["DIRECTION"] != "REVERSAL_DIRECTIONAL" or label["POSITION"] == "POSITION_SPECIFICITY_NOT_ESTABLISHED":
         failing = [name for name, bad in (("POSITION", label["POSITION"] == "POSITION_SPECIFICITY_NOT_ESTABLISHED"),
                                           ("DIRECTION", label["DIRECTION"] != "REVERSAL_DIRECTIONAL")) if bad]
-        verdict = "MD1_READ_SPECIFICITY_NOT_ESTABLISHED_160M"
-        return {"verdict": verdict, "failing": failing, "scope": scope, **({"pc": pc} if pc and pc != "PC_PASSED" else {})}
+        out = {"verdict": "MD1_READ_SPECIFICITY_NOT_ESTABLISHED_160M", "failing": failing, "scope": scope}
+        if pc and pc != "PC_PASSED":
+            out["appended"] = "METHOD_POSITIVE_CONTROL_FAILED" if pc == "PC_FAILED" else "METHOD_POSITIVE_CONTROL_NOT_EVALUABLE"
+        return out
     elif label["POSITION"] == "NOT_EVALUABLE_AS_SITE_TEST":
         verdict = "MD1_READ_TRANSFERS_TO_160M_POSITION_UNTESTED"
     else:
         verdict = "MD1_READ_TRANSFERS_TO_160M"
     out = {"verdict": verdict, "scope": scope}
-    if pc and pc != "PC_PASSED" and verdict not in ("NOT_INTERPRETABLE",):
+    if pc and pc != "PC_PASSED" and verdict not in ("NOT_INTERPRETABLE", "BEHAVIOR_PRECONDITION_NOT_MET_ON_C"):
         out["appended"] = "METHOD_POSITIVE_CONTROL_FAILED" if pc == "PC_FAILED" else "METHOD_POSITIVE_CONTROL_NOT_EVALUABLE"
     return out
 
@@ -1764,29 +1794,86 @@ def calibration_stop(triggers: Sequence[str]) -> dict[str, Any] | None:
     return {"trigger": trigger, "triggers": [str(value) for value in triggers], "clearable": not (overshoot or nonfinite)}
 
 
-# The discovery path (plan § Global constraints; review 3 S-2): the MD-1 and discovery records hold the sha256 of these
-# functions' sources, all of ``md1``, and the runner's round functions; a calibration re-run refuses if any differs.
-DISCOVERY_PATH = ("_check_prompt", "run_patch", "grad_at_sites", "plain_capture_sites", "g3_value", "run_record", "raw_prompts",
-                  "run_tokens", "contract_measure")
+# The discovery path (plan § Global constraints; plan review 3 S-2; implementation reviews 1 S3 and 3 S5): the MD-1 and
+# discovery records hold the sha256 of every function, class and constant the discovery's code reaches — ``md1``
+# whole, and, transitively from the runner's discovery functions, the runner's own functions and methods and every
+# ``rt`` object they use (``DISCOVERY_PATH`` lists the ``rt`` entry points the closure must contain, pinned in tier A);
+# a calibration fix refuses if any digest differs.
+DISCOVERY_PATH = ("_check_prompt", "run_patch", "run_arm", "grad_at_sites", "plain_capture_sites", "arm_capture_sites", "g3_value",
+                  "arm_edit", "g2_values_102", "pair_geometry", "ReadSpace", "g1_space", "principal_cosine", "space_to_json")
 
 
 def source_digest(obj: Any) -> str:
-    return pm.sha256_text(inspect.getsource(obj))
+    if inspect.isfunction(obj) or inspect.isclass(obj) or inspect.ismethod(obj):
+        return pm.sha256_text(inspect.getsource(obj))
+    return pm.sha256_text(repr(obj))
 
 
-def discovery_path_digests(extra: Mapping[str, Any] | None = None) -> dict[str, str]:
-    """``{name: sha256}`` over ``md1``'s file, this module's ``DISCOVERY_PATH`` functions and ``extra`` (the runner's)."""
+def _own(obj: Any, module_name: str) -> bool:
+    return getattr(obj, "__module__", None) == module_name
+
+
+def discovery_closure(roots: Mapping[str, Any], *, runner_globals: Mapping[str, Any] | None = None,
+                      runner_class: type | None = None) -> dict[str, Any]:
+    """Every object the discovery's code reaches from ``roots`` (the runner's discovery functions): the runner's
+    functions and methods it calls by name or through ``self``, and every ``rt`` function, class and constant reached
+    through ``rt.X`` or, inside ``rt``, by bare name — transitively. Modules and imported names are excluded (the pinned
+    modules are bound by their blobs, ``md1`` by its file digest)."""
     module = sys.modules[__name__]
+    rt_names = {name: value for name, value in vars(module).items() if not name.startswith("__") and not inspect.ismodule(value)
+                and (_own(value, __name__) or not (inspect.isfunction(value) or inspect.isclass(value)))}
+    runner_module = getattr(runner_class, "__module__", None)
+    runner_names = {name: value for name, value in (runner_globals or {}).items() if not name.startswith("__") and not inspect.ismodule(value)
+                    and (_own(value, runner_module) or not (inspect.isfunction(value) or inspect.isclass(value) or callable(value)))}
+    out: dict[str, Any] = {}
+    queue = list(roots.items())
+    while queue:
+        name, obj = queue.pop()
+        if name in out:
+            continue
+        out[name] = obj
+        if not (inspect.isfunction(obj) or inspect.isclass(obj) or inspect.ismethod(obj)):
+            continue
+        try:
+            tree = ast.parse(textwrap.dedent(inspect.getsource(obj)))
+        except (OSError, TypeError, SyntaxError):
+            continue
+        inside_rt = _own(obj, __name__)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                if node.value.id == "rt" and node.attr in rt_names:
+                    queue.append((f"rt.{node.attr}", rt_names[node.attr]))
+                elif node.value.id == "self" and runner_class is not None:
+                    member = inspect.getattr_static(runner_class, node.attr, None)
+                    function = getattr(member, "__func__", member)
+                    if inspect.isfunction(function) and _own(function, runner_module):
+                        queue.append((f"run.{runner_class.__name__}.{node.attr}", function))
+            elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                if inside_rt and node.id in rt_names:
+                    queue.append((f"rt.{node.id}", rt_names[node.id]))
+                elif not inside_rt and node.id in runner_names:
+                    queue.append((f"run.{node.id}", runner_names[node.id]))
+    return out
+
+
+def discovery_path_digests(roots: Mapping[str, Any] | None = None, *, runner_globals: Mapping[str, Any] | None = None,
+                           runner_class: type | None = None) -> dict[str, str]:
+    """``{name: sha256}`` over ``md1``'s file and the discovery closure of ``roots`` (with ``DISCOVERY_PATH``'s entry
+    points always included)."""
+    module = sys.modules[__name__]
+    start = {f"rt.{name}": getattr(module, name) for name in DISCOVERY_PATH}
+    start.update(dict(roots or {}))
+    closure = discovery_closure(start, runner_globals=runner_globals, runner_class=runner_class)
     out = {"md1": rc.file_sha256(Path(md1.__file__))}
-    out.update({f"rt.{name}": source_digest(getattr(module, name)) for name in DISCOVERY_PATH})
-    out.update({str(name): source_digest(obj) for name, obj in sorted((extra or {}).items())})
+    out.update({name: source_digest(obj) for name, obj in sorted(closure.items())})
     return out
 
 
 RAW_TEMPLATE = "cardinal"  # a cue-final frame: the raw prompt's last token sits in the slot, p_c = p_t = the last position
 G2_FLOOR_TAG = "102|g2floor|{layer}"
 CONTRACT_LIMITS = {"parallel_block": 1e-2, "g2_floor": 1e-5}
-CONTRACT_STOPS = ("NOOP_NOT_BITWISE", "L0_IDENTITY_FAILED", "PARALLEL_BLOCK_IDENTITY", "G2_FLOOR", "BACKWARD_FAILED")
+CONTRACT_STOPS = ("NOOP_NOT_BITWISE", "HEAD_NOOP_NOT_BITWISE", "CLAMP_DID_NOT_LAND", "L0_IDENTITY_FAILED", "PARALLEL_BLOCK_IDENTITY",
+                  "G2_FLOOR", "BACKWARD_FAILED")
 
 
 def _raw_frame(name: str, token_ids: Sequence[int], text: str) -> pm.Frame:
@@ -1866,7 +1953,7 @@ def contract_measure(model: Any, config: ModelConfig, prompts: Mapping[str, pm.P
     cfg = model.cfg
     record: dict[str, Any] = {"architecture": {name: getattr(cfg, name, None) for name in (
         "n_layers", "n_heads", "d_model", "d_head", "d_mlp", "parallel_attn_mlp", "positional_embedding_type", "normalization_type", "eps")}}
-    noop_bitwise, parallel, row_max, output_max = True, 0.0, 0.0, 0.0
+    noop_bitwise, head_noop_bitwise, clamp_lands, parallel, row_max, output_max = True, True, True, 0.0, 0.0, 0.0
     floors: dict[str, dict[str, float]] = {}
     forward_seconds: list[float] = []
     plain_logits: dict[str, torch.Tensor] = {}
@@ -1898,6 +1985,14 @@ def contract_measure(model: Any, config: ModelConfig, prompts: Mapping[str, pm.P
             x = run.slice((f"RESID_PRE.L{l}", p))
             noop = run_tokens(model, prompt, allowed=allowed, replacements={(f"RESID_PRE.L{l}", p): x.clone()})
             noop_bitwise = noop_bitwise and bool(torch.equal(noop.logits, run.logits))
+            head = md1.head_label(l, 0)  # MD-1's discovery is mostly head patches: a head-result NOOP, and a clamp with an edit
+            head_noop = run_tokens(model, prompt, allowed=allowed, replacements={(head, p): run.slice((head, p)).clone()})
+            head_noop_bitwise = head_noop_bitwise and bool(torch.equal(head_noop.logits, run.logits))
+            nudged = (x.double() + 0.5).to(torch.float32)
+            clamped = run_tokens(model, prompt, allowed=allowed, replacements={(f"RESID_PRE.L{l}", p): nudged, (head, p): run.slice((head, p)).clone()},
+                                 capture_sites=[(f"RESID_PRE.L{l}", p), (head, p)])
+            clamp_lands = clamp_lands and bool(torch.equal(clamped.slice((head, p)), run.slice((head, p))))
+            clamp_lands = clamp_lands and bool(torch.equal(clamped.slice((f"RESID_PRE.L{l}", p)), nudged))
             u = g2_floor_direction(d_model, l)
             moved = (x.double().reshape(-1) + u).to(torch.float32).reshape(x.shape)
             landed_run = run_tokens(model, prompt, allowed=allowed, replacements={(f"RESID_PRE.L{l}", p): moved},
@@ -1932,11 +2027,12 @@ def contract_measure(model: Any, config: ModelConfig, prompts: Mapping[str, pm.P
         backward = {"ok": False, "error": f"{type(error).__name__}: {error}"}
     maxima = {"parallel_block": parallel, "g5_row": row_max, "g5_output": output_max,
               "g2_floor": max((entry["floor_max"] for entry in floors.values()), default=0.0)}
-    stops = [name for name, failed in (("NOOP_NOT_BITWISE", not noop_bitwise), ("L0_IDENTITY_FAILED", not l0["bitwise"]),
+    stops = [name for name, failed in (("NOOP_NOT_BITWISE", not noop_bitwise), ("HEAD_NOOP_NOT_BITWISE", not head_noop_bitwise),
+                                       ("CLAMP_DID_NOT_LAND", not clamp_lands), ("L0_IDENTITY_FAILED", not l0["bitwise"]),
                                        ("PARALLEL_BLOCK_IDENTITY", parallel > CONTRACT_LIMITS["parallel_block"]),
                                        ("G2_FLOOR", maxima["g2_floor"] > CONTRACT_LIMITS["g2_floor"]),
                                        ("BACKWARD_FAILED", not backward["ok"])) if failed]
-    record.update({"noop_bitwise": noop_bitwise, "l0": l0, "maxima": maxima, "g2_floors": floors, "backward": backward,
+    record.update({"noop_bitwise": noop_bitwise, "head_noop_bitwise": head_noop_bitwise, "clamp_lands": clamp_lands, "l0": l0, "maxima": maxima, "g2_floors": floors, "backward": backward,
                    "timing": {"forward_seconds": forward_seconds, "forward_median": ri.median(forward_seconds)},
                    "tolerances": contract_tolerances(maxima), "limits": dict(CONTRACT_LIMITS), "stops": stops})
     return record

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Experiment 102 through isolated phases (design revision 5, ``6f22c20``; plan revision 4, ``ceede84``).
+"""Run Experiment 102 through isolated phases (design revision 5, ``6f22c20``; plan revision 5, ``f6cfcf8``).
 
 - **``validate``** checks the pins and the real inputs (D's ids and order, the split, 011's lock, 101's record, the earlier
   ledgers' committed digests, G7's reconstruction) without a model.
@@ -56,7 +56,7 @@ RUNNER_PATH = f"{rt.EXPERIMENT_DIR}/run.py"
 PHASES = ("validate", "freeze", "contract", "retrodict", "discover", "calibrate", "lock", "stage1", "confirm", "report")
 FILES = {"confirmation": "confirmation-v1.json", "human_check": "human-linguistic-check.json", "contract": "contract-v1.json",
          "md1": "md1-record.json", "discovery": "discovery-160m.json", "lock": "preregistration-lock.json",
-         "preregistration": "preregistration.md", "stage1": "stage1-table.json", "report": "report.md"}
+         "preregistration": "preregistration.md", "stage1": "stage1-table.json", "confirm": "confirm-result.json", "report": "report.md"}
 LEDGER_RECORDS = {"020": "experiments/020-readout-decompilation/evidence/exploration-record-2026-09-22.json",
                   "021": "experiments/021-corrected-readout-confirmation/evidence/confirmation-record-2026-09-23.json",
                   "022": "experiments/022-upstream-error-localization/evidence/confirmation-record-2026-09-24.json",
@@ -66,6 +66,10 @@ LEDGER_RECORDS = {"020": "experiments/020-readout-decompilation/evidence/explora
 RECORD_101 = "experiments/101-read-component-intervention/evidence/confirmation-record-2026-10-14.json"
 EARLIER = tuple(f"{n:03d}" for n in range(5, 26)) + ("101",)
 MODEL_ORDER = ("p70", "p160")
+# Records whose presence means a model phase has run: with any of them, a missing results state is a refusal, never a
+# fresh start (implementation review 3, S3); each phase's attempts and incidents leave one of these files.
+DURABLE_PATTERNS = ("contract-v1.json", "md1-record.json", "discovery-160m.json", "calibration-*.json", "preregistration-lock.json",
+                    "stage1-table.json", "confirm-result.json", "retrodiction-a*.json", "incident-*.json")
 G2_KEYS = ("read_error", "length_error", "direction_error")  # G2's criteria (design §9); landing is checked by pm
 PhaseError = rt.PhaseError
 IncidentError = rt.IncidentError
@@ -133,6 +137,7 @@ class Inputs:
     frames_by_id: Mapping[str, pm.Frame]  # every frame source, for G7
     nouns: Sequence[pm.Noun]  # the exposed nouns, in pool order
     digests: Mapping[str, Any] = field(default_factory=dict)
+    runtime_reference: Mapping[str, Any] | None = None  # 020's explore runtime and versions (101's check; plan § Global constraints)
 
     def d_prompts(self, frame: pm.Frame) -> dict[str, pm.Prompt]:
         """D's four prompts of a frame with 020's labels (so 70M's untagged keys are 101's spent calibration keys)."""
@@ -209,7 +214,10 @@ def load_production_inputs(root: Path, tracked: Callable[[Path], bool]) -> Input
         for entry in _json(root / relative).get("frames", []):
             frames_by_id.setdefault(entry["frame_id"], _frame_from_entry(entry))
     digests = {"authenticated": authenticated, "unauthenticated": unauthenticated}
-    return Inputs(d_frames, labels, exclusions, _json(record_101_path), inputs.lock_011, executed, frames_by_id, tuple(pool.nouns), digests)
+    closure_state = inputs.closure["state"]
+    reference = {"runtime": dict(closure_state["phases"]["explore"].get("runtime") or {}), "versions": dict(closure_state["versions"])}
+    return Inputs(d_frames, labels, exclusions, _json(record_101_path), inputs.lock_011, executed, frames_by_id, tuple(pool.nouns), digests,
+                  reference)
 
 
 # ---------------------------------------------------------------------------
@@ -238,6 +246,11 @@ def _git_changed_paths(commit: str) -> list[str] | None:
     committed = _git("diff", "--no-renames", "--name-only", commit, "HEAD").stdout.splitlines()
     working = _git("diff", "--no-renames", "--name-only", "HEAD").stdout.splitlines()
     return sorted({line.strip() for line in (*committed, *working) if line.strip()})
+
+
+def _git_uncommitted() -> list[str]:
+    lines = _git("status", "--porcelain", "--untracked-files=all").stdout.splitlines()
+    return sorted({line[3:].split(" -> ")[-1].strip() for line in lines if len(line) > 3})
 
 
 def _load_tokenizer(spec: ModelSpec) -> Any:
@@ -408,14 +421,19 @@ class Runner:
     clean: Callable[[Path], bool] = _git_clean
     head: Callable[[], str] = _git_head
     changed_paths: Callable[[str], list[str] | None] = _git_changed_paths
+    uncommitted: Callable[[], list[str]] = _git_uncommitted
     versions: Callable[[], Mapping[str, Any]] = collect_versions
     log: Callable[[str], None] = field(default_factory=lambda: lambda message: print(message, flush=True))
 
     def __post_init__(self) -> None:
-        if Path(self.root).resolve() == ROOT.resolve():
+        if Path(self.root).resolve() == ROOT.resolve():  # every knob but the log is the production one (implementation reviews 1 N8, 3 S6)
             injected = [name for name, value, default in (
                 ("configuration", self.config, PRODUCTION), ("raw_prompt_builder", self.raw_prompt_builder, rt.raw_prompts),
-                ("snapshot_verifier", self.snapshot_verifier, rt.verify_snapshot), ("weights_loader", self.weights_loader, pm.Weights.from_model))
+                ("snapshot_verifier", self.snapshot_verifier, rt.verify_snapshot), ("weights_loader", self.weights_loader, pm.Weights.from_model),
+                ("model_loader", self.model_loader, load_model), ("tokenizer_loader", self.tokenizer_loader, _load_tokenizer),
+                ("tracked", self.tracked, _git_tracked), ("clean", self.clean, _git_clean), ("head", self.head, _git_head),
+                ("changed_paths", self.changed_paths, _git_changed_paths), ("uncommitted", self.uncommitted, _git_uncommitted),
+                ("versions", self.versions, collect_versions))
                 if value != default]
             if self.inputs_loader is not None:
                 injected.append("inputs_loader")
@@ -455,13 +473,63 @@ class Runner:
             raise PhaseError(f"D's frames are not the configuration's {len(self.config.d_ids)} in pool order: {ids[:3]}…")
         return inputs
 
+    def durable_records(self) -> list[str]:
+        return sorted(path.name for pattern in DURABLE_PATTERNS for path in self.experiment_dir.glob(pattern))
+
     def load_state(self) -> dict[str, Any]:
         if self.state_path.exists():
             state = rd.load_results_state(self.state_path)
             if pm.canonical_json(state.get("configuration")) != pm.canonical_json(self.configuration_record()):
                 raise PhaseError("the results state was written under another configuration")
             return state
+        durable = self.durable_records()
+        if durable:
+            raise PhaseError(f"the results state is missing while phase records exist ({durable[:4]}); restore it — a phase never starts afresh")
         return {"experiment": rt.EXPERIMENT, "configuration": self.configuration_record(), "phases": {}, "ledgers": {}, "raw_frames": {}}
+
+    def require_committed_code(self) -> None:
+        """The recorded protocol commit holds the code that runs: no uncommitted scientific path (implementation reviews 1 S2,
+        3 N2)."""
+        dirty = scientific_changes(self.uncommitted())
+        if dirty:
+            raise PhaseError(f"commit the scientific paths first; uncommitted: {dirty[:5]}")
+
+    def confirmation_sha256(self) -> str | None:
+        path = self.file("confirmation")
+        return rc.file_sha256(path) if path.exists() else None
+
+    def check_confirmation(self, state: Mapping[str, Any], *records: Mapping[str, Any]) -> None:
+        """C is never replaced after the freeze (design §10; implementation review 3, S8): the confirmation file is the one the
+        freeze recorded, and the one every earlier record names; a record's cross-digests verify."""
+        current = self.confirmation_sha256()
+        frozen = state.get("confirmation_sha256")
+        if frozen is not None and current != frozen:
+            raise PhaseError("the confirmation file is not the one the freeze wrote")
+        for record in records:
+            named = record.get("confirmation_sha256")
+            if named is not None and named != current:
+                raise PhaseError(f"a record ({record.get('kind', '?')}) names another confirmation file")
+            for key, name in (("md1_record_sha256", "md1"), ("contract_sha256", "contract"), ("discovery_sha256", "discovery")):
+                if key in record and record[key] != rc.file_sha256(self.file(name)):
+                    raise PhaseError(f"{FILES[name]} is not the file the {record.get('kind', 'record')} was written against")
+
+    def check_runtime(self, inputs: Inputs, config: rt.ModelConfig) -> dict[str, Any]:
+        """The runtime and the dependency versions are 020's explore's, as 101 checked (a refusal otherwise); a test world
+        without a reference skips it."""
+        runtime = {"device": validate_runtime(config.spec).device, "backend": validate_runtime(config.spec).backend,
+                   "dtype": validate_runtime(config.spec).dtype_name, "deterministic_algorithms": config.spec.deterministic_algorithms,
+                   "torch_num_threads": int(torch.get_num_threads())}
+        reference = inputs.runtime_reference
+        if reference is None:
+            if self.production:
+                raise PhaseError("the production inputs carry no runtime reference")
+            return runtime
+        recorded = {key: value for key, value in reference["runtime"].items() if key not in ("seed", "control_seed")}
+        if runtime != recorded:
+            raise PhaseError(f"the runtime {runtime} differs from the reference {recorded}")
+        if dict(self.versions()) != dict(reference["versions"]):
+            raise PhaseError(f"the dependency versions {dict(self.versions())} differ from the reference {dict(reference['versions'])}")
+        return runtime
 
     def configuration_record(self) -> dict[str, Any]:
         return ri.encode_nonfinite(self.config.to_json())
@@ -508,6 +576,8 @@ class Runner:
         block["incidents"] = list(block.get("incidents", [])) + [entry]
         block["status"] = "incident"
         self.write_state(state)
+        number = len(list(self.experiment_dir.glob(f"incident-{phase}-*.json"))) + 1
+        self.write_file("incident", {"experiment": rt.EXPERIMENT, "kind": f"an incident in {phase}", **entry}, filename=f"incident-{phase}-{number}.json")
         self.log(f"INCIDENT ({phase}): {error}")
         return 2
 
@@ -520,9 +590,9 @@ class Runner:
         path.write_text(pm.canonical_json(encoded) + "\n", encoding="utf-8")
         return path
 
-    def provenance(self) -> dict[str, Any]:
+    def provenance(self, state: Mapping[str, Any] | None = None) -> dict[str, Any]:
         return {"protocol_commit": self.head(), "versions": dict(self.versions()), "design": dict(rt.DESIGN), "plan": dict(rt.PLAN),
-                "configuration": self.configuration_record(), "at": pm.utc_now()}
+                "configuration": self.configuration_record(), "confirmation_sha256": self.confirmation_sha256(), "at": pm.utc_now()}
 
     def load(self, config: rt.ModelConfig) -> Any:
         """A counted load of one pinned model: snapshot digests first, then the runtime, then the sizes (refusals)."""
@@ -597,6 +667,11 @@ class Runner:
         path = self.file("confirmation")
         if path.exists():
             raise PhaseError(f"{FILES['confirmation']} already exists; the freeze never overwrites it")
+        self.require_committed_code()
+        state = self.load_state()
+        later = [phase for phase in state["phases"] if phase != "freeze"] + self.durable_records()
+        if later:
+            raise PhaseError(f"C is never replaced after the freeze: later phases exist ({later[:4]})")
         human = self.committed("human_check")
         inputs = self.inputs()
         tokenizer = self.tokenizer_loader(self.config.models[0].spec)
@@ -613,6 +688,9 @@ class Runner:
         rt.assert_fresh({**rt.prompt_sequences(frames), **rt.prompt_sequences(reserve)}, self.g7_sequences(inputs), what="the freeze")
         payload["protocol_commit"] = self.head()
         written = self.write_file("confirmation", payload)
+        state["confirmation_sha256"] = rc.file_sha256(written)
+        state["phases"]["freeze"] = {"status": "complete", "commit": payload["protocol_commit"], "at": pm.utc_now()}
+        self.write_state(state)
         self.log(f"froze {len(frames)} frames (reserve {len(reserve)}) into {written.name}; commit it after review")
         return 0
 
@@ -620,7 +698,9 @@ class Runner:
 
     def contract(self) -> int:
         payload = self.committed("confirmation")
+        self.require_committed_code()
         state = self.load_state()
+        self.check_confirmation(state)
         if "discover" in state["phases"]:
             raise PhaseError("the contract may not re-run once discover has started")
         path = self.file("contract")
@@ -636,13 +716,14 @@ class Runner:
         for name, prompt in run_prompts.items():
             if tuple(prompt.token_ids) in forbidden:
                 raise PhaseError(f"the contract prompt {name} is a guarded prompt")
+        runtime = self.check_runtime(inputs, config)
         model = self.load(config)
         nouns, scorable = self.nouns_for(model, inputs)
         block = state["phases"].setdefault("contract", {})
         attempt = len(block.get("attempts", [])) + 1
         state["raw_frames"].update({prompt.frame.frame_id: prompt.frame.to_dict() for prompt in run_prompts.values()})
         self.write_ledger(state, f"contract|{config.tag}|a{attempt}", sorted({cr.tagged_key(prompt, "CONTRACT") for prompt in run_prompts.values()}))
-        provenance = self.provenance()
+        provenance = {**self.provenance(state), "runtime": runtime}
         try:
             record = rt.contract_measure(model, config, run_prompts, nouns=nouns, scorable=scorable)
         except BaseException as error:  # noqa: BLE001 - an exception or an interruption after the ledger is an incident
@@ -671,12 +752,19 @@ class Runner:
         self.write_ledger(state, ledger, keys)
         return Executor(model=model, config=config, keys=keys, forbidden=forbidden, nouns=nouns, scorable=scorable)
 
+    def _save(self, saved: Mapping[str, Any], name: str) -> dict[str, str]:
+        """A phase's measurements, durably (``rr.save_durably``), with the file's sha256 (implementation reviews 1 S1, 3 S4)."""
+        path = self.output_dir / "measurements" / f"{name.replace('|', '-')}.pt"
+        rr.save_durably(dict(saved), path)
+        return {"file": str(path.relative_to(Path(self.root))), "sha256": rc.file_sha256(path)}
+
     def _md1(self, state: dict[str, Any], prefix: str, *, model: Any, config: rt.ModelConfig, frames: Sequence[pm.Frame],
              prompts: Mapping[str, Mapping[str, pm.Prompt]], tolerances: Mapping[str, float], forbidden: Mapping[tuple[int, ...], str],
              nouns: rd.NounSet, scorable: Sequence[int]) -> tuple[dict[str, Any], dict[str, Any]]:
         """MD-1 in its fixed rounds (plan § MD-1's execution; design §4): round 0 (plain), round 1 (profile, singletons,
-        attribution; run to completion), round 2 (joints at the profile's argmax), then the decision, the robustness map,
-        the naive selections and, when ``T`` is found, the read (e)–(e‴). Returns the record and the in-memory context."""
+        attribution; run to completion), round 2 (joints at the profile's argmax). The measurements are saved durably
+        after every round; the analysis runs on them in memory and again on the saved file, and the two must agree bit for
+        bit (G0: every discovery number recomputes from the saved measurements)."""
         thresholds = self.config.thresholds_for(config.tag)
         n_layers, n_heads = config.n_layers, config.n_heads
         ids = [frame.frame_id for frame in frames]
@@ -684,164 +772,209 @@ class Runner:
         d1, d2 = md1.split_d(ids, self.config.d_split)
         heads = md1.all_heads(n_layers, n_heads)
         weights = self.weights_loader(model)
-        accounting: dict[str, Any] = {}
-        record: dict[str, Any] = {"model": config.to_json(), "version": md1.VERSION, "thresholds": dict(md1.THRESHOLDS),
-                                  "configuration_thresholds": dict(thresholds), "d1": list(d1), "d2": list(d2)}
+        saved: dict[str, Any] = {"plain": {f: {} for f in ids}, "contrasts": {f: {} for f in ids}, "gradients": {}, "g3": {}, "logits_digests": {},
+                                 "accounting": {}}
+
+        def keep(ex: Executor, prompt: pm.Prompt, tag: str, frame_id: str, run: pm.PromptRun) -> None:
+            saved["contrasts"][frame_id][tag] = ex.contrasts(run)
+            saved["logits_digests"][cr.tagged_key(prompt, tag)] = rc.tensor_digest(run.logits.double())
 
         # Round 0: the plain runs.
         specs0 = md1.round0_specs(ids)
         ex = self._executor(state, f"{prefix}|R0", [cr.tagged_key(prompts[s.frame_id][s.prompt], s.tag) for s in specs0], model=model,
                             config=config, forbidden=forbidden, nouns=nouns, scorable=scorable)
-        plain: dict[str, dict[str, pm.PromptRun]] = {frame_id: {} for frame_id in ids}
         for spec in specs0:
-            plain[spec.frame_id][spec.prompt] = ex.patch(prompts[spec.frame_id][spec.prompt], spec,
-                                                         capture_sites=round0_sites(frame_of[spec.frame_id], n_layers, n_heads))
-        accounting["R0"] = ex.finish()
-        c_ref = {frame_id: ex.c_bar(plain[frame_id]["ref"]) for frame_id in ids}
-        shift: dict[str, dict[str, float]] = {frame_id: {} for frame_id in ids}
-        for spec in specs0:
-            shift[spec.frame_id][spec.tag] = ex.c_bar(plain[spec.frame_id][spec.prompt]) - c_ref[spec.frame_id]
-        full = {frame_id: md1.full_shift(shift, frame_id) for frame_id in ids}
-        behavior = md1.behavior(full, ids, minimum=self.config.behavior_min)
-        record.update({"behavior": behavior, "full_shift": full})
-        context: dict[str, Any] = {"plain": plain, "full": full, "c_ref": c_ref, "ids": ids, "frame_of": frame_of}
-        if not behavior["passes"]:
-            record.update({"stop": md1.STOP_BEHAVIOR, "found": False, "accounting": accounting})
-            return record, context
-
-        # Round 1: the profile patches, every head's singleton, the attribution passes (to completion).
-        specs1 = md1.round1_specs(ids, d1, n_layers, n_heads)
-        ex = self._executor(state, f"{prefix}|R1", [cr.tagged_key(prompts[s.frame_id][s.prompt], s.tag) for s in specs1], model=model,
-                            config=config, forbidden=forbidden, nouns=nouns, scorable=scorable)
-        attribution: dict[str, dict[str, float]] = {}
-        gradient_gaps: dict[str, float] = {}
-        g3_max = 0.0
-        for spec in specs1:
-            frame = frame_of[spec.frame_id]
             prompt = prompts[spec.frame_id][spec.prompt]
-            parsed = md1.parse_tag(spec.tag)
-            if parsed["kind"] == "GRAD":
-                result = ex.grad(prompt, spec.tag, [(label, frame.p_t) for label in heads])
-                gradient_gaps[spec.frame_id] = abs(result["c_bar"] - c_ref[spec.frame_id])
-                attribution[spec.frame_id] = {}
-                for label in heads:
-                    change = (plain[spec.frame_id]["two"].slice((label, frame.p_t)).double() - plain[spec.frame_id]["ref"].slice((label, frame.p_t)).double()).reshape(-1)
-                    contribution = float(change @ result["gradients"][(label, frame.p_t)].double())
-                    attribution[spec.frame_id][label] = md1.signed_by_shift(contribution, full[spec.frame_id])
-                continue
-            source = "two" if parsed["direction"] == md1.INSTALL else "ref"
-            replacements = {}
-            for key, position in spec.sites:
-                index = frame.p_c if position == "p_c" else frame.p_t
-                replacements[(key, index)] = plain[spec.frame_id][source].slice((key, index)).clone()
-            capture: list[tuple[str, int]] = []
-            site = next(iter(replacements))
-            if parsed["kind"] in ("PROFc", "PROFt"):
-                layer = int(site[0].rsplit("L", 1)[1])
-                capture = [site, (f"RESID_POST.L{layer}", site[1]), (f"L{layer:02d}.MLP", site[1])]
-                capture += [(md1.head_label(layer, h), site[1]) for h in range(n_heads)]
-            run = ex.patch(prompt, spec, replacements=replacements, capture_sites=capture)
-            shift[spec.frame_id][spec.tag] = ex.c_bar(run) - c_ref[spec.frame_id]
-            if parsed["kind"] in ("PROFc", "PROFt"):
-                value = rt.g3_value(run, _SiteOnly(site), weights, n_heads=n_heads)
-                if value is not None:
-                    g3_max = max(g3_max, value)
-                    if value > tolerances["G3"]:
+            run = ex.patch(prompt, spec, capture_sites=round0_sites(frame_of[spec.frame_id], n_layers, n_heads))
+            saved["plain"][spec.frame_id][spec.prompt] = {"slices": {key: value.clone() for key, value in run.slices.items()}, "logits": run.logits.clone()}
+            keep(ex, prompt, spec.tag, spec.frame_id, run)
+        saved["accounting"]["R0"] = ex.finish()
+        self._save(saved, prefix)
+        tables = self._md1_tables(saved, ids, d1, d2, frame_of, n_layers, n_heads, thresholds)
+        if tables["behavior"]["passes"]:
+            # Round 1: the profile patches, every head's singleton, the attribution passes (to completion).
+            specs1 = md1.round1_specs(ids, d1, n_layers, n_heads)
+            ex = self._executor(state, f"{prefix}|R1", [cr.tagged_key(prompts[s.frame_id][s.prompt], s.tag) for s in specs1], model=model,
+                                config=config, forbidden=forbidden, nouns=nouns, scorable=scorable)
+            for spec in specs1:
+                frame = frame_of[spec.frame_id]
+                prompt = prompts[spec.frame_id][spec.prompt]
+                parsed = md1.parse_tag(spec.tag)
+                if parsed["kind"] == "GRAD":
+                    result = ex.grad(prompt, spec.tag, [(label, frame.p_t) for label in heads])
+                    saved["gradients"][spec.frame_id] = {"c_bar": result["c_bar"],
+                                                         "gradients": {label: result["gradients"][(label, frame.p_t)].clone() for label in heads}}
+                    continue
+                source = "two" if parsed["direction"] == md1.INSTALL else "ref"
+                replacements = {}
+                for key, position in spec.sites:
+                    index = frame.p_c if position == "p_c" else frame.p_t
+                    replacements[(key, index)] = saved["plain"][spec.frame_id][source]["slices"][f"{key}@{index}"].clone()
+                site = next(iter(replacements))
+                capture: list[tuple[str, int]] = []
+                if parsed["kind"] in ("PROFc", "PROFt"):
+                    layer = int(site[0].rsplit("L", 1)[1])
+                    capture = [site, (f"RESID_POST.L{layer}", site[1]), (f"L{layer:02d}.MLP", site[1])]
+                    capture += [(md1.head_label(layer, h), site[1]) for h in range(n_heads)]
+                run = ex.patch(prompt, spec, replacements=replacements, capture_sites=capture)
+                keep(ex, prompt, spec.tag, spec.frame_id, run)
+                if parsed["kind"] in ("PROFc", "PROFt"):
+                    value = rt.g3_value(run, _SiteOnly(site), weights, n_heads=n_heads)
+                    saved["g3"][cr.tagged_key(prompt, spec.tag)] = value
+                    if value is not None and value > tolerances["G3"]:
                         raise IncidentError(f"G3: {spec.tag} in {spec.frame_id} passes through with error {value:.3g} > {tolerances['G3']:.3g}")
-                if parsed["kind"] == "PROFc" and parsed["detail"] == "L00" and not torch.equal(run.logits, plain[spec.frame_id][source].logits):
-                    raise IncidentError(f"G0: the L0 patch at p_c does not reproduce the {source} prompt in {spec.frame_id} bit for bit")
-        accounting["R1"] = ex.finish()
+                    if parsed["kind"] == "PROFc" and parsed["detail"] == "L00" and not torch.equal(run.logits, saved["plain"][spec.frame_id][source]["logits"]):
+                        raise IncidentError(f"G0: the L0 patch at p_c does not reproduce the {source} prompt in {spec.frame_id} bit for bit")
+            saved["accounting"]["R1"] = ex.finish()
+            self._save(saved, prefix)
+            tables = self._md1_tables(saved, ids, d1, d2, frame_of, n_layers, n_heads, thresholds)
+            if tables["profile"]["layer"] is not None:
+                # Round 2: the joint patches at the profile's argmax (run even after a (c) stop, for the map).
+                specs2 = md1.round2_specs(ids, tables["needed"])
+                ex = self._executor(state, f"{prefix}|R2", [cr.tagged_key(prompts[s.frame_id][s.prompt], s.tag) for s in specs2], model=model,
+                                    config=config, forbidden=forbidden, nouns=nouns, scorable=scorable)
+                for spec in specs2:
+                    frame = frame_of[spec.frame_id]
+                    source = "two" if md1.parse_tag(spec.tag)["direction"] == md1.INSTALL else "ref"
+                    replacements = {(label, frame.p_t): saved["plain"][spec.frame_id][source]["slices"][f"{label}@{frame.p_t}"].clone()
+                                    for label, _ in spec.sites}
+                    prompt = prompts[spec.frame_id][spec.prompt]
+                    run = ex.patch(prompt, spec, replacements=replacements)
+                    keep(ex, prompt, spec.tag, spec.frame_id, run)
+                saved["accounting"]["R2"] = ex.finish()
+        measurements = self._save(saved, prefix)
+        record, context = self._md1_analysis(saved, model, config=config, frames=frames, nouns=nouns, scorable=scorable, thresholds=thresholds)
+        again, _ = self._md1_analysis(torch.load(Path(self.root) / measurements["file"], weights_only=False), model, config=config, frames=frames,
+                                      nouns=nouns, scorable=scorable, thresholds=thresholds)
+        if pm.canonical_json(normalized(record)) != pm.canonical_json(normalized(again)):
+            raise IncidentError("G0: the discovery does not recompute from its saved measurements bit for bit")
+        record["measurements"] = measurements
+        return record, context
+
+    def _md1_tables(self, saved: Mapping[str, Any], ids: Sequence[str], d1: Sequence[str], d2: Sequence[str], frame_of: Mapping[str, pm.Frame],
+                    n_layers: int, n_heads: int, thresholds: Mapping[str, float]) -> dict[str, Any]:
+        """MD-1's tables from the saved measurements: shifts, the behavior gate and, after round 1, the profile, the
+        attention medians, the singletons and the joint prefixes round 2 needs."""
+        c = {f: {tag: float(value.mean()) for tag, value in saved["contrasts"][f].items()} for f in ids}
+        ref_tag = md1.tag(md1.ROUND_PLAIN, "PLAIN", "ref", md1.NO_DIRECTION)
+        shift = {f: {tag: value - c[f][ref_tag] for tag, value in c[f].items()} for f in ids}
+        full = {f: md1.full_shift(shift, f) for f in ids}
+        behavior = md1.behavior(full, ids, minimum=int(thresholds.get("behavior_min", self.config.behavior_min)))
+        out: dict[str, Any] = {"c": c, "shift": shift, "full": full, "behavior": behavior}
+        if not any(tag.startswith(f"MD1|{md1.ROUND_SCAN}|") for tag in shift[ids[0]]):
+            return out
         profiles = md1.profiles(shift, ids, n_layers)
         profile = md1.layer_profile(profiles["r_c"], n_layers, delta=thresholds["concentration_delta"], level=thresholds["concentration_level"])
         attention_by_frame: dict[str, dict[str, float]] = {}
-        for frame_id in ids:
-            frame = frame_of[frame_id]
-            attention_by_frame[frame_id] = {}
+        for f in ids:
+            frame = frame_of[f]
+            attention_by_frame[f] = {}
             for layer in range(n_layers):
-                rows = [plain[frame_id][cue].vector((f"ATTN_PATTERN.L{layer}", frame.p_t)).double() for cue in ("ref", "two")]
+                rows = [saved["plain"][f][cue]["slices"][f"ATTN_PATTERN.L{layer}@{frame.p_t}"].double().squeeze(0).squeeze(1) for cue in ("ref", "two")]
                 for h in range(n_heads):
-                    attention_by_frame[frame_id][md1.head_label(layer, h)] = 0.5 * float(rows[0][h, frame.p_c] + rows[1][h, frame.p_c])
+                    attention_by_frame[f][md1.head_label(layer, h)] = 0.5 * float(rows[0][h, frame.p_c] + rows[1][h, frame.p_c])
+        heads = md1.all_heads(n_layers, n_heads)
         attention_all = md1.head_medians(attention_by_frame, full, d1)
         singleton_d1 = md1.head_recoveries(shift, d1, heads)
-        singleton_d2 = md1.head_recoveries(shift, d2, heads)
-        dla_by_frame = self._dla(plain, d1, frame_of, heads, weights, nouns, scorable, full, n_layers)
-        dla = md1.head_medians(dla_by_frame, full, d1)
-        attribution_medians = md1.head_medians(attribution, full, d1)
-
-        # Round 2: the joint patches at the profile's argmax (run even after a (c) stop, for the map).
         needed: tuple[tuple[str, ...], ...] = ()
-        joint_d1: dict[tuple[str, ...], float | None] = {}
-        joint_d2: dict[tuple[str, ...], float | None] = {}
         if profile["layer"] is not None:
-            attention_levels = tuple(sorted(set(md1.ROBUSTNESS_ATTENTION) | {float(thresholds["attention_min"])}))
-            needed = md1.required_prefixes(attention_all, singleton_d1, int(profile["layer"]), n_heads, thresholds=attention_levels)
-            specs2 = md1.round2_specs(ids, needed)
-            ex = self._executor(state, f"{prefix}|R2", [cr.tagged_key(prompts[s.frame_id][s.prompt], s.tag) for s in specs2], model=model,
-                                config=config, forbidden=forbidden, nouns=nouns, scorable=scorable)
-            for spec in specs2:
-                frame = frame_of[spec.frame_id]
-                source = "two" if md1.parse_tag(spec.tag)["direction"] == md1.INSTALL else "ref"
-                replacements = {(label, frame.p_t): plain[spec.frame_id][source].slice((label, frame.p_t)).clone() for label, _ in spec.sites}
-                run = ex.patch(prompts[spec.frame_id][spec.prompt], spec, replacements=replacements)
-                shift[spec.frame_id][spec.tag] = ex.c_bar(run) - c_ref[spec.frame_id]
-            accounting["R2"] = ex.finish()
-            joint_d1 = md1.joint_recoveries(shift, d1, needed)
-            joint_d2 = md1.joint_recoveries(shift, d2, needed)
+            levels = tuple(sorted(set(md1.ROBUSTNESS_ATTENTION) | {float(thresholds["attention_min"])}))
+            needed = md1.required_prefixes(attention_all, singleton_d1, int(profile["layer"]), n_heads, thresholds=levels)
+        out.update({"profiles": profiles, "profile": profile, "attention_all": attention_all, "singleton_d1": singleton_d1,
+                    "singleton_d2": md1.head_recoveries(shift, d2, heads), "needed": needed})
+        return out
 
-        discovery = md1.decide(behavior_record=behavior, profile=profile, attention=attention_all, singleton_d1=singleton_d1, joint_d1=joint_d1,
-                               joint_d2=joint_d2, n_heads=n_heads, attention_min=thresholds["attention_min"],
-                               joint_threshold_d1=thresholds["joint_d1"], joint_threshold_d2=thresholds["joint_d2"])
-        robustness = md1.robustness_map(behavior_record=behavior, r_c=profiles["r_c"], n_layers=n_layers, attention=attention_all,
-                                        singleton_d1=singleton_d1, joint_d1=joint_d1, joint_d2=joint_d2, n_heads=n_heads)
-        naive = md1.naive_selections(attention_all=attention_all, dla=dla, singleton_all=singleton_d1)
+    def _md1_analysis(self, saved: Mapping[str, Any], model: Any, *, config: rt.ModelConfig, frames: Sequence[pm.Frame], nouns: rd.NounSet,
+                      scorable: Sequence[int], thresholds: Mapping[str, float]) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Every MD-1 number from the saved measurements and the weights alone (design §4, §9 G0)."""
+        n_layers, n_heads = config.n_layers, config.n_heads
+        ids = [frame.frame_id for frame in frames]
+        frame_of = {frame.frame_id: frame for frame in frames}
+        d1, d2 = md1.split_d(ids, self.config.d_split)
+        tables = self._md1_tables(saved, ids, d1, d2, frame_of, n_layers, n_heads, thresholds)
+        full, shift = tables["full"], tables["shift"]
+        c_ref = {f: tables["c"][f][md1.tag(md1.ROUND_PLAIN, "PLAIN", "ref", md1.NO_DIRECTION)] for f in ids}
+        record: dict[str, Any] = {"model": config.to_json(), "version": md1.VERSION, "thresholds": dict(md1.THRESHOLDS),
+                                  "configuration_thresholds": dict(thresholds), "d1": list(d1), "d2": list(d2), "behavior": tables["behavior"],
+                                  "full_shift": full, "accounting": dict(saved["accounting"])}
+        context: dict[str, Any] = {"saved": saved, "full": full, "c_ref": c_ref, "ids": ids, "frame_of": frame_of}
+        if not tables["behavior"]["passes"]:
+            record.update({"stop": md1.STOP_BEHAVIOR, "found": False})
+            return record, context
+        heads = md1.all_heads(n_layers, n_heads)
+        needed = tables["needed"]
+        joint_d1 = md1.joint_recoveries(shift, d1, needed) if needed else {}
+        joint_d2 = md1.joint_recoveries(shift, d2, needed) if needed else {}
+        discovery = md1.decide(behavior_record=tables["behavior"], profile=tables["profile"], attention=tables["attention_all"],
+                               singleton_d1=tables["singleton_d1"], joint_d1=joint_d1, joint_d2=joint_d2, n_heads=n_heads,
+                               attention_min=thresholds["attention_min"], joint_threshold_d1=thresholds["joint_d1"], joint_threshold_d2=thresholds["joint_d2"])
+        robustness = md1.robustness_map(behavior_record=tables["behavior"], r_c=tables["profiles"]["r_c"], n_layers=n_layers,
+                                        attention=tables["attention_all"], singleton_d1=tables["singleton_d1"], joint_d1=joint_d1, joint_d2=joint_d2,
+                                        n_heads=n_heads)
+        weights = self.weights_loader(model)
+        dla = md1.head_medians(self._dla(saved, d1, frame_of, heads, weights, nouns, scorable, full, n_layers), full, d1)
+        attribution: dict[str, dict[str, float]] = {}
+        gaps = {}
+        for f, entry in saved["gradients"].items():
+            frame = frame_of[f]
+            gaps[f] = abs(entry["c_bar"] - c_ref[f])
+            attribution[f] = {}
+            for label in heads:
+                change = (saved["plain"][f]["two"]["slices"][f"{label}@{frame.p_t}"].double()
+                          - saved["plain"][f]["ref"]["slices"][f"{label}@{frame.p_t}"].double()).reshape(-1)
+                attribution[f][label] = md1.signed_by_shift(float(change @ entry["gradients"][label].double()), full[f])
+        naive = md1.naive_selections(attention_all=tables["attention_all"], dla=dla, singleton_all=tables["singleton_d1"])
+        read_set = None if discovery.read_set is None else sorted(discovery.read_set, key=md1.label_parts)
         record.update({
-            "stop": discovery.stop, "found": discovery.found, "layer": discovery.layer,
-            "read_set": None if discovery.read_set is None else list(discovery.read_set), "discovery": discovery.to_json(),
-            "profile": profile, "r_t": profiles["r_t"], "attention": attention_all, "singleton_d1": singleton_d1, "singleton_d2": singleton_d2,
-            "joint_d1": {"+".join(prefix): value for prefix, value in joint_d1.items()},
-            "joint_d2": {"+".join(prefix): value for prefix, value in joint_d2.items()}, "required_prefixes": ["+".join(p) for p in needed],
-            "robustness_map": robustness, "naive": naive, "dla": dla, "attribution": attribution_medians,
-            "gates": {"G3_max": g3_max, "GG_gaps_max": max(gradient_gaps.values(), default=0.0), "GG_note": "recorded only"},
-            "accounting": accounting})
+            "stop": discovery.stop, "found": discovery.found, "layer": discovery.layer, "read_set": read_set, "discovery": discovery.to_json(),
+            "profile": tables["profile"], "r_t": tables["profiles"]["r_t"], "attention": tables["attention_all"], "singleton_d1": tables["singleton_d1"],
+            "singleton_d2": tables["singleton_d2"], "joint_d1": {"+".join(p): v for p, v in joint_d1.items()},
+            "joint_d2": {"+".join(p): v for p, v in joint_d2.items()}, "required_prefixes": ["+".join(p) for p in needed],
+            "robustness_map": robustness, "naive": naive, "dla": dla, "attribution": md1.head_medians(attribution, full, d1) if attribution else {},
+            "gates": {"G3_max": max((v for v in saved["g3"].values() if v is not None), default=0.0),
+                      "GG_gaps_max": max(gaps.values(), default=0.0), "GG_note": "recorded only"}})
         context.update({"shift": shift, "discovery": discovery})
         if discovery.found:
-            record["read"], context["read"] = self._md1_read(model, discovery, plain, ids, frame_of, full, n_heads)
+            record["read"], context["read"] = self._md1_read(model, discovery, saved, ids, frame_of, full, n_heads)
         return record, context
 
-    def _dla(self, plain: Mapping[str, Mapping[str, pm.PromptRun]], frames: Sequence[str], frame_of: Mapping[str, pm.Frame], heads: Sequence[str],
+    def _dla(self, saved: Mapping[str, Any], frames: Sequence[str], frame_of: Mapping[str, pm.Frame], heads: Sequence[str],
              weights: pm.Weights, nouns: rd.NounSet, scorable: Sequence[int], full: Mapping[str, float], n_layers: int) -> dict[str, dict[str, float]]:
         """DLA per D1 frame (plan computation 5): ``⟨γ_f ⊙ C(ΔT_h), ū⟩/σ_ref`` with ``ū`` the mean scorable ``Δw`` row and
         ``σ_ref`` the final LayerNorm's scale of the ``ref`` run at ``p_t``, signed in the direction of the shift."""
         u_bar = nouns.dw[list(scorable)].double().mean(dim=0)
         gamma = weights.ln_final_w.double().reshape(-1)
         out: dict[str, dict[str, float]] = {}
-        for frame_id in frames:
-            frame = frame_of[frame_id]
-            sigma = layer_norm_scale(plain[frame_id]["ref"].slice((f"RESID_POST.L{n_layers - 1}", frame.p_t)), weights.eps)
-            out[frame_id] = {}
+        for f in frames:
+            frame = frame_of[f]
+            sigma = layer_norm_scale(saved["plain"][f]["ref"]["slices"][f"RESID_POST.L{n_layers - 1}@{frame.p_t}"], weights.eps)
+            out[f] = {}
             for label in heads:
-                change = (plain[frame_id]["two"].slice((label, frame.p_t)).double() - plain[frame_id]["ref"].slice((label, frame.p_t)).double()).reshape(-1)
-                out[frame_id][label] = md1.signed_by_shift(float((gamma * rt.centre(change)) @ u_bar) / sigma, full[frame_id])
+                change = (saved["plain"][f]["two"]["slices"][f"{label}@{frame.p_t}"].double()
+                          - saved["plain"][f]["ref"]["slices"][f"{label}@{frame.p_t}"].double()).reshape(-1)
+                out[f][label] = md1.signed_by_shift(float((gamma * rt.centre(change)) @ u_bar) / sigma, full[f])
         return out
 
-    def _md1_read(self, model: Any, discovery: md1.Discovery, plain: Mapping[str, Mapping[str, pm.PromptRun]], ids: Sequence[str],
+    def _md1_read(self, model: Any, discovery: md1.Discovery, saved: Mapping[str, Any], ids: Sequence[str],
                   frame_of: Mapping[str, pm.Frame], full: Mapping[str, float], n_heads: int) -> tuple[dict[str, Any], dict[str, Any]]:
-        """Steps (e)–(e‴) (design §4): the read, the held-out axis, P1 (k = 1), the position geometry, the value-path share,
-        and G1 (an incident on failure)."""
-        layer, read_set = int(discovery.layer), tuple(discovery.read_set)
+        """Steps (e)–(e‴) (design §4) from the saved measurements: the read (Gram–Schmidt in canonical head order), the
+        held-out axis, P1 (k = 1), the position geometry, the value-path share, and G1 (an incident on failure)."""
+        layer = int(discovery.layer)
+        read_set = tuple(sorted(discovery.read_set, key=md1.label_parts))
+
+        def sl(frame_id: str, cue: str, key: str, position: str = "p_t") -> torch.Tensor:
+            frame = frame_of[frame_id]
+            index = frame.p_c if position == "p_c" else frame.p_t
+            return saved["plain"][frame_id][cue]["slices"][f"{key}@{index}"].double()
+
         weights_by_head: dict[str, ht.HeadWeights] = {}
         axes, covectors, held_axes, held_covectors = [], [], [], []
         for label in read_set:
             head_layer, head = md1.label_parts(label)
             weights_by_head[label] = ht.HeadWeights.from_model(model, head_layer, head)
             w = weights_by_head[label]
-
-            def change(frame_id: str, cue: str) -> torch.Tensor:
-                p_t = frame_of[frame_id].p_t
-                return (plain[frame_id][cue].slice((label, p_t)).double() - plain[frame_id]["ref"].slice((label, p_t)).double()).reshape(-1)
-
-            axis = md1.output_axis([change(frame_id, "two") for frame_id in ids])
-            held = md1.output_axis([change(frame_id, cue) for frame_id in ids for cue in ("three", "many")])
+            axis = md1.output_axis([(sl(f, "two", label) - sl(f, "ref", label)).reshape(-1) for f in ids])
+            held = md1.output_axis([(sl(f, cue, label) - sl(f, "ref", label)).reshape(-1) for f in ids for cue in ("three", "many")])
             axes.append(axis)
             covectors.append(md1.read_covector(w.ln_w, w.W_V, w.W_O, axis))
             held_axes.append(held)
@@ -854,12 +987,11 @@ class Runner:
         x_key = f"RESID_PRE.L{layer}"
 
         def x(frame_id: str, cue: str, position: str = "p_c") -> torch.Tensor:
-            frame = frame_of[frame_id]
-            return plain[frame_id][cue].slice((x_key, frame.p_c if position == "p_c" else frame.p_t)).double().reshape(-1)
+            return sl(frame_id, cue, x_key, position).reshape(-1)
 
         def attention(frame_id: str, cue: str, head: int, key: str) -> float:
             frame = frame_of[frame_id]
-            row = plain[frame_id][cue].vector((f"ATTN_PATTERN.L{layer}", frame.p_t)).double()
+            row = saved["plain"][frame_id][cue]["slices"][f"ATTN_PATTERN.L{layer}@{frame.p_t}"].double().squeeze(0).squeeze(1)
             return float(row[head, frame.p_c if key == "p_c" else frame.p_t])
 
         p1: dict[str, Any] = {"label": "NOT_TESTED_MULTI_HEAD"}
@@ -868,13 +1000,11 @@ class Runner:
             _, head = md1.label_parts(label)
             w = weights_by_head[label]
             measured, predicted = [], []
-            for frame_id in ids:
-                p_t = frame_of[frame_id].p_t
-                a_c, sigma_c = attention(frame_id, "ref", head, "p_c"), w.scale(x(frame_id, "ref"))
+            for f in ids:
+                a_c, sigma_c = attention(f, "ref", head, "p_c"), w.scale(x(f, "ref"))
                 for cue in ("two", "three", "many"):
-                    d_t = (plain[frame_id][cue].slice((label, p_t)).double() - plain[frame_id]["ref"].slice((label, p_t)).double()).reshape(-1)
-                    measured.append(float(d_t @ axes[0]))
-                    predicted.append((a_c / sigma_c) * float((x(frame_id, cue) - x(frame_id, "ref")) @ covectors[0]))
+                    measured.append(float((sl(f, cue, label) - sl(f, "ref", label)).reshape(-1) @ axes[0]))
+                    predicted.append((a_c / sigma_c) * float((x(f, cue) - x(f, "ref")) @ covectors[0]))
             r2 = md1.r_squared(measured, predicted)
             p1 = {"r2": r2, "label": md1.p1_label(r2), "pairs": len(measured)}
         geometry = {}
@@ -885,80 +1015,92 @@ class Runner:
                 w_c=covectors[index], axis=axes[index],
                 attention_c=_median([attention(f, "ref", head, "p_c") for f in ids]), sigma_c=_median([w.scale(x(f, "ref")) for f in ids]),
                 attention_t=_median([attention(f, "ref", head, "p_t") for f in ids]), sigma_t=_median([w.scale(x(f, "ref", "p_t")) for f in ids]))
-        pairs = {frame_id: rt.pair_geometry(x(frame_id, "ref"), x(frame_id, "two"), space) for frame_id in ids}
+        pairs = {f: rt.pair_geometry(x(f, "ref"), x(f, "two"), space) for f in ids}
         evaluable = md1.position_evaluable([pair.perp_ratio for pair in pairs.values()])
         shares = []
-        for frame_id in ids:
-            if md1.weak(full[frame_id]):
+        for f in ids:
+            if md1.weak(full[f]):
                 continue
-            p_t = frame_of[frame_id].p_t
-            e = x(frame_id, "two") - x(frame_id, "ref")
+            e = x(f, "two") - x(f, "ref")
             delta_v, delta_t = torch.zeros_like(e), torch.zeros_like(e)
             for label in read_set:
                 _, head = md1.label_parts(label)
                 w = weights_by_head[label]
-                delta_v = delta_v + attention(frame_id, "ref", head, "p_c") * ((w.normalize(x(frame_id, "ref") + e) - w.normalize(x(frame_id, "ref"))) @ w.W_V @ w.W_O)
-                delta_t = delta_t + (plain[frame_id]["two"].slice((label, p_t)).double() - plain[frame_id]["ref"].slice((label, p_t)).double()).reshape(-1)
+                delta_v = delta_v + attention(f, "ref", head, "p_c") * ((w.normalize(x(f, "ref") + e) - w.normalize(x(f, "ref"))) @ w.W_V @ w.W_O)
+                delta_t = delta_t + (sl(f, "two", label) - sl(f, "ref", label)).reshape(-1)
             shares.append(ri.ratio(float(delta_v @ delta_t), float(delta_t @ delta_t)))
-        read = {"layer": layer, "read_set": list(read_set), "k": len(read_set), "space": rt.space_to_json(space), "held_out": rt.space_to_json(held_space),
-                "g1": g1, "p1": p1, "position_geometry": geometry, "position_evaluable": evaluable,
-                "value_path_share": {"median": _median(shares), "frames": len(shares)},
-                "principal_cosine_held_out": rt.principal_cosine(space, held_space)}
+        read = {"layer": layer, "read_set": list(read_set), "ranking": list(discovery.read_set), "k": len(read_set), "space": rt.space_to_json(space),
+                "held_out": rt.space_to_json(held_space), "g1": g1, "p1": p1, "position_geometry": geometry, "position_evaluable": evaluable,
+                "value_path_share": {"median": _median(shares), "frames": len(shares)}, "principal_cosine_held_out": rt.principal_cosine(space, held_space)}
         return read, {"space": space, "held_out": held_space, "layer": layer, "read_set": read_set, "weights": weights_by_head, "pairs": pairs}
 
-    def discovery_functions(self) -> dict[str, Any]:
-        """The runner's own discovery-path functions, digested into the MD-1 and discovery records (review 3 S-2)."""
-        return {"run.round0_sites": round0_sites, "run.layer_norm_scale": layer_norm_scale, "run.Executor": Executor,
-                "run.Runner._md1": Runner._md1, "run.Runner._dla": Runner._dla, "run.Runner._md1_read": Runner._md1_read,
-                "run.Runner._read_check": Runner._read_check}
+    def discovery_roots(self) -> dict[str, Any]:
+        """The runner's discovery functions, whose closure the MD-1 and discovery records digest (implementation reviews 1
+        S3, 3 S5)."""
+        return {"run.round0_sites": round0_sites, "run.Executor": Executor, "run.Configuration": Configuration, "run.PRODUCTION": PRODUCTION,
+                "run.Runner._md1": Runner._md1, "run.Runner._md1_tables": Runner._md1_tables, "run.Runner._md1_analysis": Runner._md1_analysis,
+                "run.Runner._dla": Runner._dla, "run.Runner._md1_read": Runner._md1_read, "run.Runner._read_check": Runner._read_check,
+                "run.Runner._read_check_analysis": Runner._read_check_analysis}
+
+    def discovery_digests(self) -> dict[str, str]:
+        return rt.discovery_path_digests(self.discovery_roots(), runner_globals=globals(), runner_class=Runner)
 
     def _read_check(self, state: dict[str, Any], prefix: str, *, model: Any, config: rt.ModelConfig, context: Mapping[str, Any],
                     prompts: Mapping[str, Mapping[str, pm.Prompt]], tolerances: Mapping[str, float], forbidden: Mapping[tuple[int, ...], str],
                     nouns: rd.NounSet, scorable: Sequence[int]) -> dict[str, Any]:
         """The retrodiction's read check (design §4.4): MD-1's own 70M read with its matched off-read control (BREAD, BOFF)
-        on D, with G2 and G3 (incidents); ``N_f`` and ``S_f`` against 30 of 36 with medians ≥ 0.5."""
+        on D, with G2 and G3 (incidents); saved, and scored from the saved file (G0)."""
         read = context["read"]
         reads = rt.ModelReads(config.tag, read["layer"], read["read_set"], read["space"], read["held_out"], read["space"], "md1")
         names = ("NEC-BREAD", "SUF-BREAD", "NEC-BOFF", "SUF-BOFF")
         arms = [rt.Arm(name, "two", rt.definition_of(name)) for name in names]
-        ids, frame_of, plain, full, c_ref = context["ids"], context["frame_of"], context["plain"], context["full"], context["c_ref"]
+        ids, frame_of, saved = context["ids"], context["frame_of"], context["saved"]
         keys = [cr.tagged_key(prompts[f]["ref" if arm.prompt == "ref" else "two"], arm.tag) for f in ids for arm in arms]
         ex = self._executor(state, f"{prefix}|RC", keys, model=model, config=config, forbidden=forbidden, nouns=nouns, scorable=scorable)
         weights = self.weights_loader(model)
         empty = rt.FrozenDirections({}, {}, {})
-        fractions: dict[str, dict[str, float]] = {}
-        worst_g2 = 0.0
+        measured: dict[str, dict[str, Any]] = {}
         for frame_id in ids:
             frame = frame_of[frame_id]
-            plain_state = rt.PlainState(frame, {cue: plain[frame_id][cue].slices for cue in ("ref", "two")})
+            plain_state = rt.PlainState(frame, {cue: saved["plain"][frame_id][cue]["slices"] for cue in ("ref", "two")})
             pair = rt.pair_geometry(plain_state.vector("ref", f"RESID_PRE.L{reads.layer}", "p_c"), plain_state.vector("two", f"RESID_PRE.L{reads.layer}", "p_c"),
                                     reads.positive_control)
-            fractions[frame_id] = {}
+            measured[frame_id] = {}
             for arm in arms:
                 plan = rt.arm_edit(arm, plain_state, reads, empty, model_tag=config.tag)
                 sites = rt.arm_capture_sites(plan, frame, layer=reads.layer, n_layers=config.n_layers, n_heads=config.n_heads, read_set=reads.read_set)
                 run = ex.arm(prompts[frame_id]["ref" if arm.prompt == "ref" else "two"], arm.tag, replacements=plan.replacements, capture_sites=sites)
-                g2 = rt.g2_values_102(plan, run.slice(plan.site), reads, pair)
-                worst = max((g2.get(key, 0.0) for key in G2_KEYS), default=0.0)
-                worst_g2 = max(worst_g2, worst)
-                if worst > tolerances["G2"]:
-                    raise IncidentError(f"G2: {arm.tag} in {frame_id}: {g2}")
+                g2 = rt.g2_values_102(plan, run.slice(plan.site), reads, pair, reference_length=pair.s)
                 g3 = rt.g3_value(run, plan, weights, n_heads=config.n_heads)
+                measured[frame_id][arm.name] = {"contrasts": ex.contrasts(run), "g2": g2, "g3": g3, "logits_digest": rc.tensor_digest(run.logits.double())}
+                if max((g2.get(key, 0.0) for key in G2_KEYS), default=0.0) > tolerances["G2"]:
+                    raise IncidentError(f"G2: {arm.tag} in {frame_id}: {g2}")
                 if g3 is not None and g3 > tolerances["G3"]:
                     raise IncidentError(f"G3: {arm.tag} in {frame_id}: {g3:.3g}")
-                fractions[frame_id][arm.name] = ri.ratio(ex.c_bar(run) - c_ref[frame_id], full[frame_id])
         accounting = ex.finish()
+        file = self._save({"read_check": measured, "accounting": accounting}, f"{prefix}|RC")
+        check = self._read_check_analysis(measured, context)
+        again = self._read_check_analysis(torch.load(Path(self.root) / file["file"], weights_only=False)["read_check"], context)
+        if pm.canonical_json(normalized(check)) != pm.canonical_json(normalized(again)):
+            raise IncidentError("G0: the read check does not recompute from its saved measurements bit for bit")
+        return {**check, "accounting": accounting, "measurements": file}
+
+    def _read_check_analysis(self, measured: Mapping[str, Mapping[str, Any]], context: Mapping[str, Any]) -> dict[str, Any]:
+        """N_f = F(NEC-BOFF) − F(NEC-BREAD) and S_f = F(SUF-BREAD) − F(SUF-BOFF) per D frame, weak frames at −∞; 30 of 36 with
+        medians ≥ 0.5 (design §4.4)."""
+        ids, full, c_ref = context["ids"], context["full"], context["c_ref"]
+        fractions = {f: {name: ri.ratio(float(entry["contrasts"].mean()) - c_ref[f], full[f]) for name, entry in measured[f].items()} for f in ids}
         n_values, s_values = [], []
-        for frame_id in ids:
-            f = fractions[frame_id]
-            if md1.weak(full[frame_id]):
+        for f in ids:
+            if md1.weak(full[f]):
                 n_values.append(-math.inf)
                 s_values.append(-math.inf)
             else:
-                n_values.append(f["NEC-BOFF"] - f["NEC-BREAD"])
-                s_values.append(f["SUF-BREAD"] - f["SUF-BOFF"])
+                n_values.append(fractions[f]["NEC-BOFF"] - fractions[f]["NEC-BREAD"])
+                s_values.append(fractions[f]["SUF-BREAD"] - fractions[f]["SUF-BOFF"])
         check = md1.read_check(n_values, s_values, minimum=self.config.read_check_min, median_floor=self.config.read_check_median)
-        return {**check, "fractions": fractions, "G2_max": worst_g2, "accounting": accounting}
+        g2_max = max((max((entry["g2"].get(key, 0.0) for key in G2_KEYS), default=0.0) for f in ids for entry in measured[f].values()), default=0.0)
+        return {**check, "fractions": fractions, "G2_max": g2_max}
 
     def primary_70m(self, inputs: Inputs) -> tuple[rt.ReadSpace, int, tuple[str, ...]]:
         """70M's primary read: C004's variable, 011's ``w_c`` at ``RESID_PRE.L3`` with ``L03.H04`` (a test world puts its own
@@ -973,16 +1115,16 @@ class Runner:
     def retrodict(self, *, defect_review: str | None = None, revision_review: str | None = None) -> int:
         payload = self.committed("confirmation")
         self.committed("contract")
+        self.require_committed_code()
         state = self.load_state()
-        if "discover" in state["phases"]:
+        self.check_confirmation(state)
+        if "discover" in state["phases"] or self.file("discovery").exists():
             raise PhaseError("the retrodiction may not re-run once discover has started")
         block = state["phases"].setdefault("retrodict", {})
         attempts = list(block.get("attempts", []))
         kind = "first"
         if attempts:
             last = attempts[-1]
-            if last["outcome"] == "passed":
-                raise PhaseError("the retrodiction passed; it is not re-run")
             if (defect_review is None) == (revision_review is None):
                 raise PhaseError("a retrodiction re-run names exactly one of --defect-review or --revision-review")
             review = Path(self.root) / (defect_review or revision_review)
@@ -990,6 +1132,7 @@ class Runner:
                 raise PhaseError("the re-run's review file must be committed")
             changed = self.changed_paths(last["commit"])
             if defect_review is not None:
+                # design §4.4: a defect fix may re-run the retrodiction, after a failure, an incident or a pass, before discover
                 kind = "defect"
                 if changed is None or not scientific_changes(changed):
                     raise PhaseError("a defect re-run needs a committed code fix since the last attempt")
@@ -1011,13 +1154,14 @@ class Runner:
             if unspent:
                 raise PhaseError(f"70M's D prompts must be spent in 101's calibration: {unspent[:3]}")
         forbidden = self.guarded(inputs, payload)
+        runtime = self.check_runtime(inputs, config)
         model = self.load(config)
         nouns, scorable = self.nouns_for(model, inputs)
         attempt = len(attempts) + 1
         prefix = f"retrodict|{config.tag}|a{attempt}"
-        provenance = self.provenance()
+        provenance = self.provenance(state)
         entry = {"attempt": attempt, "kind": kind, "commit": provenance["protocol_commit"], "version": md1.VERSION, "thresholds": dict(md1.THRESHOLDS),
-                 "review": defect_review or revision_review}
+                 "review": defect_review or revision_review, "runtime": runtime}
         try:
             record, context = self._md1(state, prefix, model=model, config=config, frames=inputs.d_frames, prompts=prompts,
                                         tolerances=rt.TOLERANCES_70M, forbidden=forbidden, nouns=nouns, scorable=scorable)
@@ -1029,27 +1173,35 @@ class Runner:
             if not any(name.startswith(prefix) for name in state["ledgers"]):
                 raise
             block["attempts"] = attempts + [{**entry, "outcome": "incident"}]
+            self.write_file("attempt", {"experiment": rt.EXPERIMENT, "kind": "a retrodiction attempt", **entry, "outcome": "incident",
+                                        "error": f"{type(error).__name__}: {error}", **provenance}, filename=f"retrodiction-a{attempt}.json")
             return self.record_incident(state, "retrodict", error, attempt=attempt)
-        discovery = context["discovery"] if "discovery" in context else md1.Discovery(record["stop"], None, None, {})
-        verdict = md1.retrodiction_passes(discovery, read_check_record=check or {"passes": False},
-                                          expected=self.config.retrodiction_expected)
+        discovery = context.get("discovery") or md1.Discovery(record["stop"], None, None, {})
+        verdict = md1.retrodiction_passes(discovery, read_check_record=check or {"passes": False}, expected=self.config.retrodiction_expected)
         if record["found"] and len(record["read"]["read_set"]) == 1 and self.production:
             w_011 = rt.space_from_lock_011(inputs.lock_011).w_c
             w_md1 = context["read"]["space"].w_c
             verdict["cos_w_c_md1_011"] = float(w_md1 @ w_011) / float(torch.linalg.vector_norm(w_md1) * torch.linalg.vector_norm(w_011))
         outcome = "passed" if verdict["passes"] else "RETRODICTION_FAILED"
-        block["attempts"] = attempts + [{**entry, "outcome": outcome}]
+        attempts = attempts + [{**entry, "outcome": outcome}]
+        block["attempts"] = attempts
         block["record"] = normalized({"md1": record, "read_check": check, "retrodiction": verdict})
         block["status"] = "passed" if verdict["passes"] else "failed"
         self.write_state(state)
+        self.write_file("attempt", {"experiment": rt.EXPERIMENT, "kind": "a retrodiction attempt", **entry, "outcome": outcome,
+                                    "summary": {"stop": record["stop"], "layer": record.get("layer"), "read_set": record.get("read_set"),
+                                                "read_check": None if check is None else {"N": check["N"], "S": check["S"], "passes": check["passes"]},
+                                                "verdict": verdict}, **provenance}, filename=f"retrodiction-a{attempt}.json")
         if not verdict["passes"]:
+            if self.file("md1").exists():
+                self.file("md1").unlink()  # a superseded candidate record (design §4.4): the failing attempt stands
             self.log(f"RETRODICTION_FAILED (attempt {attempt}, {kind}): structural {verdict['structural']}, read check {verdict['read_check']}; "
-                     "no MD-1 record was written (design §4.4: a revision once, or a reviewed defect fix)")
+                     "no MD-1 record stands (design §4.4: a revision once, or a reviewed defect fix)")
             return 3
         written = self.write_file("md1", {"experiment": rt.EXPERIMENT, "kind": "the MD-1 record (the user commits it before discover)",
                                           "version": md1.VERSION, "thresholds": dict(md1.THRESHOLDS),
-                                          "md1_source_sha256": rc.file_sha256(Path(md1.__file__)),
-                                          "discovery_path": rt.discovery_path_digests(self.discovery_functions()),
+                                          "md1_source_sha256": rc.file_sha256(Path(md1.__file__)), "discovery_path": self.discovery_digests(),
+                                          "attempts": attempts,
                                           "retrodiction": {"attempt": attempt, "kind": kind, "md1": record, "read_check": check, "verdict": verdict},
                                           **provenance})
         self.log(f"the retrodiction passed (L*={record['layer']}, T={record['read_set']}); wrote {written.name} for review; THE USER COMMITS IT")
@@ -1061,33 +1213,39 @@ class Runner:
         payload = self.committed("confirmation")
         md1_record = self.committed("md1")
         contract = self.committed("contract")
+        self.require_committed_code()
         self.require_unchanged_since(md1_record, FILES["md1"])
         self.require_unchanged_since(contract, FILES["contract"])
-        if md1_record["discovery_path"] != rt.discovery_path_digests(self.discovery_functions()):
+        if md1_record["discovery_path"] != self.discovery_digests():
             raise PhaseError("the discovery path's functions differ from the MD-1 record's digests")
         if md1_record["version"] != md1.VERSION or pm.canonical_json(md1_record["thresholds"]) != pm.canonical_json(md1.THRESHOLDS):
             raise PhaseError("MD-1's version or thresholds differ from the committed MD-1 record")
         state = self.load_state()
-        if "discover" in state["phases"]:
+        self.check_confirmation(state, md1_record, contract)
+        if "discover" in state["phases"] or self.file("discovery").exists():
             raise PhaseError("the 160M discovery runs once and is never re-run")
+        attempts = state["phases"].get("retrodict", {}).get("attempts", [])
+        if not attempts or attempts[-1]["outcome"] != "passed" or md1_record["retrodiction"]["attempt"] != attempts[-1]["attempt"]:
+            raise PhaseError("the committed MD-1 record is not the last retrodiction attempt's pass")
         inputs = self.inputs()
         config = self.config.model("p160")
         prompts = {frame.frame_id: inputs.d_prompts(frame) for frame in inputs.d_frames}
-        d_keys = {cr.untagged(cr.tagged_key(prompt, "x")) for group in prompts.values() for prompt in group.values()}
+        d_keys = {prompt.key for group in prompts.values() for prompt in group.values()}
         for name, keys in state["ledgers"].items():
             if f"|{config.tag}|" in name and d_keys & {cr.untagged(key) for key in keys}:
                 raise PhaseError(f"a 160M D prompt is already in the 102 ledger {name}")
         forbidden = self.guarded(inputs, payload)
         tolerances = dict(contract["record"]["tolerances"])
+        runtime = self.check_runtime(inputs, config)
         model = self.load(config)
         nouns, scorable = self.nouns_for(model, inputs)
         prefix = f"discover|{config.tag}"
-        provenance = self.provenance()
-        state["phases"]["discover"] = {"status": "running", "commit": provenance["protocol_commit"], "started": pm.utc_now()}
+        provenance = self.provenance(state)
+        state["phases"]["discover"] = {"status": "running", "commit": provenance["protocol_commit"], "started": pm.utc_now(), "runtime": runtime}
         self.write_state(state)
         base = {"experiment": rt.EXPERIMENT, "kind": "the 160M discovery record (the user commits it after the integrity review)",
                 "md1_record_sha256": rc.file_sha256(self.file("md1")), "contract_sha256": rc.file_sha256(self.file("contract")),
-                "discovery_path": rt.discovery_path_digests(self.discovery_functions()), **provenance}
+                "discovery_path": self.discovery_digests(), **provenance}
         try:
             record, _ = self._md1(state, prefix, model=model, config=config, frames=inputs.d_frames, prompts=prompts, tolerances=tolerances,
                                   forbidden=forbidden, nouns=nouns, scorable=scorable)
@@ -1188,9 +1346,15 @@ class Runner:
                   reads: rt.ModelReads, directions: rt.FrozenDirections, plain: Mapping[str, Mapping[str, pm.PromptRun]], *, model: Any,
                   config: rt.ModelConfig, weights: pm.Weights, tolerances: Mapping[str, float], key_prefix: str = "",
                   precision: torch.Tensor | None = None) -> tuple[dict[str, dict[str, dict[str, Any]]], dict[str, list[dict[str, Any]]]]:
-        """Every edited arm of the schedule, frame by frame in schedule order (plan computations 6–10), with G2, G3, NOOP
-        and G5 checked per arm; returns the measurements per frame and tag and the gate failures per tag."""
+        """Every edited arm of the schedule, frame by frame in schedule order (plan computations 6–10), with G2 (relative to
+        ``max(‖e‖, s)``), G3, NOOP and G5 per arm; returns the measurements per frame and tag and the gate failures per tag.
+
+        A void run is accounted and never run: DX-FP without a positive root is void without a gate failure (plan §
+        Statistics); any other undefined edit, a missing dependency or a failed landing is void with a G2 failure of its arm
+        (implementation reviews 2 S2 and N4, 3 S1). Every run records its realized change at ``RESID_PRE.L*``, ``p_c`` and
+        the realized ``ρ`` and ``λ`` there (design §6's realized ρ for NEC-UP and the naive heads; §8.3's PS)."""
         layer, read_set = reads.layer, reads.read_set
+        x_key = f"RESID_PRE.L{layer}"
         head_weights: dict[str, ht.HeadWeights] = {}
         for label in read_set:
             head_layer, head = md1.label_parts(label)
@@ -1212,8 +1376,7 @@ class Runner:
 
             def pair(space_name: str, cue: str) -> rt.PairGeometry:
                 if (space_name, cue) not in pairs:
-                    pairs[(space_name, cue)] = rt.pair_geometry(state.vector("ref", f"RESID_PRE.L{layer}", "p_c"),
-                                                                state.vector(cue, f"RESID_PRE.L{layer}", "p_c"), spaces[space_name])
+                    pairs[(space_name, cue)] = rt.pair_geometry(state.vector("ref", x_key, "p_c"), state.vector(cue, x_key, "p_c"), spaces[space_name])
                 return pairs[(space_name, cue)]
 
             g5 = {label: self._g5_plain(model, plain[frame_id][label], frame, reads) for label in ("ref", "two")}
@@ -1224,19 +1387,32 @@ class Runner:
             for arm in edited:
                 label = self._label_of(arm)
                 prompt = prompts[frame_id][label]
-                side = "NEC" if arm.name.startswith(("NEC-", "HEAD-NEC", "ABH-NEC")) else "SUF"
-                site_key = f"RESID_PRE.L{layer}"
+                removal = arm.prompt != "ref"
+                side = "NEC" if removal else "SUF"
+                key_tag = key_prefix + arm.tag
+
+                def void(reason: str, gate: str | None) -> None:
+                    ex.skip(prompt, arm.tag, reason, key_tag=key_tag)
+                    measurements[frame_id][arm.tag] = {"void": reason}
+                    if gate is not None:
+                        fail(arm.tag, frame_id, gate, reason)
+
+                if arm.definition.edit.startswith("head-from:"):
+                    source = f"{arm.definition.edit.split(':', 1)[1]}@{arm.cue}"
+                    if source not in dependencies:
+                        void(f"its {source} run is void", "G2")
+                        continue
                 if arm.definition.edit.startswith(("-fp:", "+fp:")):
-                    gamma_cache.setdefault(site_key, self._gamma_eps(model, weights, config, site_key))
+                    gamma_cache.setdefault(x_key, self._gamma_eps(model, weights, config, x_key))
                 try:
                     plan = rt.arm_edit(arm, state, reads, directions, model_tag=config.tag, head_weights=head_weights, dependencies=dependencies,
-                                       gamma_eps=gamma_cache.get(site_key), fp_target=fp_targets.get((side, arm.cue)))
-                except ValueError as error:
-                    ex.skip(prompt, arm.tag, str(error), key_tag=key_prefix + arm.tag)
-                    measurements[frame_id][arm.tag] = {"void": str(error)}
+                                       gamma_eps=gamma_cache.get(x_key), fp_target=fp_targets.get((side, arm.cue)))
+                except (ValueError, KeyError) as error:
+                    planned_void = arm.definition.edit.startswith(("-fp:", "+fp:")) and "no positive" in str(error)
+                    void(str(error), None if planned_void else "G2")
                     continue
                 sites = rt.arm_capture_sites(plan, frame, layer=layer, n_layers=config.n_layers, n_heads=config.n_heads, read_set=read_set)
-                run = ex.arm(prompt, arm.tag, replacements=plan.replacements, capture_sites=sites, key_tag=key_prefix + arm.tag, landing_voids=True)
+                run = ex.arm(prompt, arm.tag, replacements=plan.replacements, capture_sites=sites, key_tag=key_tag, landing_voids=True)
                 if run is None:
                     fail(arm.tag, frame_id, "G2", "landing")
                     measurements[frame_id][arm.tag] = {"void": "landing"}
@@ -1245,9 +1421,11 @@ class Runner:
                 entry: dict[str, Any] = {"c_bar": float(record["contrast_mean"]), "contrasts": record["contrasts"].double(),
                                          "kl": record["kl_from_plain"], "noun_mass_change": record["noun_mass_change"],
                                          "logits_digest": record["logits_digest"]}
+                primary_pair = pair("primary", arm.cue)
                 if plan.site is not None and plan.kind not in ("identity", "head") and plan.edit is not None:
-                    at_read_site = plan.site == (f"RESID_PRE.L{layer}", frame.p_c)
-                    g2 = rt.g2_values_102(plan, run.slice(plan.site), reads, pair(plan.space_name, arm.cue) if at_read_site else None)
+                    space_pair = pair(plan.space_name, arm.cue)
+                    at_read_site = plan.site == (x_key, frame.p_c)
+                    g2 = rt.g2_values_102(plan, run.slice(plan.site), reads, space_pair if at_read_site else None, reference_length=space_pair.s)
                     entry["g2"] = g2
                     worst = max((g2.get(key, 0.0) for key in G2_KEYS), default=0.0)
                     if not math.isfinite(worst) or worst > tolerances["G2"]:
@@ -1256,11 +1434,19 @@ class Runner:
                     gamma, eps = gamma_cache[plan.site[0]]
                     entry["footprint"] = footprint(plan.edit, run.slice(plan.site), gamma, eps)
                     entry["edit_length"] = float(torch.linalg.vector_norm(rt.centre(plan.edit)))
-                    if precision is not None and plan.site[0] == f"RESID_PRE.L{layer}":
+                    if precision is not None and at_read_site:
                         centred = rt.centre(plan.edit)
                         entry["mahalanobis"] = float(torch.sqrt(centred @ precision @ centred))
                     if arm.name in ("NEC-READ", "SUF-READ"):
                         fp_targets[(side, arm.cue)] = entry["footprint"]
+                delta = (run.slice((x_key, frame.p_c)).double() - plain[frame_id][label].slice((x_key, frame.p_c)).double()).reshape(-1)
+                entry["delta_read"] = delta
+                if reads.k == 1:
+                    entry["rho_read"] = rt.realized_rho(delta, primary_pair.dr, removal=removal, w_c=reads.primary.w_c)
+                else:
+                    moved = float((rt.projector(reads.primary.basis) @ rt.centre(delta)) @ primary_pair.read) / (primary_pair.s ** 2)
+                    entry["rho_read"] = -moved if removal else moved
+                entry["lambda_read"] = (-1.0 if removal else 1.0) * float(rt.centre(delta) @ primary_pair.u_off) / primary_pair.s
                 g3 = rt.g3_value(run, plan, weights, n_heads=config.n_heads)
                 entry["g3"] = g3
                 if g3 is not None and g3 > tolerances["G3"]:
@@ -1272,7 +1458,7 @@ class Runner:
                 if arm.name in ("NEC-READ", "SUF-READ"):
                     dependencies[arm.tag] = run.slices
                 rows = run.vector((f"ATTN_PATTERN.L{layer}", frame.p_t)).double()
-                entry["attention_pc"] = [float(rows[md1.label_parts(label_t)[1], frame.p_c]) for label_t in read_set]
+                entry["attention_rows"] = {label_t: rows[md1.label_parts(label_t)[1], : frame.p_t + 1].tolist() for label_t in read_set}
                 entry["dT_projection"] = [float((run.slice((label_t, frame.p_t)).double() - plain[frame_id][label].slice((label_t, frame.p_t)).double()).reshape(-1)
                                                 @ reads.primary.write_axes[index].double()) for index, label_t in enumerate(read_set)]
                 measurements[frame_id][arm.tag] = entry
@@ -1290,7 +1476,8 @@ class Runner:
 
     @staticmethod
     def _fractions(measurements: Mapping[str, Mapping[str, Mapping[str, Any]]], shifts: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, float]]:
-        """``F(arm) = Δc(arm)/Δc_full`` per frame and tag (the cue's own shift; NaN for a void run)."""
+        """``F(arm) = Δc(arm)/Δc_full`` per frame and tag (the cue's own shift; NaN for a void run, which is never a
+        non-finite trigger)."""
         out: dict[str, dict[str, float]] = {}
         for frame_id, by_tag in measurements.items():
             c_ref = shifts[frame_id]["c"]["ref"]
@@ -1305,6 +1492,29 @@ class Runner:
     @staticmethod
     def _by_name(fractions: Mapping[str, float], cue: str = "two") -> dict[str, float]:
         return {tag.rsplit("@", 1)[0]: value for tag, value in fractions.items() if tag.endswith(f"@{cue}")}
+
+    def _ps_rows(self, ids: Sequence[str], fractions: Mapping[str, Mapping[str, float]], measurements: Mapping[str, Mapping[str, Mapping[str, Any]]],
+                 weak: Mapping[str, bool], names: Sequence[str] = ("DX", "MD", "GRAD")) -> list[dict[str, Any]]:
+        """PS's per-frame deviations ``F − F̂`` (design §8.3): each edit's own frame ladder at its realized ``ρ`` plus ``λ``
+        times the frame's own OFF effect, with ``ρ`` and ``λ`` from the realized change at ``RESID_PRE.L*``, ``p_c`` (for
+        an equal-length edit ``λ = ⟨u, û_off⟩``); ``None`` for a weak frame or a void run."""
+        rows = []
+        for f in ids:
+            by = self._by_name(fractions[f])
+            row = {}
+            for u in names:
+                sides = {}
+                for side in ("NEC", "SUF"):
+                    entry = measurements[f].get(f"{side}-{u}@two")
+                    if entry is None:
+                        continue
+                    if weak[f] or "void" in entry or not _finite(by.get(f"{side}-{u}")):
+                        sides[side] = None
+                    else:
+                        sides[side] = by[f"{side}-{u}"] - rt.ps_prediction(by, arm=f"{side}-{u}", rho=entry["rho_read"], lam=entry["lambda_read"])
+                row[u] = {"deviation_rem": sides.get("NEC"), "deviation_ins": sides.get("SUF")}
+            rows.append(row)
+        return rows
 
     def _noun_cells(self, ex: Executor, plain: Mapping[str, Mapping[str, pm.PromptRun]], measurements: Mapping[str, Mapping[str, Mapping[str, Any]]],
                     shifts: Mapping[str, Mapping[str, Any]], names: Sequence[str]) -> list[dict[str, Any]]:
@@ -1333,8 +1543,10 @@ class Runner:
         contract = self.committed("contract")
         md1_record = self.committed("md1")
         discovery = self.committed("discovery")
+        self.require_committed_code()
         state = self.load_state()
-        if "lock" in state["phases"]:
+        self.check_confirmation(state, md1_record, discovery)
+        if "lock" in state["phases"] or self.file("lock").exists():
             raise PhaseError("calibration may not run once the lock exists")
         battery = ["p70"] + (["p160"] if discovery["status"] == "result" else [])
         block = state["phases"].setdefault("calibrate", {"models": {}})
@@ -1346,11 +1558,26 @@ class Runner:
             if previous is None:
                 to_run.append((tag, "first"))
             elif previous["status"] == "incident":
-                to_run.append((tag, "incident"))
-            elif previous["status"] == "stopped" and previous.get("clearable") and fix_review is not None:
-                to_run.append((tag, "fix"))
+                to_run.append((tag, "fix" if fix_review is not None else "incident"))
+            elif fix_review is not None and (previous["status"] == "calibrated" or (previous["status"] == "stopped" and previous.get("clearable"))):
+                to_run.append((tag, "fix"))  # O8 (plan revision 5): a reviewed fix re-calibrates every model that is not terminal
         if not to_run:
             raise PhaseError("no model to calibrate: every model is calibrated, terminally stopped, or awaits a reviewed fix")
+        if fix_review is not None:
+            fixed = [tag for tag, _ in to_run if block["models"].get(tag, {}).get("status") in ("stopped", "incident")]
+            if not fixed:
+                raise PhaseError("a calibration fix clears a gate stop or an incident; there is none")
+            review = Path(self.root) / fix_review
+            if not review.exists() or not self.tracked(review) or not self.clean(review):
+                raise PhaseError("the calibration fix's independent review must be committed")
+            for tag in fixed:
+                changed = self.changed_paths(block["models"][tag]["commit"])
+                if changed is None or not scientific_changes(changed):
+                    raise PhaseError("a gate stop or a code-caused incident is cleared only by a committed code fix")
+            if self.discovery_digests() != md1_record["discovery_path"]:
+                raise PhaseError("the fix touches the discovery path (its digests differ from the MD-1 record's)")
+            if md1_record["version"] != md1.VERSION or pm.canonical_json(md1_record["thresholds"]) != pm.canonical_json(md1.THRESHOLDS):
+                raise PhaseError("the fix may not change MD-1's version or thresholds")
         for tag, kind in to_run:
             previous = block["models"].get(tag)
             if kind == "first":
@@ -1358,27 +1585,18 @@ class Runner:
             elif kind == "incident":
                 changed = self.changed_paths(previous["commit"])
                 if self.head() == previous["commit"] or changed is None or scientific_changes(changed):
-                    raise PhaseError(f"{tag}: a re-run after a calibrate incident needs a new commit with no scientific path changed (101's rule)")
-            else:
-                review = Path(self.root) / fix_review
-                if not review.exists() or not self.tracked(review) or not self.clean(review):
-                    raise PhaseError("the calibration fix's independent review must be committed")
-                changed = self.changed_paths(previous["commit"])
-                if changed is None or not scientific_changes(changed):
-                    raise PhaseError("a gate stop is cleared only by a committed code fix")
-                if rt.discovery_path_digests(self.discovery_functions()) != md1_record["discovery_path"]:
-                    raise PhaseError("the fix touches the discovery path (its function digests differ from the MD-1 record's)")
-                if md1_record["version"] != md1.VERSION or pm.canonical_json(md1_record["thresholds"]) != pm.canonical_json(md1.THRESHOLDS):
-                    raise PhaseError("the fix may not change MD-1's version or thresholds")
+                    raise PhaseError(f"{tag}: a re-run after a calibrate incident needs a new commit with no scientific path changed (101's "
+                                     "rule), or a reviewed fix (--fix-review)")
         inputs = self.inputs()
         stopped = False
         for tag, kind in sorted(to_run, key=lambda item: MODEL_ORDER.index(item[0])):
             previous = block["models"].get(tag)
             revision = int(previous["revision"]) + 1 if previous else 1
             config = self.config.model(tag)
+            runtime = self.check_runtime(inputs, config)
             model = self.load(config)
             prefix = f"calibrate|{tag}|r{revision}"
-            provenance = self.provenance()
+            provenance = {**self.provenance(state), "runtime": runtime}
             try:
                 record = self._calibrate_model(state, prefix, tag=tag, model=model, inputs=inputs, payload=payload, contract=contract,
                                                md1_record=md1_record, discovery=discovery)
@@ -1390,6 +1608,7 @@ class Runner:
             name = calibration_name(tag, revision)
             self.write_file("calibration", {"experiment": rt.EXPERIMENT, "kind": f"calibration on D ({tag}, revision {revision})", "model": tag,
                                             "revision": revision, "rerun": kind, "fix_review": fix_review if kind == "fix" else None,
+                                            "md1_record_sha256": rc.file_sha256(self.file("md1")), "discovery_sha256": rc.file_sha256(self.file("discovery")),
                                             **record, **provenance}, filename=name)
             block["models"][tag] = {"status": record["status"], "revision": revision, "file": name, "commit": provenance["protocol_commit"],
                                     "clearable": bool(record.get("stop", {}) and record["stop"]["clearable"]), "kind": kind}
@@ -1398,10 +1617,38 @@ class Runner:
             self.log(f"{tag}: calibration {record['status']}{' (' + record['stop']['trigger'] + ')' if record['status'] == 'stopped' else ''}; wrote {name}")
         return 3 if stopped else 0
 
+    def _g1_directions(self, reads: rt.ModelReads, directions: rt.FrozenDirections, pairs: Mapping[str, rt.PairGeometry], tag: str,
+                       model: Any) -> dict[str, float]:
+        """Design §9's G1 at run time (implementation reviews 2 N2, 3 N1): every read recomputes from the weights within
+        1e-9 and is orthonormal within 1e-12; every frozen direction and ISO direction is unit and mean-zero within 1e-12,
+        ISO orthogonal to ``V``; ``R_⊥`` orthogonal to the centred write axes within 1e-9 (a phase incident otherwise)."""
+        worst = {"reads": 0.0, "unit": 0.0, "iso_v": 0.0, "perp": 0.0}
+        for space in (reads.primary, reads.held_out, reads.positive_control):
+            if space is None:
+                continue
+            g1 = rt.g1_space(model, space, reads.layer, reads.read_set)
+            if not g1["passes"]:
+                raise IncidentError(f"G1: {tag}'s read does not recompute from the weights ({g1})")
+            worst["reads"] = max(worst["reads"], g1["weights_max_abs"])
+        vectors = list(directions.directions.values())
+        for frame_id in pairs:
+            for j in range(1, rt.K_ISO + 1):
+                iso = rt.iso_direction(tag, frame_id, j, reads.primary)
+                vectors.append(iso)
+                worst["iso_v"] = max(worst["iso_v"], float((reads.primary.basis @ iso).abs().max()))
+        for vector in vectors:
+            worst["unit"] = max(worst["unit"], abs(float(torch.linalg.vector_norm(vector)) - 1.0), abs(float(vector.mean())))
+        write_basis = reads.primary.write_basis()
+        for pair in pairs.values():
+            worst["perp"] = max(worst["perp"], float((write_basis @ pair.read_perp).abs().max()) / max(pair.s, 1e-300))
+        if worst["unit"] > rt.TOLERANCES_70M["G1_unit"] or worst["iso_v"] > rt.TOLERANCES_70M["G1_unit"] or worst["perp"] > rt.TOLERANCES_70M["G1_weights"]:
+            raise IncidentError(f"G1: {tag}'s frozen geometry breaks its identities ({worst})")
+        return worst
+
     def _calibrate_model(self, state: dict[str, Any], prefix: str, *, tag: str, model: Any, inputs: Inputs, payload: Mapping[str, Any],
                          contract: Mapping[str, Any], md1_record: Mapping[str, Any], discovery: Mapping[str, Any]) -> dict[str, Any]:
-        """One model's calibration on D (design §7): the plain runs, GRAD's backward passes, the frozen directions, every arm,
-        the gates, the triggers and, without a stop, the frozen quantities and the reports."""
+        """One model's calibration on D (design §7): the plain runs, GRAD's backward passes, the frozen directions and G1,
+        every arm, the gates, the triggers and, without a stop, the frozen quantities and the reports."""
         config = self.config.model(tag)
         reads, naive = self._reads(tag, inputs, md1_record, discovery)
         schedule = self._schedule(tag, reads, naive)
@@ -1460,11 +1707,16 @@ class Runner:
         directions, direction_report = rt.freeze_directions(x_ref=x_ref, x_cues=x_cues, gradients=gradients,
                                                             w_hat=reads.primary.w_hat if reads.k == 1 else None, other_heads=other_heads,
                                                             naive_heads=naive_heads)
-        singular = torch.stack([rt.centre(v) for v in x_ref])
-        plural = torch.stack([rt.centre(v) for cue in ("two", "three", "many") for v in x_cues[cue]])
-        scatter = (singular - singular.mean(0)).T @ (singular - singular.mean(0)) + (plural - plural.mean(0)).T @ (plural - plural.mean(0))
-        sigma_w = scatter / float(singular.shape[0] + plural.shape[0] - 2)
-        precision = torch.linalg.inv(sigma_w + float(torch.trace(sigma_w)) / sigma_w.shape[0] * torch.eye(sigma_w.shape[0], dtype=torch.float64))
+        pairs = {f: rt.pair_geometry(x(f, "ref"), x(f, "two"), reads.primary) for f in ids}
+        g1 = self._g1_directions(reads, directions, pairs, tag, model)
+        # Mahalanobis lengths in D's within-cue covariance (the four cues' pooled covariance of x(p_c)), shrunk by tr/d to be
+        # invertible at d > 144 (implementation review 2, N3; recorded); applied to edits at RESID_PRE.L*, p_c only.
+        classes = [torch.stack([rt.centre(v) for v in vectors]) for vectors in (x_ref, *x_cues.values())]
+        scatter = sum((group - group.mean(0)).T @ (group - group.mean(0)) for group in classes)
+        sigma_w = scatter / float(sum(group.shape[0] for group in classes) - len(classes))
+        shrink = float(torch.trace(sigma_w)) / sigma_w.shape[0]
+        # At L* = 0 every frame's x(p_c) is the cue's embedding: no within-cue variance, so no Mahalanobis length.
+        precision = torch.linalg.inv(sigma_w + shrink * torch.eye(sigma_w.shape[0], dtype=torch.float64)) if shrink > 0.0 else None
 
         ex = self._executor(state, f"{prefix}|arms", self._arm_keys(frames, prompts, schedule), model=model, config=config,
                             forbidden=forbidden, nouns=nouns, scorable=scorable)
@@ -1472,35 +1724,46 @@ class Runner:
                                                 weights=weights, tolerances=tolerances, precision=precision)
         accounting["arms"] = ex.finish()
         fractions = self._fractions(measurements, shifts)
-        pairs = {f: rt.pair_geometry(x(f, "ref"), x(f, "two"), reads.primary) for f in ids}
         overshoot = sum(1 for pair in pairs.values() if pair.overshoot)
         gate_names = sorted({failure["gate"] for entries in failures.values() for failure in entries})
-        triggers = rt.calibration_triggers(overshoot_frames=overshoot, fractions_by_frame=fractions, gate_failures=gate_names, gradient_gaps=gaps)
+        non_void = {f: {tag_: value for tag_, value in values.items() if "void" not in measurements[f].get(tag_, {})} for f, values in fractions.items()}
+        triggers = rt.calibration_triggers(overshoot_frames=overshoot, fractions_by_frame=non_void, gate_failures=gate_names, gradient_gaps=gaps)
         stop = rt.calibration_stop(triggers)
-        rr.save_durably({"shifts": shifts, "fractions": fractions, "measurements": measurements}, self.output_dir / "calibrate" / f"{prefix.replace('|', '-')}.pt")
+        rr.save_durably({"shifts": shifts, "fractions": fractions, "measurements": measurements,
+                         "x_read": {f: {label: x(f, label) for label in plain[f]} for f in ids}, "gradients": gradients},
+                        self.output_dir / "calibrate" / f"{prefix.replace('|', '-')}.pt")
         weak = [f for f in ids if md1.weak(shifts[f]["full_two"])]
+        weak_map = {f: f in weak for f in ids}
         frame_values = [rt.frame_values(self._by_name(fractions[f]), measurements[f].get("SUF-NEG@two", {}).get("c_bar", math.nan) - shifts[f]["c"]["ref"],
-                                        weak=f in weak) for f in ids]
+                                        weak=weak_map[f]) for f in ids]
         floors_u = rt.g2_floor_direction(config.d_model, layer)
         floors = [abs(float((x(f, "ref").to(torch.float32).double() + floors_u).to(torch.float32).double() @ floors_u
                             - x(f, "ref").to(torch.float32).double() @ floors_u) - 1.0) for f in ids]
         report = {
             "per_frame": {f: {"s": pairs[f].s, "dr": pairs[f].dr, "off_norm": float(torch.linalg.vector_norm(pairs[f].off_c)), "overshoot": pairs[f].overshoot,
-                              "perp_ratio": pairs[f].perp_ratio, "full_two": shifts[f]["full_two"], "weak": f in weak} for f in ids},
+                              "perp_ratio": pairs[f].perp_ratio, "full_two": shifts[f]["full_two"], "weak": weak_map[f]} for f in ids},
             "families_on_D": self._family_report(frame_values, ids, md1.split_d(ids, self.config.d_split) if tag == "p160" else None),
-            "directions": direction_report,
+            "directions": direction_report, "g1": g1,
             "arms": self._arm_report(measurements, fractions, schedule),
-            "natural_ranges": {cue: [min(float(v @ c) for v in vectors), max(float(v @ c) for v in vectors)]
-                               for cue, vectors in (("ref", x_ref), *x_cues.items()) for c in [reads.primary.covectors[0]]},
+            "natural_ranges": {cue: [[min(float(v @ c) for v in vectors), max(float(v @ c) for v in vectors)] for c in reads.primary.covectors]
+                               for cue, vectors in (("ref", x_ref), *x_cues.items())},
             "g2_floor": {"max": max(floors), "median_over_s": _median([floor / pairs[f].s for floor, f in zip(floors, ids)])},
             "gradient_gaps_max": max(gaps), "weak_frames": weak, "overshoot_frames": overshoot,
+            "mahalanobis_covariance": ("the four cues' pooled within-cue covariance of x(p_c) on D, plus tr/d times the identity" if precision is not None
+                                       else "undefined: D's within-cue covariance at this site is zero"),
         }
+        if reads.k == 1:  # design §7: D's DX, MD and GRAD discrepancies, exploratory evidence on H6
+            rows = self._ps_rows(ids, fractions, measurements, weak_map)
+            report["ps_discrepancies_on_D"] = {u: {"rem": _median([row[u]["deviation_rem"] for row in rows if row[u]["deviation_rem"] is not None]),
+                                                   "ins": _median([row[u]["deviation_ins"] for row in rows if row[u]["deviation_ins"] is not None])}
+                                               for u in ("DX", "MD", "GRAD")}
         common = {"reads": {"layer": layer, "read_set": list(read_set), "k": reads.k, "primary": rt.space_to_json(reads.primary),
                             "held_out": rt.space_to_json(reads.held_out),
                             "positive_control": rt.space_to_json(reads.positive_control) if reads.positive_control is not None else None,
                             "primary_source": reads.primary_source},
                   "naive": naive, "schedule": [{"tag": arm.tag, "class": arm.cls, "families": list(arm.definition.families)} for arm in schedule],
-                  "tolerances": tolerances, "accounting": accounting, "gate_failures": failures, "triggers": triggers, "report": report}
+                  "tolerances": tolerances, "accounting": accounting, "gate_failures": failures, "triggers": triggers, "report": report,
+                  "voids": {f: {tag_: entry["void"] for tag_, entry in measurements[f].items() if not tag_.startswith("_") and "void" in entry} for f in ids}}
         if stop is not None:
             return {"status": "stopped", "stop": stop, "label": rt.stopped_label(stop["trigger"]), **common}
         out: dict[str, Any] = {"status": "calibrated", **common,
@@ -1605,13 +1868,15 @@ class Runner:
     def lock(self) -> int:
         payload = self.committed("confirmation")
         self.committed("contract")
-        self.committed("md1")
+        md1_record = self.committed("md1")
         discovery = self.committed("discovery")
+        self.require_committed_code()
         state = self.load_state()
         path = self.file("lock")
         if path.exists() and self.tracked(path):
             raise PhaseError("the lock is committed; it is never rewritten")
         calibrations = self._calibration_records(state, discovery)
+        self.check_confirmation(state, md1_record, discovery, *calibrations.values())
         for record in calibrations.values():
             self.require_unchanged_since(record, record["_file"])
         surviving = [tag for tag in MODEL_ORDER if tag in calibrations and calibrations[tag]["status"] == "calibrated"]
@@ -1624,7 +1889,7 @@ class Runner:
             record = calibrations[tag]
             reads = self._reads_from(record, tag)
             schedule = self._schedule(tag, reads, record["naive"])
-            if [arm.tag for arm in schedule] != [entry["tag"] for entry in record["schedule"]]:
+            if [(arm.tag, arm.cls) for arm in schedule] != [(entry["tag"], entry["class"]) for entry in record["schedule"]]:
                 raise PhaseError(f"{tag}: the schedule does not reproduce the calibration's")
             self._directions_from(record)
             s1 = self._plain_keys(frames_c, prompts, schedule, "S1:")
@@ -1638,7 +1903,7 @@ class Runner:
                            "gatekeeping": "serial (R, I; position, direction; B, H)" if tag == "p160" else "stage 1, then one Holm stage over position, direction, B and H",
                            "manifests": {"S1": sorted(s1), "S2": sorted(s2)},
                            "manifest_sha256": {"S1": pm.sha256_text(pm.canonical_json(sorted(s1))), "S2": pm.sha256_text(pm.canonical_json(sorted(s2)))}}
-        provenance = self.provenance()
+        provenance = self.provenance(state)
         lock = {"experiment": rt.EXPERIMENT, "kind": "the preregistration lock (the user commits it before stage 1)",
                 "files": {name: rc.file_sha256(self.file(name)) for name in ("confirmation", "contract", "md1", "discovery")},
                 "discovery": {"status": discovery["status"], "stop": discovery.get("stop")},
@@ -1670,23 +1935,24 @@ class Runner:
                       f"- Margins and ε_noun: {(model['calibration'] or {}).get('margins')}; {model['epsilon_noun']}.",
                       f"- Arms per frame: {len(model['schedule'])}; S1 {len(model['manifests']['S1'])} keys, S2 {len(model['manifests']['S2'])} keys.",
                       f"- Tolerances: {model['tolerances']}."]
-        lines += ["", "Labels, thresholds and orders: design revision 5 §8 and plan revision 4 § Statistics, bound by the lock's digest.", ""]
+        lines += ["", "Labels, thresholds and orders: design revision 5 §8 and plan revision 5 § Statistics, bound by the lock's digest.", ""]
         return "\n".join(lines)
 
-    def _check_lock(self, lock: Mapping[str, Any]) -> None:
-        """The lock's files and rendered preregistration still verify (refusals)."""
+    def _check_lock(self, lock: Mapping[str, Any], *, error: type[Exception] = PhaseError) -> None:
+        """The lock's files and rendered preregistration still verify (refusals before stage 1; incidents at the barrier)."""
         for name, digest in lock["files"].items():
             if rc.file_sha256(self.file(name)) != digest:
-                raise PhaseError(f"{FILES[name]} changed since the lock")
+                raise error(f"{FILES[name]} changed since the lock")
         for tag, model in lock["models"].items():
             if rc.file_sha256(self.experiment_dir / model["calibration_file"]) != model["calibration_sha256"]:
-                raise PhaseError(f"{tag}'s calibration record changed since the lock")
+                raise error(f"{tag}'s calibration record changed since the lock")
         if not self.tracked(self.file("preregistration")) or not self.clean(self.file("preregistration")):
             raise PhaseError(f"{FILES['preregistration']} must be committed with the lock")
         if self.file("preregistration").read_text(encoding="utf-8") != self.render_preregistration(lock):
-            raise PhaseError(f"{FILES['preregistration']} is not the lock's rendering")
+            raise error(f"{FILES['preregistration']} is not the lock's rendering")
 
-    def _load_battery_model(self, tag: str, lock: Mapping[str, Any]) -> tuple[Any, rt.ModelConfig, rt.ModelReads, rt.FrozenDirections, tuple[rt.Arm, ...], dict[str, Any]]:
+    def _load_battery_model(self, tag: str, lock: Mapping[str, Any], inputs: Inputs) -> tuple[Any, rt.ModelConfig, rt.ModelReads, rt.FrozenDirections,
+                                                                                                tuple[rt.Arm, ...], dict[str, Any], dict[str, Any]]:
         """Load one locked model and re-derive its reads, directions and schedule; G1 on every read (an incident)."""
         model_lock = lock["models"][tag]
         config = self.config.model(tag)
@@ -1696,6 +1962,7 @@ class Runner:
         if {name: rc.tensor_digest(vector) for name, vector in directions.directions.items()} != model_lock["direction_digests"]:
             raise IncidentError(f"{tag}: the frozen directions do not reproduce the lock's digests")
         schedule = self._schedule(tag, reads, model_lock["naive"])
+        runtime = self.check_runtime(inputs, config)
         model = self.load(config)
         for name, space in (("primary", reads.primary), ("held_out", reads.held_out), ("positive_control", reads.positive_control)):
             if space is None:
@@ -1703,7 +1970,16 @@ class Runner:
             g1 = rt.g1_space(model, space, reads.layer, reads.read_set)
             if not g1["passes"]:
                 raise IncidentError(f"G1: {tag}'s {name} read does not recompute from the weights ({g1})")
-        return model, config, reads, directions, schedule, record
+        return model, config, reads, directions, schedule, record, runtime
+
+    def _phase_failure(self, state: dict[str, Any], phase: str, error: BaseException) -> int:
+        """After a phase's ledger, or for an integrity failure before it (G1, digests), an incident; otherwise the phase
+        block is withdrawn and the refusal raised (implementation review 3, N1)."""
+        if any(name.startswith(f"{phase}|") for name in state["ledgers"]) or isinstance(error, IncidentError):
+            return self.record_incident(state, phase, error)
+        del state["phases"][phase]
+        self.write_state(state)
+        raise error
 
     # -- stage 1 --------------------------------------------------------------
 
@@ -1712,27 +1988,28 @@ class Runner:
         self._check_lock(lock)
         self.require_unchanged_since(lock, FILES["lock"])
         payload = self.committed("confirmation")
+        self.require_committed_code()
         state = self.load_state()
-        if "stage1" in state["phases"]:
+        self.check_confirmation(state, lock)
+        if "stage1" in state["phases"] or self.file("stage1").exists():
             raise PhaseError("stage 1 runs once")
         inputs = self.inputs()
         frames_c, reserve = self.confirmation_frames(payload)
         prompts = {frame.frame_id: self.c_prompts(frame) for frame in frames_c}
         rt.assert_fresh({**rt.prompt_sequences(frames_c), **rt.prompt_sequences(reserve)}, self.g7_sequences(inputs, state), what="stage 1")
         forbidden = self.guarded(inputs, payload, c=False)
-        provenance = self.provenance()
+        provenance = self.provenance(state)
         state["phases"]["stage1"] = {"status": "running", "commit": provenance["protocol_commit"]}
         self.write_state(state)
         table: dict[str, Any] = {}
         try:
             for tag in [tag for tag in MODEL_ORDER if tag in lock["models"]]:
-                model, config, reads, directions, schedule, record = self._load_battery_model(tag, lock)
+                model, config, reads, directions, schedule, record, runtime = self._load_battery_model(tag, lock, inputs)
                 nouns, scorable = self.nouns_for(model, inputs)
-                keys = lock["models"][tag]["manifests"]["S1"]
-                ex = self._executor(state, f"stage1|{tag}", self._plain_keys(frames_c, prompts, schedule, "S1:"), model=model, config=config,
-                                    forbidden=forbidden, nouns=nouns, scorable=scorable)
-                if sorted(ex.allowed) != keys:
+                keys = self._plain_keys(frames_c, prompts, schedule, "S1:")
+                if sorted(keys) != lock["models"][tag]["manifests"]["S1"]:
                     raise IncidentError(f"{tag}: the stage-1 keys are not the lock's S1 manifest")
+                ex = self._executor(state, f"stage1|{tag}", keys, model=model, config=config, forbidden=forbidden, nouns=nouns, scorable=scorable)
                 plain = self._plain_runs(ex, frames_c, prompts, schedule, config, reads.layer, key_prefix="S1:")
                 accounting = ex.finish()
                 shifts = self._shifts(plain, ex)
@@ -1740,17 +2017,13 @@ class Runner:
                                 self.output_dir / "stage1" / f"{tag}.pt")
                 precondition = sum(1 for frame in frames_c if not md1.weak(shifts[frame.frame_id]["full_two"]))
                 table[tag] = {"precondition": {"count": precondition, "threshold": self.config.precondition, "met": precondition >= self.config.precondition},
-                              "shifts": {frame_id: dict(values) for frame_id, values in shifts.items()},
+                              "shifts": {frame_id: dict(values) for frame_id, values in shifts.items()}, "runtime": runtime,
                               "logits_digests": {cr.tagged_key(run.prompt, "S1:" + ("REF@two" if label == "ref" else f"PL@{label}")): rc.tensor_digest(run.logits.double())
                                                  for runs in plain.values() for label, run in runs.items()},
                               "accounting": accounting,
                               "pt": self._pt_table(record, reads, directions, plain, frames_c) if reads.k == 1 else "NOT_TESTED_MULTI_HEAD"}
         except BaseException as error:  # noqa: BLE001 - an interruption after a ledger is an incident too
-            if not any(name.startswith("stage1|") for name in state["ledgers"]):
-                del state["phases"]["stage1"]
-                self.write_state(state)
-                raise
-            return self.record_incident(state, "stage1", error)
+            return self._phase_failure(state, "stage1", error)
         written = self.write_file("stage1", {"experiment": rt.EXPERIMENT, "kind": "the stage-1 table (the user commits it before stage 2)",
                                              "lock_sha256": rc.file_sha256(self.file("lock")), "models": table, **provenance})
         state["phases"]["stage1"]["status"] = "complete"
@@ -1760,8 +2033,8 @@ class Runner:
 
     def _pt_table(self, record: Mapping[str, Any], reads: rt.ModelReads, directions: rt.FrozenDirections,
                   plain: Mapping[str, Mapping[str, pm.PromptRun]], frames: Sequence[pm.Frame]) -> dict[str, Any]:
-        """PT's per-frame predictions (design §8.4), before any edit: each predicted arm's planned ``ρ`` and ``λ`` from C's
-        plain captures, the pooled curve plus ``λ`` times D's median OFF effect, and ``τ(ρ)``."""
+        """PT's per-frame predictions (design §8.4), before any edit: each predicted arm's planned ``ρ`` (READ's exactly 1)
+        and ``λ`` from C's plain captures, the pooled curve plus ``λ`` times D's median OFF effect, and ``τ(ρ)``."""
         calibration = record["calibration"]
         cal = rt.Calibration(tuple(tuple((float(a), float(b)) for a, b in points) for points in calibration["removal_ladders"]),
                              tuple(tuple((float(a), float(b)) for a, b in points) for points in calibration["install_ladders"]),
@@ -1772,10 +2045,13 @@ class Runner:
             state = rt.PlainState(frame, {label: run.slices for label, run in plain[frame.frame_id].items()})
             pair = rt.pair_geometry(state.vector("ref", f"RESID_PRE.L{reads.layer}", "p_c"), state.vector("two", f"RESID_PRE.L{reads.layer}", "p_c"), reads.primary)
             for name in rt.PT_ARMS:
+                if name.endswith("READ"):  # READ's planned ρ is 1 by definition (implementation review 2, S1)
+                    rows[name].append({"frame": frame.frame_id, **rt.pt_prediction(cal, arm=name, rho=1.0, lam=0.0)})
+                    continue
                 arm = rt.Arm(name, "two", rt.definition_of(name))
                 plan = rt.arm_edit(arm, state, reads, directions, model_tag=reads.model)
                 rho = rt.realized_rho(plan.edit, pair.dr, removal=name.startswith("NEC-"), w_c=reads.primary.w_c)
-                lam = 0.0 if name.endswith("READ") else rt.off_read_coefficient(plan.direction, pair)
+                lam = rt.off_read_coefficient(plan.direction, pair)
                 rows[name].append({"frame": frame.frame_id, **rt.pt_prediction(cal, arm=name, rho=rho, lam=lam)})
         for name in ("NEC-DX", "SUF-DX"):  # DX: uninformative if the median over C of τ(ρ_f) exceeds 0.20
             informative = (_median([row["tau"] for row in rows[name]]) or math.inf) <= rt.TAU_CAP
@@ -1789,31 +2065,34 @@ class Runner:
         lock = self.committed("lock")
         table = self.committed("stage1")
         payload = self.committed("confirmation")
-        if table["lock_sha256"] != rc.file_sha256(self.file("lock")):
-            raise PhaseError("the stage-1 table was not written under the committed lock")
-        self._check_lock(lock)
         self.require_unchanged_since(lock, FILES["lock"])
+        self.require_committed_code()
         rt.assert_frozen_blobs()
         state = self.load_state()
-        if "confirm" in state["phases"]:
+        self.check_confirmation(state, lock, table)
+        if "confirm" in state["phases"] or self.file("confirm").exists():
             raise PhaseError("stage 2 runs once")
         inputs = self.inputs()
         frames_c, reserve = self.confirmation_frames(payload)
         prompts = {frame.frame_id: self.c_prompts(frame) for frame in frames_c}
-        executed_keys = {key for keys in inputs.executed.values() for key in keys} | {key for keys in state["ledgers"].values() for key in keys}
-        for tag, model_lock in lock["models"].items():
-            if executed_keys & set(model_lock["manifests"]["S2"]):
-                raise PhaseError(f"{tag}: a stage-2 key is already in a ledger")
         rt.assert_fresh({**rt.prompt_sequences(frames_c), **rt.prompt_sequences(reserve)}, self.g7_sequences(inputs, state, exclude=("stage1|",)),
                         what="the barrier")
         forbidden = self.guarded(inputs, payload, c=False)
-        provenance = self.provenance()
+        provenance = self.provenance(state)
         state["phases"]["confirm"] = {"status": "running", "commit": provenance["protocol_commit"]}
         self.write_state(state)
         results: dict[str, Any] = {}
         try:
+            # The barrier's incidents (plan § Phases): the committed files and digests, the stage-1 record, a spent S2 key.
+            if table["lock_sha256"] != rc.file_sha256(self.file("lock")):
+                raise IncidentError("the stage-1 table was not written under the committed lock")
+            self._check_lock(lock, error=IncidentError)
+            executed_keys = {key for keys in inputs.executed.values() for key in keys} | {key for keys in state["ledgers"].values() for key in keys}
+            for tag, model_lock in lock["models"].items():
+                if executed_keys & set(model_lock["manifests"]["S2"]):
+                    raise IncidentError(f"{tag}: a stage-2 key is already in a ledger")
             for tag in [tag for tag in MODEL_ORDER if tag in lock["models"]]:
-                model, config, reads, directions, schedule, record = self._load_battery_model(tag, lock)
+                model, config, reads, directions, schedule, record, runtime = self._load_battery_model(tag, lock, inputs)
                 nouns, scorable = self.nouns_for(model, inputs)
                 keys = self._plain_keys(frames_c, prompts, schedule, "S2:") + self._arm_keys(frames_c, prompts, schedule, "S2:")
                 if sorted(keys) != lock["models"][tag]["manifests"]["S2"]:
@@ -1831,32 +2110,27 @@ class Runner:
                                                         weights=weights, tolerances=lock["models"][tag]["tolerances"], key_prefix="S2:")
                 accounting = ex.finish()
                 shifts = self._shifts(plain, ex)
-                pairs = {frame.frame_id: rt.pair_geometry(plain[frame.frame_id]["ref"].slice((f"RESID_PRE.L{reads.layer}", frame.p_c)).double().reshape(-1),
-                                                          plain[frame.frame_id]["two"].slice((f"RESID_PRE.L{reads.layer}", frame.p_c)).double().reshape(-1), reads.primary)
-                         for frame in frames_c}
                 saved = {"shifts": shifts, "measurements": measurements, "failures": failures,
-                         "contrasts": {f: {label: ex.contrasts(run) for label, run in runs.items()} for f, runs in plain.items()},
-                         "lambda": {f: {"DX": rt.off_read_coefficient(pairs[f].dx_hat, pairs[f]),
-                                        **{u: rt.off_read_coefficient(directions.directions[u], pairs[f]) for u in ("MD", "GRAD") if u in directions.directions}}
-                                    for f in pairs}}
+                         "contrasts": {f: {label: ex.contrasts(run) for label, run in runs.items()} for f, runs in plain.items()}}
                 rr.save_durably(saved, self.output_dir / "confirm" / f"{tag}.pt")
-                results[tag] = {"accounting": accounting, "score": self._score(tag, lock, table, saved, schedule)}
+                results[tag] = {"accounting": accounting, "runtime": runtime, "score": self._score(tag, lock, table, saved, schedule)}
         except BaseException as error:  # noqa: BLE001 - an interruption after a ledger is an incident too
-            if not any(name.startswith("confirm|") for name in state["ledgers"]):
-                del state["phases"]["confirm"]
-                self.write_state(state)
-                raise
-            return self.record_incident(state, "confirm", error)
+            return self._phase_failure(state, "confirm", error)
         verdict = self._verdict(lock, results)
         state["phases"]["confirm"].update({"status": "complete", "results": normalized(results), "verdict": normalized(verdict)})
         self.write_state(state)
+        self.write_file("confirm", {"experiment": rt.EXPERIMENT, "kind": "the stage-2 result (written once; the report recomputes it)",
+                                    "verdict": verdict, "labels": {tag: result["score"]["label"] for tag, result in results.items()},
+                                    "measurements": {tag: rc.file_sha256(self.output_dir / "confirm" / f"{tag}.pt") for tag in results}, **provenance})
         self.log(f"stage 2 complete; the 160M verdict: {verdict['verdict']}{' + ' + verdict['appended'] if 'appended' in verdict else ''}")
         return 0
 
     def _verdict(self, lock: Mapping[str, Any], results: Mapping[str, Any]) -> dict[str, Any]:
         """The 160M verdict from the locked outcomes (design §8.6; plan revision 4)."""
-        discovery = lock["discovery"]
-        stopped = lock.get("stopped", {})
+        return self._verdict_from(lock["discovery"], lock.get("stopped", {}), results)
+
+    @staticmethod
+    def _verdict_from(discovery: Mapping[str, Any], stopped: Mapping[str, Any], results: Mapping[str, Any]) -> dict[str, Any]:
         pc = None
         if "p70" in results:
             pc = results["p70"]["score"]["label"].get("PC")
@@ -1877,8 +2151,7 @@ class Runner:
         """One model's statistics, labels and reported outputs from the saved stage-2 measurements (design §8; plan §
         Statistics). Recomputed bit for bit by the report (G6)."""
         model_lock = lock["models"][tag]
-        shifts, measurements, failures = saved["shifts"], saved["measurements"], saved["failures"]
-        contrasts, lambdas = saved["contrasts"], saved["lambda"]
+        shifts, measurements, failures, contrasts = saved["shifts"], saved["measurements"], saved["failures"], saved["contrasts"]
         ids = list(shifts)
         fractions = self._fractions(measurements, shifts)
         weak = {f: md1.weak(shifts[f]["full_two"]) for f in ids}
@@ -1899,19 +2172,7 @@ class Runner:
         values = [rt.frame_values(self._by_name(fractions[f]), a_neg(f), weak=weak[f]) for f in ids]
         ps = pt = None
         if k == 1:
-            rows = []
-            for f in ids:
-                by = self._by_name(fractions[f])
-                row = {}
-                for u in ("DX", "MD", "GRAD"):
-                    nec, suf = entry(f, f"NEC-{u}@two"), entry(f, f"SUF-{u}@two")
-                    if weak[f] or "void" in nec or "void" in suf:
-                        row[u] = {"deviation_rem": None, "deviation_ins": None}
-                        continue
-                    row[u] = {"deviation_rem": by[f"NEC-{u}"] - rt.ps_prediction(by, arm=f"NEC-{u}", rho=nec["g2"]["rho"], lam=lambdas[f][u]),
-                              "deviation_ins": by[f"SUF-{u}"] - rt.ps_prediction(by, arm=f"SUF-{u}", rho=suf["g2"]["rho"], lam=lambdas[f][u])}
-                rows.append(row)
-            ps = rt.projection_sufficiency(rows, model_lock["calibration"]["margins"])
+            ps = rt.projection_sufficiency(self._ps_rows(ids, fractions, measurements, weak), model_lock["calibration"]["margins"])
             pt_table = {}
             for name, predictions in table["models"][tag]["pt"].items():
                 pt_table[name] = []
@@ -1935,8 +2196,8 @@ class Runner:
                 by_noun.setdefault(n, []).append(f_ins)
                 if k == 1 and all("void" not in entry(f, f"{name}@two") for name in ladder_names):
                     ps_cells.append({"fractions": {name: float((entry(f, f"{name}@two")["contrasts"][n] - ref[n]) / full[n]) for name in ladder_names},
-                                     "rho": {arm: entry(f, f"{arm}@two")["g2"]["rho"] for arm in ("NEC-DX", "SUF-DX")},
-                                     "lambda": {arm: lambdas[f]["DX"] for arm in ("NEC-DX", "SUF-DX")}})
+                                     "rho": {arm: entry(f, f"{arm}@two")["rho_read"] for arm in ("NEC-DX", "SUF-DX")},
+                                     "lambda": {arm: entry(f, f"{arm}@two")["lambda_read"] for arm in ("NEC-DX", "SUF-DX")}})
         noun_medians = {}
         for n, f_ins in by_noun.items():
             interval = ri.median_with_interval(f_ins, ri.bootstrap_index(len(f_ins)))
@@ -1960,134 +2221,181 @@ class Runner:
                                voided_qualifiers=voided_qualifiers, k=k, position_evaluable=bool(model_lock["position_evaluable"]["evaluable"]),
                                ps=ps, pt=pt, per_item=per_item, collinear=bool(model_lock["collinearity"]["collinear"]),
                                near_redundant=bool(model_lock["principal_cosine"]["near_redundant"]), pc=pc, precondition=self.config.precondition)
+        voids = {f: {name: item["void"] for name, item in measurements[f].items() if not name.startswith("_") and "void" in item} for f in ids}
         return {"label": label, "precondition": {"count": precondition_count, "threshold": self.config.precondition},
-                "voided": {name: classes.get(name) for name in voided}, "failures": failures, "ps": ps, "pt": pt,
+                "voided": {name: classes.get(name) for name in voided}, "void_runs": {f: v for f, v in voids.items() if v}, "failures": failures,
+                "ps": ps, "pt": pt,
                 "per_item": {"label": per_item, "cells": len(cells), "noun_ps_share": noun_share,
                              "third_criterion": "tested" if noun_share is not None else "not tested"},
-                "values": values, "reported": self._reported(ids, fractions, measurements, weak, schedule, values, table, tag)}
+                "values": values, "reported": self._reported(ids, fractions, measurements, shifts, schedule, values, table, tag, model_lock)}
 
     def _reported(self, ids: Sequence[str], fractions: Mapping[str, Mapping[str, float]], measurements: Mapping[str, Mapping[str, Mapping[str, Any]]],
-                  weak: Mapping[str, bool], schedule: Sequence[rt.Arm], values: Sequence[Mapping[str, float]], table: Mapping[str, Any], tag: str) -> dict[str, Any]:
-        """Design §8.7–§8.9's reported outputs (no force): medians with bootstrap intervals, the stratum, the baselines'
-        ``B^u``, the interchange arms, the selectivity of the head choice, the naive heads, the ``p_t`` routes, the head
-        and other-reader shares, and the Spearman of ``F(NEC-DX)`` against PT's prediction."""
+                  shifts: Mapping[str, Mapping[str, Any]], schedule: Sequence[rt.Arm], values: Sequence[Mapping[str, float]], table: Mapping[str, Any],
+                  tag: str, model_lock: Mapping[str, Any]) -> dict[str, Any]:
+        """Design §8.3 and §8.7–§8.9's reported outputs (no force): the decision medians at WORST with bootstrap intervals;
+        the stratum with each cue's own weak status; the baselines' ``B^u``; the interchange arms; the selectivity of the
+        head choice; every naive head (in ``T``, the same as another, or with its arm, its edit length and realized ``ρ``
+        at ``L*``); the ``p_t`` routes, the head and other-reader shares, the layer control and NEC-UP's realized ``ρ`` at
+        ``L*``; the no-force PS of the secondary edits; 70M's H against BREAD/BOFF; the Spearman of ``F(NEC-DX)`` against
+        PT; the KL and noun-mass records. A void run is excluded and counted (implementation review 2, S7)."""
         index = ri.bootstrap_index(len(ids))
         tags = {arm.tag for arm in schedule}
+        weak = {cue: {f: md1.weak(shifts[f][f"full_{cue}"]) for f in ids} for cue in ("two", "three", "many")}
+        read_set = list(model_lock["reads"]["read_set"])
 
         def column(name: str, cue: str = "two") -> list[float]:
             return [fractions[f].get(f"{name}@{cue}", math.nan) for f in ids]
 
-        def worst_if_weak(series: Sequence[float]) -> list[float]:
-            return [-math.inf if weak[f] else value for f, value in zip(ids, series)]
+        def summary(family: str, series: Sequence[float], cue: str = "two") -> dict[str, Any]:
+            kept = [(-math.inf if weak[cue][f] else value) for f, value in zip(ids, series) if weak[cue][f] or not math.isnan(value)]
+            return {**rt.family_summary(family, kept), "void_excluded": len(ids) - len(kept)}
+
+        def med(name: str, key: str) -> float | None:
+            return _median([measurements[f][name][key] for f in ids if _finite(measurements[f].get(name, {}).get(key))])
 
         f_rem, f_ins = column("NEC-READ"), column("SUF-READ")
-        out: dict[str, Any] = {"medians": {name: ri.median_with_interval([value[name] if _finite(value.get(name)) else None for value in values], index)
+        out: dict[str, Any] = {"medians": {name: ri.median_with_interval([None if math.isnan(value.get(name, math.nan)) else value[name] for value in values], index)
                                            for name in ("N", "S", "Z", "A_neg", "B", "H", "F_rem", "F_ins") if any(name in value for value in values)}}
-        stratum = {}
-        for cue in ("three", "many"):
-            full = [fractions[f].get(f"PL@{cue}") for f in ids]
-            n_values = [a - b for a, b in zip(column("NEC-OFF", cue), column("NEC-READ", cue))]
-            s_values = [a - b for a, b in zip(column("SUF-READ", cue), column("SUF-OFF", cue))]
-            stratum[cue] = {"R": rt.family_summary("R", n_values), "I": rt.family_summary("I", s_values), "frames": len(full)}
-        out["stratum"] = stratum
-        baselines = {}
-        for u in ("MD", "PC1", "LDA", "GRAD", "DX-FP"):
-            if f"NEC-{u}@two" in tags:
-                series = worst_if_weak([min(a - b, c - d) for a, b, c, d in zip(column(f"NEC-{u}"), f_rem, f_ins, column(f"SUF-{u}"))])
-                baselines[u] = rt.family_summary("B", series)
-        out["baselines_B_u"] = baselines
-        interchange = {}
-        for u in ("MD", "PC1", "LDA", "GRAD"):
-            if f"NEC-IX-{u}@two" in tags:
-                interchange[u] = {"removal": rt.family_summary("R", [a - b for a, b in zip(column("NEC-OFF"), column(f"NEC-IX-{u}"))]),
-                                  "installation": rt.family_summary("I", [a - b for a, b in zip(column(f"SUF-IX-{u}"), column("SUF-OFF"))]),
-                                  "length_over_s": _median([measurements[f].get(f"NEC-IX-{u}@two", {}).get("edit_length", math.nan)
-                                                            / max(measurements[f].get("NEC-READ@two", {}).get("edit_length", math.nan), 1e-300) for f in ids])}
-        out["interchange"] = interchange
+        out["stratum"] = {cue: {"R": summary("R", [a - b for a, b in zip(column("NEC-OFF", cue), column("NEC-READ", cue))], cue),
+                                "I": summary("I", [a - b for a, b in zip(column("SUF-READ", cue), column("SUF-OFF", cue))], cue),
+                                "weak_frames": sum(weak[cue].values())} for cue in ("three", "many")}
+        out["baselines_B_u"] = {u: summary("B", [rt.nan_min(a - b, c - d) for a, b, c, d in zip(column(f"NEC-{u}"), f_rem, f_ins, column(f"SUF-{u}"))])
+                                for u in ("MD", "PC1", "LDA", "GRAD", "DX-FP") if f"NEC-{u}@two" in tags}
+        out["interchange"] = {u: {"removal": summary("R", [a - b for a, b in zip(column("NEC-OFF"), column(f"NEC-IX-{u}"))]),
+                                  "installation": summary("I", [a - b for a, b in zip(column(f"SUF-IX-{u}"), column("SUF-OFF"))]),
+                                  "length_over_s": _median([measurements[f][f"NEC-IX-{u}@two"]["edit_length"] / measurements[f]["NEC-READ@two"]["edit_length"]
+                                                            for f in ids if _finite(measurements[f].get(f"NEC-IX-{u}@two", {}).get("edit_length"))
+                                                            and _finite(measurements[f].get("NEC-READ@two", {}).get("edit_length"))])}
+                              for u in ("MD", "PC1", "LDA", "GRAD") if f"NEC-IX-{u}@two" in tags}
         others = sorted({arm.name[len("NEC-W-"):] for arm in schedule if arm.name.startswith("NEC-W-")})
         beats = 0
         for i, f in enumerate(ids):
-            if weak[f] or not others:
+            if weak["two"][f] or not others:
                 continue
-            rem_med = _median([fractions[f].get(f"NEC-W-{h}@two", math.nan) for h in others])
-            ins_med = _median([fractions[f].get(f"SUF-W-{h}@two", math.nan) for h in others])
+            rem_med = _median([v for v in (fractions[f].get(f"NEC-W-{h}@two", math.nan) for h in others) if not math.isnan(v)])
+            ins_med = _median([v for v in (fractions[f].get(f"SUF-W-{h}@two", math.nan) for h in others) if not math.isnan(v)])
             if rem_med is not None and ins_med is not None and f_rem[i] < rem_med and f_ins[i] > ins_med:
                 beats += 1
         out["selectivity"] = {"frames_read_beats_other_heads": beats, "against": 26, "other_heads": len(others)}
-        naive = {}
+        naive: dict[str, Any] = {}
+        seen: dict[str, str] = {}
         for name in rt.NAIVE_NAMES:
-            if f"NEC-{name}@two" in tags:
+            head = model_lock["naive"].get(name)
+            if head is None:
+                naive[name] = {"head": None}
+            elif head in read_set:
+                naive[name] = {"head": head, "in_T": True}
+            elif head in seen:
+                naive[name] = {"head": head, "same_as": seen[head]}
+            else:
+                seen[head] = name
                 rem, ins = column(f"NEC-{name}"), column(f"SUF-{name}")
-                naive[name] = {"median_F_rem": _median([v for v in rem if _finite(v)]), "median_F_ins": _median([v for v in ins if _finite(v)]),
-                               "frames_T_beats": sum(1 for i, f in enumerate(ids) if not weak[f] and f_rem[i] < rem[i] and f_ins[i] > ins[i])}
+                naive[name] = {"head": head, "layer_below_L*": md1.label_parts(head)[0] < int(model_lock["reads"]["layer"]),
+                               "median_F_rem": _median([v for v in rem if _finite(v)]), "median_F_ins": _median([v for v in ins if _finite(v)]),
+                               "frames_T_beats": sum(1 for i, f in enumerate(ids) if not weak["two"][f] and f_rem[i] < rem[i] and f_ins[i] > ins[i]),
+                               "edit_length": med(f"NEC-{name}@two", "edit_length"), "rho_at_read": med(f"NEC-{name}@two", "rho_read")}
         out["naive"] = naive
-        routes = {}
+        routes: dict[str, Any] = {}
         for pair_name in ("PT", "ABH-PT"):
             if f"NEC-{pair_name}@two" in tags:
-                series = [min((1 - a) - 2 * (1 - b), c - 2 * d) for a, b, c, d in zip(f_rem, column(f"NEC-{pair_name}"), f_ins, column(f"SUF-{pair_name}"))]
-                routes[pair_name] = rt.family_summary("position", worst_if_weak(series))
+                routes[pair_name] = summary("position", [rt.nan_min((1 - a) - 2 * (1 - b), c - 2 * d)
+                                                         for a, b, c, d in zip(f_rem, column(f"NEC-{pair_name}"), f_ins, column(f"SUF-{pair_name}"))])
         for name in ("NEC-WPT", "SUF-WPT", "HEAD-NEC", "HEAD-SUF", "HEAD-NEC-V", "HEAD-SUF-V", "ABH-NEC", "ABH-SUF", "NEC-SITE", "SUF-SITE",
-                     "NEC-PREV", "SUF-PREV", "NEC-UP"):
+                     "NEC-PREV", "SUF-PREV", "NEC-UP", "PC-SWAP-PL", "PC-SWAP-REF"):
             if f"{name}@two" in tags:
-                routes[name] = {"median_F": _median([v for v in column(name) if _finite(v)])}
+                routes[name] = {"median_F": _median([v for v in column(name) if _finite(v)]), "median_rho_at_read": med(f"{name}@two", "rho_read")}
         out["routes_and_shares"] = routes
+        if int(model_lock["reads"]["k"]) == 1 and model_lock.get("calibration"):
+            margins = model_lock["calibration"]["margins"]
+            secondary = [name[len("NEC-"):] for name in (arm.name for arm in schedule)
+                         if name.startswith("NEC-") and name[len("NEC-"):] in {"PC1", "LDA", "NAT", "DORM", "UP"} | {f"ISO-{j}" for j in range(1, rt.K_ISO + 1)}
+                         | {f"W-{h}" for h in others}]
+            rows = self._ps_rows(ids, fractions, measurements, weak["two"], names=secondary)
+            ps_secondary = {}
+            for u in secondary:
+                rem = [row[u]["deviation_rem"] for row in rows]
+                ins = [row[u]["deviation_ins"] for row in rows]
+                agree = sum(1 for a, b in zip(rem, ins) if a is not None and abs(a) <= margins["epsilon_rem"] and (b is None or abs(b) <= margins["epsilon_ins"]))
+                ps_secondary[u] = {"agree": agree, "median_rem": _median([v for v in rem if v is not None]),
+                                   "median_ins": _median([v for v in ins if v is not None])}
+            out["ps_secondary"] = ps_secondary
+        if tag == "p70" and "NEC-BREAD@two" in tags:
+            ni_rem = [a - b for a, b in zip(column("NEC-HREAD"), column("NEC-BREAD"))]
+            ni_ins = [a - b for a, b in zip(column("SUF-BREAD"), column("SUF-HREAD"))]
+            both = sum(1 for f, a, b in zip(ids, ni_rem, ni_ins) if not weak["two"][f] and a <= rt.H_NONINFERIORITY and b <= rt.H_NONINFERIORITY)
+            out["h_against_bread"] = {"frames_noninferior": both, "median_rem": _median([v for f, v in zip(ids, ni_rem) if not weak["two"][f] and not math.isnan(v)]),
+                                      "median_ins": _median([v for f, v in zip(ids, ni_ins) if not weak["two"][f] and not math.isnan(v)])}
         if isinstance(table["models"][tag].get("pt"), Mapping):
             predictions = {row["frame"]: row["prediction"] for row in table["models"][tag]["pt"]["NEC-DX"]}
             pairs = [(fractions[f]["NEC-DX@two"], predictions[f]) for f in ids if _finite(fractions[f].get("NEC-DX@two")) and _finite(predictions.get(f))]
             out["spearman_F_NEC_DX_vs_PT"] = rr.spearman([a for a, _ in pairs], [b for _, b in pairs]) if len(pairs) > 2 else None
-        out["kl_and_noun_mass"] = {arm.tag: {"kl": _median([measurements[f].get(arm.tag, {}).get("kl", math.nan) for f in ids
-                                                             if _finite(measurements[f].get(arm.tag, {}).get("kl"))]),
-                                             "noun_mass_change": _median([measurements[f][arm.tag]["noun_mass_change"] for f in ids
-                                                                          if _finite(measurements[f].get(arm.tag, {}).get("noun_mass_change"))])}
+        out["kl_and_noun_mass"] = {arm.tag: {"kl": med(arm.tag, "kl"), "noun_mass_change": med(arm.tag, "noun_mass_change")}
                                    for arm in schedule if arm.name not in rt.PLAIN_TAGS}
         return out
 
     # -- report ---------------------------------------------------------------
 
     def report(self) -> int:
-        """Recompute every label from the saved measurements (G6; an incident on any difference) and render the report."""
+        """Recompute every label from the saved measurements (G6; an incident on any difference) and render the report,
+        with every recorded incident; bound to the lock when one exists (implementation review 3, S7)."""
         state = self.load_state()
         confirm = state["phases"].get("confirm")
-        lines = ["# Experiment 102: report", "", f"Rendered {pm.utc_now()} from `outputs/experiment-102/results.json` (state digest in the file).", ""]
+        block = state["phases"].setdefault("report", {})
+        lines = ["# Experiment 102: report", "", f"Rendered {pm.utc_now()} from `outputs/experiment-102/results.json`.", ""]
+        incidents = [(phase, entry) for phase, phase_block in state["phases"].items() for entry in phase_block.get("incidents", [])]
+        if incidents:
+            lines += ["## Incidents", ""] + [f"- {phase}: {entry['type']}: {entry['message']} ({entry['at']})" for phase, entry in incidents] + [""]
+        calibrate = state["phases"].get("calibrate", {}).get("models", {})
+        stopped = {tag: entry for tag, entry in calibrate.items() if entry["status"] == "stopped"}
+        lock = self.committed("lock") if self.file("lock").exists() else None
+        if lock is not None:
+            self._check_lock(lock)
+            self.require_unchanged_since(lock, FILES["lock"])
+        if lock is None:
+            discovery = self.committed("discovery") if self.file("discovery").exists() else None
+            if discovery is None or not calibrate or any(entry["status"] != "stopped" for entry in calibrate.values()):
+                raise PhaseError("the report needs a completed or interrupted confirm, or every calibration stopped")
+            stops = {tag: _json(self.experiment_dir / entry["file"])["stop"] for tag, entry in stopped.items()}
+            verdict = self._verdict_from({"status": discovery["status"], "stop": discovery.get("stop")}, stops, {})
+            lines += [f"**160M verdict:** `{verdict['verdict']}`" + (f" + `{verdict['appended']}`" if "appended" in verdict else ""), "",
+                      *[f"- {tag}: `CALIBRATION_STOPPED_{stop['trigger']}` ({calibrate[tag]['file']}); no confirmation ran." for tag, stop in stops.items()], ""]
+            return self._render(state, block, lines)
         if confirm is None or confirm.get("status") not in ("complete", "incident"):
-            calibrate = state["phases"].get("calibrate", {}).get("models", {})
-            if calibrate and all(entry["status"] == "stopped" for entry in calibrate.values()):
-                lines += [f"- {tag}: calibration stopped ({entry['file']}); no confirmation ran." for tag, entry in calibrate.items()]
-                self.file("report").write_text("\n".join(lines) + "\n", encoding="utf-8")
-                return 0
-            raise PhaseError("the report needs a completed or interrupted confirm (or two calibration stops)")
-        lock = self.committed("lock")
-        table = self.committed("stage1")
+            raise PhaseError("the report needs a completed or interrupted confirm")
+        for tag, stop in lock.get("stopped", {}).items():
+            lines.append(f"- {tag}: `CALIBRATION_STOPPED_{stop['trigger']}` (terminal; no confirmation for it).")
         if confirm["status"] == "incident":
-            lines += ["**The confirmation had an incident; every label is `NOT_INTERPRETABLE`.**", "",
-                      *[f"- {entry['type']}: {entry['message']}" for entry in confirm.get("incidents", [])]]
-            self.file("report").write_text("\n".join(lines) + "\n", encoding="utf-8")
-            return 0
+            lines += ["", "**The confirmation had an incident; every label is `NOT_INTERPRETABLE`.**", ""]
+            return self._render(state, block, lines)
+        table = self.committed("stage1")
         recomputed: dict[str, Any] = {}
         for tag in [tag for tag in MODEL_ORDER if tag in lock["models"]]:
             saved = torch.load(self.output_dir / "confirm" / f"{tag}.pt", weights_only=False)
             reads = self._reads_from(self.committed_path(self.experiment_dir / lock["models"][tag]["calibration_file"], lock["models"][tag]["calibration_file"]), tag)
             schedule = self._schedule(tag, reads, lock["models"][tag]["naive"])
-            score = self._score(tag, lock, table, saved, schedule)
-            recomputed[tag] = normalized(score)
+            recomputed[tag] = normalized(self._score(tag, lock, table, saved, schedule))
             if pm.canonical_json(recomputed[tag]) != pm.canonical_json(confirm["results"][tag]["score"]):
-                return self.record_incident(state, "report", IncidentError(f"G6: {tag}'s results do not recompute from the saved measurements"))
+                self.record_incident(state, "report", IncidentError(f"G6: {tag}'s results do not recompute from the saved measurements"))
+                return 2
         verdict = self._verdict(lock, {tag: {"score": score} for tag, score in recomputed.items()})
         if pm.canonical_json(normalized(verdict)) != pm.canonical_json(confirm["verdict"]):
-            return self.record_incident(state, "report", IncidentError("G6: the verdict does not recompute"))
-        lines += [f"**160M verdict:** `{verdict['verdict']}`" + (f" + `{verdict['appended']}`" if "appended" in verdict else ""), "",
+            self.record_incident(state, "report", IncidentError("G6: the verdict does not recompute"))
+            return 2
+        lines += ["", f"**160M verdict:** `{verdict['verdict']}`" + (f" + `{verdict['appended']}`" if "appended" in verdict else ""), "",
                   f"Scope: {verdict['scope']}.", ""]
         for tag, score in recomputed.items():
             label = score["label"]
             lines += [f"## {tag}", "", "| component | value |", "|---|---|"]
             lines += [f"| {name} | `{label[name]}` |" for name in ("PRIMARY", "MAGNITUDE", "POSITION", "DIRECTION", "B", "H", "PS", "PT", "PER_ITEM", "PC") if name in label]
             lines += ["", f"Precondition {score['precondition']['count']}/{len(score['values'])}; voided arms: {score['voided'] or 'none'}.", ""]
-            medians = score["reported"]["medians"]
-            lines += [f"- median {name}: {value['median']} (95 % bootstrap {value['interval']})" for name, value in medians.items()]
+            lines += [f"- median {name}: {value['median']} (95 % bootstrap {value['interval']})" for name, value in score["reported"]["medians"].items()]
             lines.append("")
+        return self._render(state, block, lines)
+
+    def _render(self, state: dict[str, Any], block: dict[str, Any], lines: list[str]) -> int:
         lines += ["No label says that a variable has no causal role. Every review of this run is an AI review unless a human is named.", ""]
         self.file("report").write_text("\n".join(lines), encoding="utf-8")
-        state["phases"]["report"] = {"status": "rendered", "at": pm.utc_now()}
+        block.update({"status": "rendered", "at": pm.utc_now()})
         self.write_state(state)
         self.log(f"rendered {FILES['report']}")
         return 0
@@ -2102,7 +2410,7 @@ def main(argv: Sequence[str] | None = None, runner: Runner | None = None) -> int
     parser.add_argument("phase", choices=PHASES)
     parser.add_argument("--defect-review", default=None, help="retrodict: the committed review of a defect fix")
     parser.add_argument("--revision-review", default=None, help="retrodict: the committed review of the MD-1 v2 revision")
-    parser.add_argument("--fix-review", default=None, help="calibrate: the committed independent review of a gate-stop fix")
+    parser.add_argument("--fix-review", default=None, help="calibrate: the committed independent review of a gate-stop or incident fix")
     parser.add_argument("--model", action="append", default=None, help="calibrate: limit to these models")
     args = parser.parse_args(argv)
     runner = runner or Runner()
@@ -2115,6 +2423,9 @@ def main(argv: Sequence[str] | None = None, runner: Runner | None = None) -> int
     except PhaseError as error:
         runner.log(f"refused: {error}")
         return 1
+    except IncidentError as error:
+        runner.log(f"INCIDENT: {error}")
+        return 2
     except StopForReview as error:
         runner.log(f"stopped for review: {error}")
         return 3

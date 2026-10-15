@@ -384,9 +384,10 @@ def read_check(n_values: Sequence[float], s_values: Sequence[float], minimum: in
 
 def retrodiction_passes(discovery: Discovery, *, read_check_record: Mapping[str, Any],
                         expected: Mapping[str, Any] = RETRODICTION_EXPECTED) -> dict[str, Any]:
-    """Design §4.4's pass rule on 70M: no stop, ``L* = 3``, ``T = {L03.H04}`` (``expected``; a test world passes its own),
-    and the read check."""
-    structural = discovery.found and discovery.layer == expected["layer"] and discovery.read_set == tuple(expected["read_set"])
+    """Design §4.4's pass rule on 70M: no stop, ``L* = 3``, ``T = {L03.H04}`` as a set (``expected``; a test world passes its
+    own), and the read check."""
+    found_set = tuple(sorted(discovery.read_set or (), key=label_parts))
+    structural = discovery.found and discovery.layer == expected["layer"] and found_set == tuple(sorted(expected["read_set"], key=label_parts))
     return {"structural": bool(structural), "read_check": bool(read_check_record["passes"]),
             "passes": bool(structural and read_check_record["passes"])}
 

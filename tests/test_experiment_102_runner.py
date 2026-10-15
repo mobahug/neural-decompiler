@@ -109,8 +109,8 @@ class World:
     lock_011: dict[str, Any]
     thresholds: dict[str, float] = field(default_factory=lambda: dict(PERMISSIVE))
     thresholds_160m: dict[str, float] | None = None
-    commit: list[str] = field(default_factory=lambda: ["c0ffee0"])
-    changed: list[str] = field(default_factory=list)
+    history: list[tuple[str, tuple[str, ...]]] = field(default_factory=lambda: [("c0ffee0", ())])  # commits and the paths each changed
+    dirty: list[str] = field(default_factory=list)  # uncommitted paths
     messages: list[str] = field(default_factory=list)
     loads: list[str] = field(default_factory=list)
     fail_after: dict[str, int] = field(default_factory=dict)
@@ -146,13 +146,29 @@ class World:
     def runner(self, **overrides: Any) -> Any:
         options = dict(root=self.root, config=self.config, model_loader=self.load_model, tokenizer_loader=lambda spec: object(),
                        inputs_loader=self.inputs, freeze_builder=self.freeze_builder, raw_prompt_builder=lambda tokenizer: raw_prompts(),
-                       snapshot_verifier=lambda config: None, tracked=lambda path: True, clean=lambda path: True, head=lambda: self.commit[0],
-                       changed_paths=lambda commit: list(self.changed), versions=lambda: {"torch": torch.__version__}, log=self.messages.append)
+                       snapshot_verifier=lambda config: None, tracked=lambda path: True, clean=lambda path: True, head=self.head,
+                       changed_paths=self.changed_paths, uncommitted=lambda: list(self.dirty), versions=lambda: {"torch": torch.__version__},
+                       log=self.messages.append)
         options.update(overrides)
         return run.Runner(**options)
 
     def file(self, name: str) -> Path:
         return self.root / rt.EXPERIMENT_DIR / name
+
+    def head(self) -> str:
+        return self.history[-1][0]
+
+    def commit_change(self, *paths: str) -> str:
+        """A new commit changing ``paths`` (a commit-aware git fake; implementation review 3 found a constant one hid a
+        deadlock)."""
+        self.history.append((f"c0ffee{len(self.history)}", tuple(paths)))
+        return self.head()
+
+    def changed_paths(self, commit: str) -> list[str] | None:
+        ids = [name for name, _ in self.history]
+        if commit not in ids:
+            return None
+        return sorted({path for _, paths in self.history[ids.index(commit) + 1:] for path in paths})
 
     def state(self) -> dict[str, Any]:
         return json.loads((self.root / "outputs/experiment-102/results.json").read_text(encoding="utf-8"))
@@ -277,7 +293,18 @@ def test_every_phase_runs_once_end_to_end(tmp_path: Path, outcome: dict[str, Any
     # The discovery path digests bind the MD-1 record and the discovery record.
     md1_record = json.loads(world.file("md1-record.json").read_text())
     discovery = json.loads(world.file("discovery-160m.json").read_text())
-    assert md1_record["discovery_path"] == discovery["discovery_path"] == rt.discovery_path_digests(runner.discovery_functions())
+    assert md1_record["discovery_path"] == discovery["discovery_path"] == runner.discovery_digests()
+    assert {"run.Runner._md1", "run.Runner._md1_analysis", "run.Runner._executor", "run.Runner.write_ledger", "run.round0_sites",
+            "rt.arm_edit", "rt.pair_geometry", "rt.g2_values_102"} <= set(md1_record["discovery_path"])
+    # G0 for the integrity review: the discovery's numbers recompute from its saved measurements and the weights alone.
+    saved = torch.load(world.root / discovery["md1"]["measurements"]["file"], weights_only=False)
+    config = world.configs["p160"]
+    nouns, scorable = runner.nouns_for(world.models["p160"], world.inputs(world.root, None))
+    again, _ = runner._md1_analysis(saved, world.models["p160"], config=config, frames=d_frames(), nouns=nouns, scorable=scorable,
+                                    thresholds=world.config.thresholds_for("p160"))
+    assert pm.canonical_json(run.normalized({**again, "measurements": discovery["md1"]["measurements"]})) == pm.canonical_json(run.normalized(discovery["md1"]))
+    assert md1_record["attempts"][0]["outcome"] == "passed" and json.loads(world.file("retrodiction-a1.json").read_text())["outcome"] == "passed"
+    assert json.loads(world.file("confirm-result.json").read_text())["verdict"] == verdict
     # The report recomputes every label (G6) and may re-render.
     assert runner.report() == 0
 
@@ -317,14 +344,23 @@ def test_every_phase_refuses_out_of_order_and_runs_once(tmp_path: Path, outcome:
     with pytest.raises(rt.PhaseError, match="md1-record.json must be committed"):
         runner.discover()
     assert runner.retrodict() == 0
-    with pytest.raises(rt.PhaseError, match="passed"):
-        runner.retrodict()
-    world.changed = ["src/neural_decompiler/read_transfer.py"]
+    with pytest.raises(rt.PhaseError, match="exactly one"):
+        runner.retrodict()  # after a pass, only a reviewed defect fix may re-run it (design §4.4)
+    review = str(Path(_write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "review.md")).relative_to(tmp_path))
+    with pytest.raises(rt.PhaseError, match="follows a recorded RETRODICTION_FAILED"):
+        runner.retrodict(revision_review=review)
+    with pytest.raises(rt.PhaseError, match="code fix"):
+        runner.retrodict(defect_review=review)
+    world.commit_change("src/neural_decompiler/read_transfer.py")
     with pytest.raises(rt.PhaseError, match="scientific paths changed"):
         runner.discover()
-    world.changed = ["docs/notes.md", f"{rt.EXPERIMENT_DIR}/README.md"]  # not scientific
+    world.history.pop()
+    world.dirty = ["experiments/102-blind-read-discovery-transfer/run.py"]
+    with pytest.raises(rt.PhaseError, match="uncommitted"):
+        runner.discover()
+    world.dirty = []
+    world.commit_change("docs/notes.md", f"{rt.EXPERIMENT_DIR}/README.md")  # not scientific
     assert runner.discover() == 0
-    world.changed = []
     with pytest.raises(rt.PhaseError, match="never re-run"):
         runner.discover()
     with pytest.raises(rt.PhaseError, match="once discover"):
@@ -361,18 +397,20 @@ def test_a_failed_retrodiction_writes_nothing_and_follows_the_repeat_rules(tmp_p
         runner.retrodict()
     with pytest.raises(rt.PhaseError, match="code fix"):
         runner.retrodict(defect_review=relative)
-    world.changed, world.commit[0] = ["src/neural_decompiler/read_discovery.py"], "c0ffee1"
+    world.commit_change("src/neural_decompiler/read_discovery.py")
     assert runner.retrodict(defect_review=relative) == 3
     with pytest.raises(rt.PhaseError, match="MD-1 v2"):
         runner.retrodict(revision_review=relative)
     monkeypatch.setattr(md1, "VERSION", "MD-1 v2")
+    world.commit_change("src/neural_decompiler/read_discovery.py")
     with pytest.raises(rt.PhaseError, match="version or thresholds"):
-        runner.retrodict(defect_review=relative)
+        runner.retrodict(defect_review=relative)  # a changed rule is a revision, never a defect fix
     assert runner.retrodict(revision_review=relative) == 3
     with pytest.raises(rt.PhaseError, match="once"):
         runner.retrodict(revision_review=relative)
     attempts = world.state()["phases"]["retrodict"]["attempts"]
     assert [attempt["kind"] for attempt in attempts] == ["first", "defect", "revision"]
+    assert [json.loads(world.file(f"retrodiction-a{n}.json").read_text())["outcome"] for n in (1, 2, 3)] == ["RETRODICTION_FAILED"] * 3
     assert all(attempt["outcome"] == "RETRODICTION_FAILED" for attempt in attempts)
     assert {name.split("|")[2] for name in world.state()["ledgers"] if name.startswith("retrodict|")} == {"a1", "a2", "a3"}
 
@@ -409,17 +447,21 @@ def test_a_discovery_stop_ends_the_160m_part(tmp_path: Path, outcome: dict[str, 
     assert not world.file("calibration-p160.json").exists()
 
 
-def _tight_g3(world: World) -> dict[str, Any]:
-    def change(payload: dict[str, Any]) -> dict[str, Any]:
-        payload["record"]["tolerances"]["G3"] = 1e-30  # a test world's stand-in for a gate defect
-        return payload
-    return _rewrite(world.file("contract-v1.json"), change)
+def sabotaged_weights(world: World) -> Any:
+    """A test world's stand-in for a code defect on a gate's path: 160M's attention output bias is misread, so G3 fails
+    on every 160M arm (no committed file is touched; the fix is the default loader at a new commit)."""
+    def loader(model: Any) -> Any:
+        weights = pm.Weights.from_model(model)
+        if model is world.models["p160"]:
+            return replace(weights, attn_b_O=tuple(bias + 1.0 for bias in weights.attn_b_O))
+        return weights
+    return loader
 
 
 def test_a_calibration_gate_stop_is_terminal_by_default(tmp_path: Path, outcome: dict[str, Any]) -> None:
     world = passing_world(tmp_path, outcome)
-    runner = through(world, "discover")
-    _tight_g3(world)
+    through(world, "discover")
+    runner = world.runner(weights_loader=sabotaged_weights(world))
     assert runner.calibrate() == 3
     record = json.loads(world.file("calibration-p160.json").read_text())
     assert record["status"] == "stopped" and record["stop"]["trigger"] == "GATE_G3" and record["stop"]["clearable"]
@@ -438,24 +480,23 @@ def test_a_calibration_gate_stop_is_terminal_by_default(tmp_path: Path, outcome:
 def test_a_reviewed_fix_clears_a_gate_stop_only_outside_the_discovery_path(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
     world = passing_world(tmp_path, outcome)
     runner = through(world, "discover")
-    original = _tight_g3(world)
-    assert runner.calibrate() == 3
+    assert world.runner(weights_loader=sabotaged_weights(world)).calibrate() == 3
     review = str(Path(_write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "fix-review.md")).relative_to(tmp_path))
     with pytest.raises(rt.PhaseError, match="code fix"):
         runner.calibrate(fix_review=review)
-    world.changed, world.commit[0] = ["src/neural_decompiler/read_transfer.py"], "c0ffee2"
-    world.file("contract-v1.json").write_text(pm.canonical_json(original) + "\n", encoding="utf-8")
-    monkeypatch.setattr(rt, "DISCOVERY_PATH", rt.DISCOVERY_PATH[:-1])  # as if the fix changed a discovery-path function
+    world.commit_change("src/neural_decompiler/read_transfer.py")
+    monkeypatch.setattr(rt, "DISCOVERY_PATH", (*rt.DISCOVERY_PATH, "nan_min"))  # as if the fix changed a discovery-path function
     with pytest.raises(rt.PhaseError, match="discovery path"):
         runner.calibrate(fix_review=review)
     monkeypatch.undo()
     assert runner.calibrate(fix_review=review) == 0
     assert json.loads(world.file("calibration-p160-r2.json").read_text())["status"] == "calibrated"
     assert json.loads(world.file("calibration-p160.json").read_text())["status"] == "stopped"  # the record stays
-    world.changed = []
-    assert runner.lock() == 0
+    assert json.loads(world.file("calibration-p70-r2.json").read_text())["rerun"] == "fix"  # O8: every model re-runs at the fix's commit
+    assert runner.lock() == 0  # the fix's commit binds every record (review 2 S4, review 3 S2: no deadlock)
     lock = json.loads(world.file("preregistration-lock.json").read_text())
     assert lock["models"]["p160"]["calibration_file"] == "calibration-p160-r2.json" and not lock["stopped"]
+    assert lock["models"]["p70"]["calibration_file"] == "calibration-p70-r2.json"
 
 
 def test_a_calibrate_incident_follows_101s_rerun_rule(tmp_path: Path, outcome: dict[str, Any]) -> None:
@@ -466,10 +507,11 @@ def test_a_calibrate_incident_follows_101s_rerun_rule(tmp_path: Path, outcome: d
     del world.fail_after["p70"]
     with pytest.raises(rt.PhaseError, match="101's rule"):
         runner.calibrate()
-    world.commit[0], world.changed = "c0ffee3", ["src/neural_decompiler/read_transfer.py"]
+    world.commit_change("src/neural_decompiler/read_transfer.py")
     with pytest.raises(rt.PhaseError, match="101's rule"):
         runner.calibrate()
-    world.changed = []
+    world.history.pop()
+    world.commit_change("docs/environment.md")
     assert runner.calibrate() == 0
     models = world.state()["phases"]["calibrate"]["models"]
     assert models["p70"]["revision"] == 2 and models["p70"]["file"] == "calibration-p70-r2.json" and models["p160"]["revision"] == 1
@@ -480,8 +522,8 @@ def test_the_barrier_refuses_a_spent_stage_2_key_and_g6_is_an_incident(tmp_path:
     runner = through(world, "stage1")
     lock = json.loads(world.file("preregistration-lock.json").read_text())
     world.extra_executed = {"elsewhere": [lock["models"]["p70"]["manifests"]["S2"][0]]}
-    with pytest.raises(rt.PhaseError, match="already in a ledger"):
-        runner.confirm()
+    with pytest.raises(rt.PhaseError, match="already executed"):
+        runner.confirm()  # G7's isolation refuses before the barrier's own spent-key incident is reached
     world.extra_executed = {}
 
     def change(table: dict[str, Any]) -> dict[str, Any]:
@@ -568,10 +610,10 @@ def test_a_last_layer_read_has_no_layer_control_and_edits_the_final_residual(tmp
     stop = json.loads(world.file("calibration-p160.json").read_text())["stop"]
     assert stop["trigger"] == "OVERSHOOT" and not stop["clearable"]
     review = str(Path(_write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "fix-review.md")).relative_to(tmp_path))
-    world.changed, world.commit[0] = ["src/neural_decompiler/read_transfer.py"], "c0ffee4"
-    with pytest.raises(rt.PhaseError, match="no model to calibrate"):
+    world.commit_change("src/neural_decompiler/read_transfer.py")
+    with pytest.raises(rt.PhaseError, match="clears a gate stop or an incident"):
         runner.calibrate(fix_review=review)
-    world.changed = []
+    world.history.pop()
     for phase in ("lock", "stage1", "confirm", "report"):
         assert getattr(runner, phase)() == 0, phase
     assert world.state()["phases"]["confirm"]["verdict"]["verdict"] == "CALIBRATION_STOPPED_160M_OVERSHOOT"
@@ -600,3 +642,163 @@ def test_an_interruption_after_a_ledger_is_an_incident(tmp_path: Path, outcome: 
     assert runner.discover() == 2
     assert json.loads(world.file("discovery-160m.json").read_text())["status"] == "incident"
     assert world.state()["phases"]["discover"]["incidents"][0]["type"] == "KeyboardInterrupt"
+
+
+# ---------------------------------------------------------------------------
+# The implementation reviews' fixes (implementation reviews 1–3, 2026-10-15).
+
+
+def test_the_real_root_refuses_every_test_knob() -> None:
+    for knob in ({"model_loader": lambda spec: None}, {"changed_paths": lambda commit: []}, {"uncommitted": lambda: []}, {"head": lambda: "x"},
+                 {"tracked": lambda path: True}, {"versions": lambda: {}}):
+        with pytest.raises(rt.PhaseError, match="real repository"):
+            run.Runner(**knob)
+
+
+def test_a_missing_state_never_restarts_a_phase_and_c_is_never_replaced(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "calibrate")
+    state_path = world.root / "outputs/experiment-102/results.json"
+    saved_state = state_path.read_bytes()
+    state_path.unlink()
+    for phase in ("discover", "calibrate", "lock", "retrodict"):
+        with pytest.raises(rt.PhaseError, match="results state is missing"):
+            getattr(runner, phase)()
+    state_path.write_bytes(saved_state)
+    confirmation = world.file("confirmation-v1.json")
+    frozen = confirmation.read_bytes()
+    confirmation.unlink()
+    with pytest.raises(rt.PhaseError, match="never replaced after the freeze"):
+        runner.freeze()
+    confirmation.write_bytes(frozen.replace(b'"text_template":"c 1', b'"text_template":"x 1'))
+    with pytest.raises(rt.PhaseError):
+        runner.lock()  # another C: its digest no longer verifies, or it is not the file the freeze wrote
+    confirmation.write_bytes(frozen)
+    assert runner.lock() == 0
+
+
+def test_a_defect_found_after_a_passing_retrodiction_reruns_it_before_discover(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "retrodict")
+    review = str(Path(_write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "defect-review.md")).relative_to(tmp_path))
+    world.commit_change("experiments/102-blind-read-discovery-transfer/run.py")
+    assert runner.retrodict(defect_review=review) == 0
+    record = json.loads(world.file("md1-record.json").read_text())
+    assert [attempt["kind"] for attempt in record["attempts"]] == ["first", "defect"] and record["retrodiction"]["attempt"] == 2
+    assert record["protocol_commit"] == world.head() and json.loads(world.file("retrodiction-a1.json").read_text())["outcome"] == "passed"
+    with pytest.raises(rt.PhaseError, match="scientific paths changed since contract"):
+        runner.discover()  # the binding table: the contract re-runs at the fixed code first (authorization 0)
+    assert runner.contract() == 0
+    assert runner.discover() == 0
+    with pytest.raises(rt.PhaseError, match="once discover has started"):
+        runner.retrodict(defect_review=review)
+
+
+def test_voiding_is_per_arm_by_class_end_to_end(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "stage1")
+    original = rt.g3_value
+    targets = {"NEC-PC1@two", "NEC-READ@three", "NEC-DX@two"}
+
+    def failing(run_: Any, plan: Any, weights: Any, *, n_heads: int) -> Any:
+        return 1.0 if getattr(plan, "arm", None) is not None and plan.arm.tag in targets else original(run_, plan, weights, n_heads=n_heads)
+    monkeypatch.setattr(rt, "g3_value", failing)
+    assert runner.confirm() == 0
+    score = world.state()["phases"]["confirm"]["results"]["p70"]["score"]
+    assert score["voided"] == {"NEC-DX@two": "qualifier", "NEC-PC1@two": "secondary", "NEC-READ@three": "secondary"}
+    assert score["label"]["PRIMARY"] != "NOT_INTERPRETABLE"  # a secondary arm (the stratum included) voids itself alone
+    monkeypatch.undo()
+
+
+def test_a_verdict_arm_failure_makes_the_label_not_interpretable(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "stage1")
+    original = rt.g3_value
+    monkeypatch.setattr(rt, "g3_value", lambda run_, plan, weights, *, n_heads: 1.0 if plan.arm.tag == "NEC-OFF@two" else original(run_, plan, weights, n_heads=n_heads))
+    assert runner.confirm() == 0
+    results = world.state()["phases"]["confirm"]["results"]
+    assert results["p70"]["score"]["label"]["PRIMARY"] == "NOT_INTERPRETABLE" and results["p160"]["score"]["label"]["PRIMARY"] == "NOT_INTERPRETABLE"
+    assert world.state()["phases"]["confirm"]["verdict"]["verdict"] == "NOT_INTERPRETABLE"
+
+
+def test_a_g1_failure_before_stage_1s_ledger_is_an_incident(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "lock")
+    monkeypatch.setattr(rt, "g1_space", lambda model, space, layer, read_set: {"weights_max_abs": 1.0, "orthonormality_max_abs": 0.0, "passes": False})
+    assert runner.stage1() == 2
+    assert world.state()["phases"]["stage1"]["incidents"][0]["message"].startswith("G1")
+    assert list(world.root.joinpath(rt.EXPERIMENT_DIR).glob("incident-stage1-*.json"))
+    monkeypatch.undo()
+    with pytest.raises(rt.PhaseError, match="runs once"):
+        runner.stage1()
+
+
+@pytest.mark.parametrize("override, stop, verdict", [
+    ({"behavior_min": 99}, md1.STOP_BEHAVIOR, "BEHAVIOR_ABSENT_160M"),
+    ({"concentration_delta": 100.0}, md1.STOP_NOT_CONCENTRATED, "MD1_DISCOVERY_STOPPED_NOT_CONCENTRATED"),
+    ({"joint_d2": 100.0}, md1.STOP_NOT_REPLICATED, "MD1_DISCOVERY_STOPPED_NOT_REPLICATED"),
+])
+def test_every_discovery_stop_ends_the_160m_part(tmp_path: Path, outcome: dict[str, Any], override: dict[str, float], stop: str, verdict: str) -> None:
+    world = passing_world(tmp_path, outcome, thresholds_160m={**PERMISSIVE, **override})
+    through(world, "report")
+    record = json.loads(world.file("discovery-160m.json").read_text())
+    assert record["status"] == "stop" and record["stop"] == stop
+    assert world.state()["phases"]["confirm"]["verdict"]["verdict"] == verdict
+    assert "CALIBRATION" not in world.file("report.md").read_text() and verdict in world.file("report.md").read_text()
+
+
+@pytest.mark.parametrize("patch, stop", [
+    ("backward", "BACKWARD_FAILED"), ("parallel_block", "PARALLEL_BLOCK_IDENTITY"), ("g2_floor", "G2_FLOOR"),
+])
+def test_the_contract_stops_for_review_and_writes_nothing(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any, patch: str, stop: str) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = world.runner()
+    assert runner.freeze() == 0
+    if patch == "backward":
+        def broken(*args: Any, **kwargs: Any) -> Any:
+            raise RuntimeError("no backward pass")
+        monkeypatch.setattr(rt, "grad_at_sites", broken)
+    else:
+        monkeypatch.setitem(rt.CONTRACT_LIMITS, patch, -1.0)
+    assert runner.contract() == 3 and not world.file("contract-v1.json").exists()
+    assert stop in world.state()["phases"]["contract"]["record"]["stops"]
+
+
+def test_more_refusals_160m_d_in_a_ledger_a_foreign_commit_and_a_shortfall(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "retrodict")
+    state_path = world.root / "outputs/experiment-102/results.json"
+    state = run.rd.load_results_state(state_path)
+    frame = d_frames()[0]
+    state["ledgers"]["elsewhere|p160|x"] = [cr.tagged_key(pm.Prompt(frame, rt.PLURAL[1], LABELS["two"]), "PL@two")]
+    runner.write_state(state)
+    with pytest.raises(rt.PhaseError, match="160M D prompt is already"):
+        runner.discover()
+    del state["ledgers"]["elsewhere|p160|x"]
+    runner.write_state(state)
+    history = list(world.history)
+    world.history[:] = [("unrelated", ())]
+    with pytest.raises(rt.PhaseError, match="not an ancestor"):
+        runner.discover()
+    world.history[:] = history
+    shortfall = make_world(tmp_path / "shortfall")
+
+    def builder(*args: Any, **kwargs: Any) -> Any:
+        raise rt.FreezeShortfall("30 selectable frames of the 36 C needs")
+    assert shortfall.runner(freeze_builder=builder).freeze() == 3 and not shortfall.file("confirmation-v1.json").exists()
+
+
+def test_a_report_incident_is_kept_and_rendered(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "confirm")
+    path = world.root / "outputs/experiment-102/confirm/p70.pt"
+    original = path.read_bytes()
+    saved = torch.load(path, weights_only=False)
+    frame = next(iter(saved["measurements"]))
+    saved["measurements"][frame]["NEC-READ@two"]["c_bar"] += 1.0
+    torch.save(saved, path)
+    assert runner.report() == 2
+    path.write_bytes(original)
+    assert runner.report() == 0
+    report = world.file("report.md").read_text()
+    assert "## Incidents" in report and "G6" in report and world.state()["phases"]["report"]["incidents"]
