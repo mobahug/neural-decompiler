@@ -26,7 +26,7 @@ from neural_decompiler import read_discovery as md1
 from neural_decompiler import read_transfer as rt
 from neural_decompiler import readout_calibration as rc
 from neural_decompiler.candidate_screening import Split
-from neural_decompiler.models import PYTHIA_70M, PYTHIA_160M
+from neural_decompiler.models import PYTHIA_70M
 from plural_fakes import TinyPlural
 
 ROOT = Path(__file__).parents[1]
@@ -43,6 +43,8 @@ def _load_runner_module():
 
 run = _load_runner_module()
 
+# The second fake's spec: never the real 160M (only tests/test_pythia_160m_contract.py names it; tests/conftest.py refuses it).
+SECOND = replace(PYTHIA_70M, model_id="fake/second-model", revision="f" * 40)
 N_D, N_C = 8, 6
 PERMISSIVE = {"concentration_delta": -100.0, "concentration_level": -100.0, "attention_min": 0.0, "joint_d1": -100.0, "joint_d2": -100.0}
 LABELS = {"ref": "ref", "two": "cardinal:pl", "three": "three", "many": "many"}
@@ -112,6 +114,7 @@ class World:
     messages: list[str] = field(default_factory=list)
     loads: list[str] = field(default_factory=list)
     fail_after: dict[str, int] = field(default_factory=dict)
+    interrupt: bool = False
     extra_executed: dict[str, list[str]] = field(default_factory=dict)
 
     @property
@@ -131,7 +134,7 @@ class World:
         self.loads.append(tag)
         model = self.models[tag]
         if tag in self.fail_after:
-            return _Failing(model, self.fail_after[tag])
+            return _Failing(model, self.fail_after[tag], KeyboardInterrupt if self.interrupt else RuntimeError)
         return model
 
     def freeze_builder(self, tokenizer: Any, *, exclusions: Any, human_check: Any, record_101: Any, n_frames: int) -> dict[str, Any]:
@@ -158,8 +161,8 @@ class World:
 class _Failing:
     """A model that raises after ``count`` forward passes (an incident after a ledger)."""
 
-    def __init__(self, model: Any, count: int) -> None:
-        self._model, self._count = model, count
+    def __init__(self, model: Any, count: int, error: type[BaseException] = RuntimeError) -> None:
+        self._model, self._count, self._error = model, count, error
         self.cfg = model.cfg
 
     def __getattr__(self, name: str) -> Any:
@@ -168,7 +171,7 @@ class _Failing:
     def run_with_hooks(self, *args: Any, **kwargs: Any) -> Any:
         self._count -= 1
         if self._count < 0:
-            raise RuntimeError("the fake model failed mid-round")
+            raise self._error("the fake model failed mid-round")
         return self._model.run_with_hooks(*args, **kwargs)
 
 
@@ -183,7 +186,7 @@ def make_world(root: Path, *, seeds: tuple[int, int] = (3, 4), layers: tuple[int
                lock_011: dict[str, Any] | None = None, thresholds: dict[str, float] | None = None,
                thresholds_160m: dict[str, float] | None = None) -> World:
     models = {"p70": make_model(seeds[0], n_layers=layers[0]), "p160": make_model(seeds[1], n_layers=layers[1])}
-    configs = {"p70": rt.ModelConfig("p70", PYTHIA_70M, layers[0], 4, 16, 4), "p160": rt.ModelConfig("p160", PYTHIA_160M, layers[1], 4, 16, 4)}
+    configs = {"p70": rt.ModelConfig("p70", PYTHIA_70M, layers[0], 4, 16, 4), "p160": rt.ModelConfig("p160", SECOND, layers[1], 4, 16, 4)}
     nouns = make_nouns()
     for index, model in enumerate(models.values()):
         plant_number_agreement(model, d_frames(), nouns, seed=index)
@@ -588,3 +591,12 @@ def test_a_two_head_read_runs_the_k_2_battery(tmp_path: Path, edges: dict[str, A
     assert record["calibration"] is None and record["reads"]["k"] == 2
     score = world.state()["phases"]["confirm"]["results"]["p70"]["score"]
     assert score["label"]["PS"] in ("NOT_TESTED_MULTI_HEAD", "NOT_REACHED") and score["per_item"]["third_criterion"] == "not tested"
+
+
+def test_an_interruption_after_a_ledger_is_an_incident(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "retrodict")
+    world.fail_after["p160"], world.interrupt = 5, True  # an interrupt in round 0, after its ledger
+    assert runner.discover() == 2
+    assert json.loads(world.file("discovery-160m.json").read_text())["status"] == "incident"
+    assert world.state()["phases"]["discover"]["incidents"][0]["type"] == "KeyboardInterrupt"

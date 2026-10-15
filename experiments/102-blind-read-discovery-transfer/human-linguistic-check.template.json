@@ -1,0 +1,326 @@
+{
+  "experiment": "102",
+  "kind": "human linguistic check",
+  "checker": "",
+  "date": "",
+  "instructions": "Copy this file to human-linguistic-check.json (the name the freeze reads), fill checker and date, and set each decision to keep or flag (a flag needs a reason). Flag a frame whose adjective reads in it as a noun or an adverb, or whose verb invites a reading other than a plural object (design §15). The ai_flag notes are an AI judgment, advisory only. The user commits the filled file before the freeze.",
+  "decisions": {
+    "37": {
+      "text": "Nate and Olive fed {cue} sick",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "arguable: a noun reading ('the sick') — design §15"
+    },
+    "38": {
+      "text": "Phil and Rosa chose {cue} bland",
+      "decision": "",
+      "reason": ""
+    },
+    "39": {
+      "text": "Ron and Sue grew {cue} lush",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "noun reading ('lush') — design §15"
+    },
+    "40": {
+      "text": "Tim and Vicky calmed {cue} angry",
+      "decision": "",
+      "reason": ""
+    },
+    "41": {
+      "text": "Adam and Betty drew {cue} quick",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "adverb reading ('drew one quick') — design §15"
+    },
+    "42": {
+      "text": "Clare and Doug wrote {cue} funny",
+      "decision": "",
+      "reason": ""
+    },
+    "43": {
+      "text": "Dean and Ellen sang {cue} slow",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "adverb reading ('sang one slow') — design §15"
+    },
+    "44": {
+      "text": "Fred and Gwen told {cue} odd",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "reciprocal or other reading ('told one…') — design §15"
+    },
+    "45": {
+      "text": "Hugh and Iris heard {cue} strange",
+      "decision": "",
+      "reason": ""
+    },
+    "46": {
+      "text": "Jake and Karen made {cue} simple",
+      "decision": "",
+      "reason": ""
+    },
+    "47": {
+      "text": "Lisa and Matt bought {cue} decent",
+      "decision": "",
+      "reason": ""
+    },
+    "48": {
+      "text": "Neil and Olga found {cue} real",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "adverb reading ('found one real…') — design §15"
+    },
+    "49": {
+      "text": "Paul and Rita adopted {cue} lost",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "arguable: 'lost' as a noun or participle reading — design §15"
+    },
+    "50": {
+      "text": "Ray and Sally picked {cue} early",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "adverb reading ('picked one early') — design §15"
+    },
+    "51": {
+      "text": "Sam and Tina ate {cue} stale",
+      "decision": "",
+      "reason": ""
+    },
+    "52": {
+      "text": "Ted and Una hired {cue} smart",
+      "decision": "",
+      "reason": ""
+    },
+    "53": {
+      "text": "Vince and Wendy met {cue} nice",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "reciprocal reading ('met one…') — design §15"
+    },
+    "54": {
+      "text": "Alan and Bea fed {cue} cute",
+      "decision": "",
+      "reason": ""
+    },
+    "55": {
+      "text": "Carl and Dina drew {cue} pretty",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "arguable: adverb reading ('pretty …') — design §15"
+    },
+    "56": {
+      "text": "Eric and Flora fixed {cue} torn",
+      "decision": "",
+      "reason": ""
+    },
+    "57": {
+      "text": "Gary and Helen trained {cue} keen",
+      "decision": "",
+      "reason": ""
+    },
+    "58": {
+      "text": "Ian and Jill chased {cue} fast",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "noun reading ('fast') — design §15; its verb 'chased' is 111's (operator's note)"
+    },
+    "59": {
+      "text": "Ken and Laura cleaned {cue} worn",
+      "decision": "",
+      "reason": ""
+    },
+    "60": {
+      "text": "Leo and Mona scrubbed {cue} stained",
+      "decision": "",
+      "reason": ""
+    },
+    "61": {
+      "text": "Abe and Cara loaded {cue} bulky",
+      "decision": "",
+      "reason": ""
+    },
+    "62": {
+      "text": "Bart and Della rinsed {cue} muddy",
+      "decision": "",
+      "reason": ""
+    },
+    "63": {
+      "text": "Cody and Erin wiped {cue} dusty",
+      "decision": "",
+      "reason": ""
+    },
+    "64": {
+      "text": "Drew and Fiona baked {cue} tasty",
+      "decision": "",
+      "reason": ""
+    },
+    "65": {
+      "text": "Evan and Gail swept {cue} sandy",
+      "decision": "",
+      "reason": ""
+    },
+    "66": {
+      "text": "Frank and Hazel roasted {cue} hot",
+      "decision": "",
+      "reason": ""
+    },
+    "67": {
+      "text": "Glen and Ida raised {cue} lively",
+      "decision": "",
+      "reason": ""
+    },
+    "68": {
+      "text": "Hal and Joy rescued {cue} loyal",
+      "decision": "",
+      "reason": ""
+    },
+    "69": {
+      "text": "Ike and Kay crossed {cue} icy",
+      "decision": "",
+      "reason": ""
+    },
+    "70": {
+      "text": "Jay and Lena climbed {cue} rocky",
+      "decision": "",
+      "reason": ""
+    },
+    "71": {
+      "text": "Kirk and Mae hired {cue} bald",
+      "decision": "",
+      "reason": ""
+    },
+    "72": {
+      "text": "Lars and Nora planted {cue} slender",
+      "decision": "",
+      "reason": ""
+    },
+    "75": {
+      "text": "Otto and Ruth kept {cue} cracked",
+      "decision": "",
+      "reason": ""
+    },
+    "76": {
+      "text": "Pat and Rhea sanded {cue} scratched",
+      "decision": "",
+      "reason": ""
+    },
+    "77": {
+      "text": "Reed and Sky stacked {cue} folded",
+      "decision": "",
+      "reason": ""
+    },
+    "78": {
+      "text": "Sid and Tara tied {cue} rolled",
+      "decision": "",
+      "reason": ""
+    },
+    "79": {
+      "text": "Toby and Vera fixed {cue} twisted",
+      "decision": "",
+      "reason": ""
+    },
+    "90": {
+      "text": "Heath and Rae replaced {cue} dim",
+      "decision": "",
+      "reason": ""
+    },
+    "91": {
+      "text": "Ivan and Sage painted {cue} spotted",
+      "decision": "",
+      "reason": ""
+    },
+    "94": {
+      "text": "Lane and Wren hushed {cue} noisy",
+      "decision": "",
+      "reason": ""
+    },
+    "97": {
+      "text": "Owen and Paige adopted {cue} playful",
+      "decision": "",
+      "reason": ""
+    },
+    "98": {
+      "text": "Rhys and Tessa hosted {cue} grateful",
+      "decision": "",
+      "reason": ""
+    },
+    "99": {
+      "text": "Sean and Ursula designed {cue} elegant",
+      "decision": "",
+      "reason": ""
+    },
+    "100": {
+      "text": "Troy and Viola trained {cue} handsome",
+      "decision": "",
+      "reason": ""
+    },
+    "101": {
+      "text": "Victor and Wanda planted {cue} lovely",
+      "decision": "",
+      "reason": ""
+    },
+    "102": {
+      "text": "Wyatt and Xena interviewed {cue} hopeful",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "noun reading ('hopefuls') — plan review 3"
+    },
+    "103": {
+      "text": "Zeke and Amber spent {cue} sunny",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "arguable: 'spent' invites a money or duration reading — plan review 3"
+    },
+    "104": {
+      "text": "Brian and Clara spent {cue} rainy",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "arguable: 'spent' invites a money or duration reading — plan review 3"
+    },
+    "105": {
+      "text": "Colin and Daisy bought {cue} silly",
+      "decision": "",
+      "reason": ""
+    },
+    "106": {
+      "text": "Derek and Elise hired {cue} tough",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "noun reading ('hired two toughs') — plan review 3"
+    },
+    "107": {
+      "text": "Felix and Gemma fed {cue} tame",
+      "decision": "",
+      "reason": ""
+    },
+    "108": {
+      "text": "George and Hilda visited {cue} elderly",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "noun reading ('the elderly'), and 'visited one another' — plan review 3"
+    },
+    "109": {
+      "text": "Henry and Irene scrubbed {cue} filthy",
+      "decision": "",
+      "reason": ""
+    },
+    "110": {
+      "text": "Isaac and Julia mended {cue} ragged",
+      "decision": "",
+      "reason": ""
+    },
+    "111": {
+      "text": "Jason and Kelly chased {cue} greedy",
+      "decision": "",
+      "reason": "",
+      "ai_flag": "reciprocal reading ('chased one another') — plan review 3"
+    },
+    "112": {
+      "text": "Keith and Linda calmed {cue} restless",
+      "decision": "",
+      "reason": ""
+    }
+  }
+}

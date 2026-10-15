@@ -31,10 +31,14 @@ def test_the_pins_cover_101s_modules_and_the_helpers_101_left_to_the_path_rule()
     assert {name: at_design[name] for name in rt.FROZEN_BLOBS} == rt.FROZEN_BLOBS == {name: blobs[name] for name in rt.FROZEN_BLOBS}
 
 
+RUNNER = ROOT / "experiments/102-blind-read-discovery-transfer/run.py"
+
+
 def test_no_102_module_reaches_70m_bound_code():
     import ast
-    for name in ("read_transfer.py", "read_discovery.py"):
-        tree = ast.parse((ROOT / "src" / "neural_decompiler" / name).read_text(encoding="utf-8"))
+    for path in (ROOT / "src" / "neural_decompiler" / "read_transfer.py", ROOT / "src" / "neural_decompiler" / "read_discovery.py", RUNNER):
+        name = path.name
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
                 assert (node.value.id, node.attr) not in rt.BANNED_ATTRIBUTES, (name, node.value.id, node.attr, node.lineno)
@@ -91,7 +95,7 @@ def test_the_pinned_inputs_of_plan_revision_4():
 
 def test_every_head_weights_call_names_its_layer_and_head():
     import ast
-    for path in (ROOT / "src" / "neural_decompiler" / "read_transfer.py", ROOT / "src" / "neural_decompiler" / "read_discovery.py"):
+    for path in (ROOT / "src" / "neural_decompiler" / "read_transfer.py", ROOT / "src" / "neural_decompiler" / "read_discovery.py", RUNNER):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "from_model":
                 if isinstance(node.func.value, ast.Attribute) and node.func.value.attr == "HeadWeights":
@@ -871,3 +875,22 @@ def test_the_noun_margin_and_noun_level_ps():
     assert rt.noun_ps_share([{"fractions": {**fractions, "NEC-DX": 0.5}, "rho": rho, "lambda": lam}], 0.1) == 0.0
     assert rt.noun_ps_share([], 0.1) is None
     assert _label(precondition_count=7, precondition=6)["PRIMARY"] == "READ_EFFECTS_ESTABLISHED"
+
+
+def test_only_the_160m_contract_file_names_160m_and_its_skip_reads_only_its_own_variable():
+    needle = "PYTHIA_" + "160M"
+    for name in ("test_read_transfer.py", "test_read_discovery.py", "test_experiment_102_runner.py", "test_read_transfer_pythia.py"):
+        assert needle not in (ROOT / "tests" / name).read_text(encoding="utf-8"), name
+    contract = (ROOT / "tests" / "test_pythia_160m_contract.py").read_text(encoding="utf-8")
+    assert needle in contract and "NEURAL_DECOMPILER_RUN_160M_CONTRACT" in contract and "NEURAL_DECOMPILER_RUN_PYTHIA_SMOKE\")" not in contract
+    assert 'os.environ.get("NEURAL_DECOMPILER_RUN_PYTHIA_SMOKE")' not in contract
+
+
+@pytest.mark.slow
+def test_the_session_refuses_a_160m_load_without_the_contract_variable(monkeypatch):
+    monkeypatch.delenv("NEURAL_DECOMPILER_RUN_160M_CONTRACT", raising=False)
+    from transformer_lens.model_bridge import TransformerBridge
+    with pytest.raises(RuntimeError, match="refused: Pythia-160M"):
+        TransformerBridge.boot_transformers("EleutherAI/pythia-160m-deduped", revision=rt.P160.spec.revision)
+    with pytest.raises(RuntimeError, match="refused: Pythia-160M"):
+        rt.models_module.load_model(rt.P160.spec)

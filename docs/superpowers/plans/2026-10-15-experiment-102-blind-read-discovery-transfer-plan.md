@@ -663,10 +663,14 @@ texts. The launchers are written with their phases, under `evidence/`. Tier-A AS
   The rounds' execution is the runner's (task 10); tier C is task 11.
 - [x] **8. Calibration and the PT table** (`8ee9f57`). Computations 11–12, the weak-frame rule, the triggers. Tier A.
 - [x] **9. Statistics, labels and the verdict** (`bdd17f9`). § Statistics. Tier A.
-- [ ] **9b. Revision 4's code changes.** The k > 1 `multi` column (MD and GRAD secondary), B's collinearity and H's
-  principal cosine, `CALIBRATION_STOPPED_*`, `rt.DISCOVERY_PATH`, `rt.run_tokens`, the G2 floor. Tier A.
-- [ ] **10. The runner.** All phases, repeats, the 70M-only path, the lock, the barrier. Tier B.
-- [ ] **11. Integration.** `conftest`, `.gitignore`, the README, the 160M contract file (not run). Tiers A, B, C (70M).
+- [x] **9b. Revision 4's code changes** (`a03b305`, `a4d3412`). The k > 1 `multi` column (MD and GRAD secondary), B's
+  collinearity and H's principal cosine, `CALIBRATION_STOPPED_*`, `rt.DISCOVERY_PATH`, `rt.run_tokens`, the G2 floor,
+  the reserve in the confirmation payload, the noun-level margin and PS, snapshot verification. Tier A.
+- [x] **10. The runner** (`97ae1be`). All phases, repeats, the 70M-only path, the lock, the barrier. Tier B: 18 worlds.
+  Production `validate` passes on the real inputs (no model).
+- [x] **11. Integration.** `conftest` (`CURRENT_EXPERIMENT = "102"` and the runtime 160M guard), `.gitignore`, the
+  README with the human-check template, the 160M contract file (not run), tier C on 70M's spent prompts. Tier C (which
+  contains A and B): 696 passed, 1 skipped (the 160M contract).
 - [ ] **12. The implementation review.** Independent and read-only; fix and re-review until it passes.
 
 After task 12, and only with the user's authorization for each, the phases begin.

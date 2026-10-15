@@ -645,7 +645,7 @@ class Runner:
         provenance = self.provenance()
         try:
             record = rt.contract_measure(model, config, run_prompts, nouns=nouns, scorable=scorable)
-        except Exception as error:  # noqa: BLE001 - an exception after the ledger is an incident
+        except BaseException as error:  # noqa: BLE001 - an exception or an interruption after the ledger is an incident
             block["attempts"] = list(block.get("attempts", [])) + [{"attempt": attempt, "commit": provenance["protocol_commit"], "outcome": "incident"}]
             return self.record_incident(state, "contract", error, attempt=attempt)
         block["attempts"] = list(block.get("attempts", [])) + [{"attempt": attempt, "commit": provenance["protocol_commit"],
@@ -1025,7 +1025,7 @@ class Runner:
             if record["found"]:
                 check = self._read_check(state, prefix, model=model, config=config, context=context, prompts=prompts,
                                          tolerances=rt.TOLERANCES_70M, forbidden=forbidden, nouns=nouns, scorable=scorable)
-        except Exception as error:  # noqa: BLE001 - after a ledger, any exception is an incident
+        except BaseException as error:  # noqa: BLE001 - after a ledger, any exception or interruption is an incident
             if not any(name.startswith(prefix) for name in state["ledgers"]):
                 raise
             block["attempts"] = attempts + [{**entry, "outcome": "incident"}]
@@ -1091,7 +1091,7 @@ class Runner:
         try:
             record, _ = self._md1(state, prefix, model=model, config=config, frames=inputs.d_frames, prompts=prompts, tolerances=tolerances,
                                   forbidden=forbidden, nouns=nouns, scorable=scorable)
-        except Exception as error:  # noqa: BLE001
+        except BaseException as error:  # noqa: BLE001 - an interruption after a ledger is an incident too
             if not any(name.startswith(prefix) for name in state["ledgers"]):
                 del state["phases"]["discover"]
                 self.write_state(state)
@@ -1382,7 +1382,7 @@ class Runner:
             try:
                 record = self._calibrate_model(state, prefix, tag=tag, model=model, inputs=inputs, payload=payload, contract=contract,
                                                md1_record=md1_record, discovery=discovery)
-            except Exception as error:  # noqa: BLE001
+            except BaseException as error:  # noqa: BLE001 - an interruption after a ledger is an incident too
                 if not any(name.startswith(prefix) for name in state["ledgers"]):
                     raise
                 block["models"][tag] = {"status": "incident", "revision": revision, "commit": provenance["protocol_commit"], "kind": kind}
@@ -1745,7 +1745,7 @@ class Runner:
                                                  for runs in plain.values() for label, run in runs.items()},
                               "accounting": accounting,
                               "pt": self._pt_table(record, reads, directions, plain, frames_c) if reads.k == 1 else "NOT_TESTED_MULTI_HEAD"}
-        except Exception as error:  # noqa: BLE001
+        except BaseException as error:  # noqa: BLE001 - an interruption after a ledger is an incident too
             if not any(name.startswith("stage1|") for name in state["ledgers"]):
                 del state["phases"]["stage1"]
                 self.write_state(state)
@@ -1841,7 +1841,7 @@ class Runner:
                                     for f in pairs}}
                 rr.save_durably(saved, self.output_dir / "confirm" / f"{tag}.pt")
                 results[tag] = {"accounting": accounting, "score": self._score(tag, lock, table, saved, schedule)}
-        except Exception as error:  # noqa: BLE001
+        except BaseException as error:  # noqa: BLE001 - an interruption after a ledger is an incident too
             if not any(name.startswith("confirm|") for name in state["ledgers"]):
                 del state["phases"]["confirm"]
                 self.write_state(state)

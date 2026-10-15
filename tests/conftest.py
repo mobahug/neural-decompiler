@@ -26,15 +26,17 @@ that ``tests/test_tiers.py`` can check the partition on every run.
 
 from __future__ import annotations
 
+import importlib.abc
 import os
 import re
+import sys
 from pathlib import Path
 
 import pytest
 
 # The experiment under development: the three-digit number whose runner test is ``current``; ``None`` while no
 # experiment is open. The environment variable NEURAL_DECOMPILER_CURRENT_EXPERIMENT overrides it.
-CURRENT_EXPERIMENT: str | None = "101"
+CURRENT_EXPERIMENT: str | None = "102"
 
 TIERS = ("A", "B", "C", "D", "all")
 KINDS = ("unit", "runner", "pythia_smoke")
@@ -52,6 +54,63 @@ SLOW_TESTS = frozenset(
 
 TIERS_KEY = pytest.StashKey[dict[str, frozenset[str]]]()
 SELECTED_TIER_KEY = pytest.StashKey[str]()
+
+# Experiment 102 (plan § Testing, review N-7): no test session may load Pythia-160M's pinned revision unless the
+# authorized contract test asks for it with NEURAL_DECOMPILER_RUN_160M_CONTRACT=1. The guard wraps the bridge's loader
+# as soon as its module is imported (the static guard in tests/test_read_transfer.py works by name only).
+PYTHIA_160M_REVISION = "582159a2dfe3e712a8d47ae83dec95ae3bde8e7e"
+BRIDGE_MODULE = "transformer_lens.model_bridge"
+
+
+def refuse_160m(model_id: object, revision: object) -> None:
+    if os.environ.get("NEURAL_DECOMPILER_RUN_160M_CONTRACT") == "1":
+        return
+    if str(revision) == PYTHIA_160M_REVISION or "pythia-160m" in str(model_id).lower():
+        raise RuntimeError("refused: Pythia-160M loads only in the authorized contract test (NEURAL_DECOMPILER_RUN_160M_CONTRACT=1)")
+
+
+def guard_bridge(module: object) -> None:
+    bridge = getattr(module, "TransformerBridge", None)
+    if bridge is None or getattr(bridge, "_neural_decompiler_160m_guard", False):
+        return
+    raw = bridge.__dict__.get("boot_transformers")
+    function = getattr(raw, "__func__", raw)
+
+    def guarded(*args: object, **kwargs: object) -> object:
+        model_id = kwargs.get("model_name", args[1] if isinstance(raw, classmethod) and len(args) > 1 else (args[0] if args else ""))
+        refuse_160m(model_id, kwargs.get("revision", ""))
+        return function(*args, **kwargs)
+
+    bridge.boot_transformers = classmethod(guarded) if isinstance(raw, classmethod) else staticmethod(guarded)
+    bridge._neural_decompiler_160m_guard = True
+
+
+class Guard160M(importlib.abc.MetaPathFinder):
+    """Wraps ``TransformerBridge.boot_transformers`` right after ``transformer_lens.model_bridge`` executes."""
+
+    def find_spec(self, name: str, path: object, target: object = None) -> object:
+        if name != BRIDGE_MODULE:
+            return None
+        for finder in sys.meta_path:
+            if finder is self or not hasattr(finder, "find_spec"):
+                continue
+            spec = finder.find_spec(name, path, target)
+            if spec is not None and spec.loader is not None:
+                original = spec.loader.exec_module
+
+                def exec_module(module: object, original: object = original) -> None:
+                    original(module)
+                    guard_bridge(module)
+
+                spec.loader.exec_module = exec_module
+                return spec
+        return None
+
+
+if BRIDGE_MODULE in sys.modules:
+    guard_bridge(sys.modules[BRIDGE_MODULE])
+elif not any(isinstance(finder, Guard160M) for finder in sys.meta_path):
+    sys.meta_path.insert(0, Guard160M())
 
 
 def current_experiment() -> str | None:
