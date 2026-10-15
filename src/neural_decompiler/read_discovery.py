@@ -88,13 +88,14 @@ def all_heads(n_layers: int, n_heads: int) -> tuple[str, ...]:
     return tuple(head_label(layer, head) for layer in range(int(n_layers)) for head in range(int(n_heads)))
 
 
-def split_d(frame_ids: Sequence[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """D1 and D2: the frames sorted by ``sha256(D_SPLIT_TAG)`` hex digest, the first 18 in D1 (design §3.3)."""
+def split_d(frame_ids: Sequence[str], size: int = D_SPLIT_SIZE) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """D1 and D2: the frames sorted by ``sha256(D_SPLIT_TAG)`` hex digest, the first ``size`` (18) in D1 (design §3.3).
+    Only a test world passes another size."""
     ids = list(frame_ids)
-    if len(ids) != 2 * D_SPLIT_SIZE or len(set(ids)) != len(ids):
-        raise ValueError(f"D must hold {2 * D_SPLIT_SIZE} distinct frames, got {len(ids)}")
+    if len(ids) != 2 * int(size) or len(set(ids)) != len(ids):
+        raise ValueError(f"D must hold {2 * int(size)} distinct frames, got {len(ids)}")
     ordered = sorted(ids, key=lambda frame_id: hashlib.sha256(D_SPLIT_TAG.format(frame_id=frame_id).encode("utf-8")).hexdigest())
-    return tuple(ordered[:D_SPLIT_SIZE]), tuple(ordered[D_SPLIT_SIZE:])
+    return tuple(ordered[:int(size)]), tuple(ordered[int(size):])
 
 
 # ---------------------------------------------------------------------------
@@ -117,10 +118,10 @@ def median_over(values: Mapping[str, float], full: Mapping[str, float], frames: 
     return ri.median(kept)
 
 
-def behavior(full: Mapping[str, float], frames: Sequence[str]) -> dict[str, Any]:
-    """Step (a): ``Δc_full ≤ −1`` nat in at least 30 of the 36 frames."""
+def behavior(full: Mapping[str, float], frames: Sequence[str], minimum: int = BEHAVIOR_MIN) -> dict[str, Any]:
+    """Step (a): ``Δc_full ≤ −1`` nat in at least 30 of the 36 frames (only a test world passes another minimum)."""
     count = sum(1 for frame in frames if not weak(full[frame]))
-    return {"count": count, "frames": len(frames), "threshold": BEHAVIOR_MIN, "passes": count >= BEHAVIOR_MIN}
+    return {"count": count, "frames": len(frames), "threshold": int(minimum), "passes": count >= int(minimum)}
 
 
 # ---------------------------------------------------------------------------
@@ -368,14 +369,14 @@ def naive_selections(*, attention_all: Mapping[str, float | None], dla: Mapping[
     return {"ATTN": argmax_label(attention_all), "DLA": argmax_label(dla), "TOP": argmax_label(singleton_all)}
 
 
-def read_check(n_values: Sequence[float], s_values: Sequence[float]) -> dict[str, Any]:
+def read_check(n_values: Sequence[float], s_values: Sequence[float], minimum: int = READ_CHECK_COUNT) -> dict[str, Any]:
     """The retrodiction's read check (design §4.4): ``N_f > 0`` and ``S_f > 0`` in at least 30 of 36 D frames each, with
-    medians ≥ 0.5. A weak frame enters as −∞ (it can only fail)."""
+    medians ≥ 0.5. A weak frame enters as −∞ (it can only fail). Only a test world passes another minimum."""
     def side(values: Sequence[float]) -> dict[str, Any]:
         cleaned = [float(value) for value in values]
         count = sum(1 for value in cleaned if value > 0.0)
         middle = ri.median(cleaned)
-        return {"count": count, "median": middle, "passes": count >= READ_CHECK_COUNT and middle is not None and middle >= READ_CHECK_MEDIAN}
+        return {"count": count, "median": middle, "passes": count >= int(minimum) and middle is not None and middle >= READ_CHECK_MEDIAN}
     removal, installation = side(n_values), side(s_values)
     return {"N": removal, "S": installation, "passes": removal["passes"] and installation["passes"]}
 
