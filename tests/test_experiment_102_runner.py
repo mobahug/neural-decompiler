@@ -115,6 +115,8 @@ class World:
     loads: list[str] = field(default_factory=list)
     fail_after: dict[str, int] = field(default_factory=dict)
     interrupt: bool = False
+    unclean: set[str] = field(default_factory=set)  # committed files with uncommitted changes, by name
+    runtime_reference: dict[str, Any] | None = None
     extra_executed: dict[str, list[str]] = field(default_factory=dict)
 
     @property
@@ -127,7 +129,8 @@ class World:
         frames = d_frames()
         spent = [cr.tagged_key(pm.Prompt(frame, rt.CUE_TOKENS[cue], LABELS[cue]), "S1") for frame in frames for cue in LABELS]
         return run.Inputs(frames, dict(LABELS), None, {}, self.lock_011, {"101-calibration": spent, **self.extra_executed},
-                          {frame.frame_id: frame for frame in (*frames, *c_frames())}, self.nouns, {"authenticated": [], "unauthenticated": []})
+                          {frame.frame_id: frame for frame in (*frames, *c_frames())}, self.nouns, {"authenticated": [], "unauthenticated": []},
+                          self.runtime_reference)
 
     def load_model(self, spec: Any) -> Any:
         tag = "p70" if spec.revision == PYTHIA_70M.revision else "p160"
@@ -146,7 +149,8 @@ class World:
     def runner(self, **overrides: Any) -> Any:
         options = dict(root=self.root, config=self.config, model_loader=self.load_model, tokenizer_loader=lambda spec: object(),
                        inputs_loader=self.inputs, freeze_builder=self.freeze_builder, raw_prompt_builder=lambda tokenizer: raw_prompts(),
-                       snapshot_verifier=lambda config: None, tracked=lambda path: True, clean=lambda path: True, head=self.head,
+                       snapshot_verifier=lambda config: None, tracked=lambda path: True, clean=lambda path: Path(path).name not in self.unclean,
+                       head=self.head,
                        changed_paths=self.changed_paths, uncommitted=lambda: list(self.dirty), versions=lambda: {"torch": torch.__version__},
                        log=self.messages.append)
         options.update(overrides)
@@ -447,12 +451,12 @@ def test_a_discovery_stop_ends_the_160m_part(tmp_path: Path, outcome: dict[str, 
     assert not world.file("calibration-p160.json").exists()
 
 
-def sabotaged_weights(world: World) -> Any:
-    """A test world's stand-in for a code defect on a gate's path: 160M's attention output bias is misread, so G3 fails
-    on every 160M arm (no committed file is touched; the fix is the default loader at a new commit)."""
+def sabotaged_weights(world: World, tag: str = "p160") -> Any:
+    """A test world's stand-in for a code defect on a gate's path: one model's attention output bias is misread, so G3
+    fails on every arm of that model (no committed file is touched; the fix is the default loader at a new commit)."""
     def loader(model: Any) -> Any:
         weights = pm.Weights.from_model(model)
-        if model is world.models["p160"]:
+        if model is world.models[tag]:
             return replace(weights, attn_b_O=tuple(bias + 1.0 for bias in weights.attn_b_O))
         return weights
     return loader
@@ -802,3 +806,152 @@ def test_a_report_incident_is_kept_and_rendered(tmp_path: Path, outcome: dict[st
     assert runner.report() == 0
     report = world.file("report.md").read_text()
     assert "## Incidents" in report and "G6" in report and world.state()["phases"]["report"]["incidents"]
+
+
+# ---------------------------------------------------------------------------
+# The re-reviews' fixes (2026-10-16).
+
+
+def test_an_equal_copy_of_the_production_configuration_is_refused_at_the_real_root() -> None:
+    with pytest.raises(rt.PhaseError, match="configuration"):
+        run.Runner(config=replace(run.PRODUCTION))
+
+
+def test_a_fix_beside_a_terminal_stop_still_reaches_the_lock(tmp_path: Path, edges: dict[str, Any]) -> None:
+    """Re-reviews A and B: 160M stops terminally (OVERSHOOT), 70M on a gate; the fix re-runs 70M alone, and the lock binds
+    160M's stopped record by its digest."""
+    world = passing_world(tmp_path, edges["last"])
+    runner = through(world, "discover")
+    assert world.runner(weights_loader=sabotaged_weights(world, "p70")).calibrate() == 3
+    models = world.state()["phases"]["calibrate"]["models"]
+    assert models["p70"]["clearable"] and not models["p160"]["clearable"]
+    review = str(Path(_write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "fix-review.md")).relative_to(tmp_path))
+    world.commit_change("src/neural_decompiler/read_transfer.py")
+    assert runner.calibrate(fix_review=review) == 0
+    assert world.state()["phases"]["calibrate"]["models"]["p160"]["revision"] == 1  # the terminal stop is not re-run
+    assert runner.lock() == 0
+    lock = json.loads(world.file("preregistration-lock.json").read_text())
+    assert set(lock["models"]) == {"p70"} and lock["stopped"]["p160"]["file"] == "calibration-p160.json"
+    for phase in ("stage1", "confirm", "report"):
+        assert getattr(runner, phase)() == 0, phase
+    assert world.state()["phases"]["confirm"]["verdict"]["verdict"] == "CALIBRATION_STOPPED_160M_OVERSHOOT"
+
+
+def test_the_fix_path_calibrates_a_model_without_a_record_and_cannot_be_narrowed(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    """Re-review B, NEW-1: a code-caused 70M incident before 160M ran; the reviewed fix calibrates both."""
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "discover")
+    world.fail_after["p70"] = 60
+    assert runner.calibrate() == 2
+    del world.fail_after["p70"]
+    review = str(Path(_write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "fix-review.md")).relative_to(tmp_path))
+    world.commit_change("src/neural_decompiler/read_transfer.py")
+    with pytest.raises(rt.PhaseError, match="may not narrow"):
+        runner.calibrate(models=["p70"], fix_review=review)
+    assert runner.calibrate(fix_review=review) == 0
+    models = world.state()["phases"]["calibrate"]["models"]
+    assert models["p70"]["kind"] == models["p160"]["kind"] == "fix" and models["p160"]["revision"] == 1
+    assert runner.lock() == 0
+
+
+def test_a_killed_discovery_becomes_an_incident_and_the_70m_path_continues(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    """Re-review B, NOTE b: a run that dies after its marker and a ledger is recorded as an incident at the next call."""
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "retrodict")
+    state = run.rd.load_results_state(world.root / "outputs/experiment-102/results.json")
+    state["phases"]["discover"] = {"status": "running", "commit": world.head(), "running": {"commit": world.head(), "at": "then"}}
+    state["ledgers"]["discover|p160|R0"] = [cr.tagged_key(pm.Prompt(d_frames()[0], rt.REF[1], "ref"), md1.tag("R0", "PLAIN", "ref", "-"))]
+    runner.write_state(state)  # as a SIGKILL would leave it
+    with pytest.raises(rt.PhaseError, match="never re-run"):
+        runner.discover()
+    record = json.loads(world.file("discovery-160m.json").read_text())
+    assert record["status"] == "incident" and world.state()["phases"]["discover"]["incidents"][0]["interrupted"]
+    for phase in ("calibrate", "lock", "stage1", "confirm", "report"):
+        assert getattr(runner, phase)() == 0, phase
+    assert world.state()["phases"]["confirm"]["verdict"]["verdict"] == "NOT_INTERPRETABLE"
+
+
+def test_verify_re_derives_both_records_without_a_forward_pass(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "discover")
+    assert runner.verify(record="discovery") == 0 and runner.verify(record="md1") == 0
+    assert run.main(["verify", "--record", "md1"], runner=runner) == 0
+    original = run.Runner._md1_analysis
+
+    def perturbed(self: Any, *args: Any, **kwargs: Any) -> Any:
+        record, context = original(self, *args, **kwargs)
+        return {**record, "layer": -7}, context
+    monkeypatch.setattr(run.Runner, "_md1_analysis", perturbed)
+    assert runner.verify(record="discovery") == 2
+    assert "G0" in world.state()["phases"]["verify"]["incidents"][0]["message"]
+
+
+def test_voids_replayed_in_calibration_stay_voids(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    """Re-review A, NOTE A: DX-FP without a root is a void with no trigger; a failed landing of NEC-READ voids it and its
+    HEAD arm with G2 failures (a clearable gate stop), never a non-finite stop or a KeyError."""
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "discover")
+    monkeypatch.setattr(rt, "footprint_length", lambda *args, **kwargs: None)
+    original = rt.run_arm
+
+    def landing(model: Any, prompt: Any, tag: str, **kwargs: Any) -> Any:
+        if tag == "NEC-READ@two" and model is world.models["p160"]:
+            raise pm.IncidentError("inexact replacement (a test world's landing failure)")
+        return original(model, prompt, tag, **kwargs)
+    monkeypatch.setattr(rt, "run_arm", landing)
+    assert runner.calibrate() == 3
+    p70 = json.loads(world.file("calibration-p70.json").read_text())
+    p160 = json.loads(world.file("calibration-p160.json").read_text())
+    assert p70["status"] == "calibrated" and not p70["triggers"] and any("NEC-DX-FP@two" in voids for voids in p70["voids"].values())
+    assert p160["stop"]["trigger"] == "GATE_G2" and p160["stop"]["clearable"]
+    assert {"NEC-READ@two", "HEAD-NEC@two"} <= set(p160["gate_failures"])
+
+
+def test_the_reported_outputs_and_the_stage_1_table(tmp_path: Path, outcome: dict[str, Any], edges: dict[str, Any]) -> None:
+    world = passing_world(tmp_path, outcome)
+    through(world, "report")
+    table = json.loads(world.file("stage1-table.json").read_text())
+    assert all(row["rho"] == 1.0 for name in ("NEC-READ", "SUF-READ") for row in table["models"]["p70"]["pt"][name])
+    reported = world.state()["phases"]["confirm"]["results"]["p70"]["score"]["reported"]
+    assert {"naive", "routes_and_shares", "ps_secondary", "h_against_bread", "stratum", "baselines_B_u", "medians"} <= set(reported)
+    assert all({"head"} <= set(entry) for entry in reported["naive"].values())
+    assert "median_rho_at_read" in reported["routes_and_shares"]["NEC-UP"]
+    assert all("signed_medians" in entry for entry in reported["ps_secondary"].values())
+    k2 = edges["k2"]["record"]["read"]
+    assert k2["read_set"] == sorted(k2["read_set"], key=md1.label_parts) and set(k2["ranking"]) == set(k2["read_set"])
+
+
+def test_more_refusals_runtime_lock_changes_and_unclean_files(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    world = passing_world(tmp_path, outcome)
+    world.runtime_reference = {"runtime": {}, "versions": {"torch": "0.0"}}
+    runner = world.runner()
+    with pytest.raises(rt.PhaseError, match="runtime|versions"):
+        runner.freeze()
+    world.runtime_reference = None
+    runner = through(world, "lock")
+    world.unclean = {"preregistration-lock.json"}
+    with pytest.raises(rt.PhaseError, match="must be committed"):
+        runner.stage1()
+    world.unclean = set()
+    prereg = world.file("preregistration.md")
+    rendered = prereg.read_text()
+    prereg.write_text(rendered + "\nan edit\n")
+    with pytest.raises(rt.PhaseError, match="rendering"):
+        runner.stage1()
+    prereg.write_text(rendered)
+    world.commit_change("src/neural_decompiler/read_transfer.py")
+    with pytest.raises(rt.PhaseError, match="scientific paths changed since preregistration-lock.json"):
+        runner.stage1()
+    world.history.pop()
+    monkeypatch.setattr(rt, "g1_space", lambda model, space, layer, read_set: {"weights_max_abs": 1.0, "orthonormality_max_abs": 0.0, "passes": False})
+    assert runner.stage1() == 2
+    monkeypatch.undo()
+    assert runner.report() == 0 and "No stage-2 result exists" in world.file("report.md").read_text()
+
+
+def test_a_g1_failure_in_calibration_is_an_incident(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "discover")
+    monkeypatch.setattr(rt, "g1_space", lambda model, space, layer, read_set: {"weights_max_abs": 1.0, "orthonormality_max_abs": 0.0, "passes": False})
+    assert runner.calibrate() == 2
+    assert world.state()["phases"]["calibrate"]["incidents"][0]["message"].startswith("G1")

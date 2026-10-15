@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Experiment 102 through isolated phases (design revision 5, ``6f22c20``; plan revision 5, ``f6cfcf8``).
+"""Run Experiment 102 through isolated phases (design revision 5, ``6f22c20``; plan revision 6, ``a5e9039``).
 
 - **``validate``** checks the pins and the real inputs (D's ids and order, the split, 011's lock, 101's record, the earlier
   ledgers' committed digests, G7's reconstruction) without a model.
@@ -53,7 +53,8 @@ from neural_decompiler.provenance import collect_versions
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER_PATH = f"{rt.EXPERIMENT_DIR}/run.py"
-PHASES = ("validate", "freeze", "contract", "retrodict", "discover", "calibrate", "lock", "stage1", "confirm", "report")
+PHASES = ("validate", "freeze", "contract", "retrodict", "discover", "verify", "calibrate", "lock", "stage1", "confirm", "report")
+MODEL_PHASES = ("contract", "retrodict", "discover", "calibrate", "stage1", "confirm")
 FILES = {"confirmation": "confirmation-v1.json", "human_check": "human-linguistic-check.json", "contract": "contract-v1.json",
          "md1": "md1-record.json", "discovery": "discovery-160m.json", "lock": "preregistration-lock.json",
          "preregistration": "preregistration.md", "stage1": "stage1-table.json", "confirm": "confirm-result.json", "report": "report.md"}
@@ -249,8 +250,21 @@ def _git_changed_paths(commit: str) -> list[str] | None:
 
 
 def _git_uncommitted() -> list[str]:
-    lines = _git("status", "--porcelain", "--untracked-files=all").stdout.splitlines()
-    return sorted({line[3:].split(" -> ")[-1].strip() for line in lines if len(line) > 3})
+    """Every uncommitted path, staged, unstaged or untracked, with both sides of a rename or copy (``-z``: unquoted paths;
+    re-review B, NOTE d)."""
+    entries = _git("status", "--porcelain", "-z", "--untracked-files=all").stdout.split("\0")
+    paths: set[str] = set()
+    index = 0
+    while index < len(entries):
+        entry = entries[index]
+        if len(entry) > 3:
+            paths.add(entry[3:])
+            if "R" in entry[:2] or "C" in entry[:2]:
+                index += 1
+                if index < len(entries) and entries[index]:
+                    paths.add(entries[index])
+        index += 1
+    return sorted(paths)
 
 
 def _load_tokenizer(spec: ModelSpec) -> Any:
@@ -376,6 +390,38 @@ class Executor:
         return float(self.contrasts(run).mean())
 
 
+class no_forward:
+    """No forward pass may run inside the block (101's ``pytest_free_guard``): the sanctioned runners, ``pm``'s capture and
+    intervention entries and the model's own ``run_with_hooks`` raise. The lock and ``verify`` read the weights only."""
+
+    _RT = ("run_arm", "run_patch", "grad_at_sites", "run_tokens")
+    _PM = ("capture_prompt", "run_patched")
+
+    def __init__(self, model: Any = None) -> None:
+        self.model = model
+
+    def __enter__(self) -> "no_forward":
+        def refuse(*args: Any, **kwargs: Any) -> Any:
+            raise IncidentError("a forward pass inside a no-forward block")
+        self._saved = [(rt, name, getattr(rt, name)) for name in self._RT] + [(pm, name, getattr(pm, name)) for name in self._PM]
+        for module, name, _ in self._saved:
+            setattr(module, name, refuse)
+        self._had_own = self.model is not None and "run_with_hooks" in vars(self.model)
+        self._own = vars(self.model).get("run_with_hooks") if self.model is not None else None
+        if self.model is not None:
+            vars(self.model)["run_with_hooks"] = refuse
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        for module, name, value in self._saved:
+            setattr(module, name, value)
+        if self.model is not None:
+            if self._had_own:
+                vars(self.model)["run_with_hooks"] = self._own
+            else:
+                vars(self.model).pop("run_with_hooks", None)
+
+
 @dataclass(frozen=True)
 class _SiteOnly:
     """What ``rt.g3_value`` reads of an edit: its site."""
@@ -427,8 +473,9 @@ class Runner:
 
     def __post_init__(self) -> None:
         if Path(self.root).resolve() == ROOT.resolve():  # every knob but the log is the production one (implementation reviews 1 N8, 3 S6)
-            injected = [name for name, value, default in (
-                ("configuration", self.config, PRODUCTION), ("raw_prompt_builder", self.raw_prompt_builder, rt.raw_prompts),
+            injected = ["configuration"] if self.config is not PRODUCTION else []  # by identity (re-review B, NOTE c)
+            injected += [name for name, value, default in (
+                ("raw_prompt_builder", self.raw_prompt_builder, rt.raw_prompts),
                 ("snapshot_verifier", self.snapshot_verifier, rt.verify_snapshot), ("weights_loader", self.weights_loader, pm.Weights.from_model),
                 ("model_loader", self.model_loader, load_model), ("tokenizer_loader", self.tokenizer_loader, _load_tokenizer),
                 ("tracked", self.tracked, _git_tracked), ("clean", self.clean, _git_clean), ("head", self.head, _git_head),
@@ -498,20 +545,20 @@ class Runner:
         path = self.file("confirmation")
         return rc.file_sha256(path) if path.exists() else None
 
-    def check_confirmation(self, state: Mapping[str, Any], *records: Mapping[str, Any]) -> None:
+    def check_confirmation(self, state: Mapping[str, Any], *records: Mapping[str, Any], error: type[Exception] = PhaseError) -> None:
         """C is never replaced after the freeze (design §10; implementation review 3, S8): the confirmation file is the one the
         freeze recorded, and the one every earlier record names; a record's cross-digests verify."""
         current = self.confirmation_sha256()
         frozen = state.get("confirmation_sha256")
         if frozen is not None and current != frozen:
-            raise PhaseError("the confirmation file is not the one the freeze wrote")
+            raise error("the confirmation file is not the one the freeze wrote")
         for record in records:
             named = record.get("confirmation_sha256")
             if named is not None and named != current:
-                raise PhaseError(f"a record ({record.get('kind', '?')}) names another confirmation file")
+                raise error(f"a record ({record.get('kind', '?')}) names another confirmation file")
             for key, name in (("md1_record_sha256", "md1"), ("contract_sha256", "contract"), ("discovery_sha256", "discovery")):
                 if key in record and record[key] != rc.file_sha256(self.file(name)):
-                    raise PhaseError(f"{FILES[name]} is not the file the {record.get('kind', 'record')} was written against")
+                    raise error(f"{FILES[name]} is not the file the {record.get('kind', 'record')} was written against")
 
     def check_runtime(self, inputs: Inputs, config: rt.ModelConfig) -> dict[str, Any]:
         """The runtime and the dependency versions are 020's explore's, as 101 checked (a refusal otherwise); a test world
@@ -575,11 +622,46 @@ class Runner:
         block = state["phases"].setdefault(phase, {})
         block["incidents"] = list(block.get("incidents", [])) + [entry]
         block["status"] = "incident"
+        block.pop("running", None)
         self.write_state(state)
         number = len(list(self.experiment_dir.glob(f"incident-{phase}-*.json"))) + 1
         self.write_file("incident", {"experiment": rt.EXPERIMENT, "kind": f"an incident in {phase}", **entry}, filename=f"incident-{phase}-{number}.json")
         self.log(f"INCIDENT ({phase}): {error}")
         return 2
+
+    def _begin(self, state: dict[str, Any], phase: str, info: Mapping[str, Any]) -> None:
+        """Mark a model phase as running before its first ledger: a process that dies without recording an outcome leaves
+        the marker, and the next invocation records the interruption as an incident (re-review B, NOTE b)."""
+        state["phases"].setdefault(phase, {})["running"] = {**dict(info), "at": pm.utc_now()}
+        self.write_state(state)
+
+    @staticmethod
+    def _end(state: dict[str, Any], phase: str) -> None:
+        state["phases"].get(phase, {}).pop("running", None)
+
+    def _recover_interrupted(self, state: dict[str, Any]) -> None:
+        """Every model phase whose run died after its marker (a kill, a power loss) becomes a recorded incident, with the
+        consequences a recorded incident has: a failed attempt, an incident discovery record, an incident calibration."""
+        for phase in MODEL_PHASES:
+            info = state["phases"].get(phase, {}).get("running")
+            if not info:
+                continue
+            error = IncidentError(f"interrupted: the {phase} run that started at {info.get('at')} never recorded an outcome")
+            block = state["phases"][phase]
+            if phase in ("contract", "retrodict"):
+                block["attempts"] = list(block.get("attempts", [])) + [{**{k: v for k, v in info.items() if k != "at"}, "outcome": "incident"}]
+                if phase == "retrodict":
+                    self.write_file("attempt", {"experiment": rt.EXPERIMENT, "kind": "a retrodiction attempt", **info, "outcome": "incident",
+                                                "error": str(error)}, filename=f"retrodiction-a{info['attempt']}.json")
+            elif phase == "calibrate":
+                block.setdefault("models", {})[info["model"]] = {"status": "incident", "revision": info["revision"], "commit": info["commit"],
+                                                                 "kind": info["kind"]}
+            self.record_incident(state, phase, error, commit=info.get("commit"), interrupted=True)
+            if phase == "discover":
+                ledgers = {name: pm.sha256_text(pm.canonical_json(sorted(keys))) for name, keys in state["ledgers"].items() if name.startswith("discover|")}
+                self.write_file("discovery", {"experiment": rt.EXPERIMENT, "kind": "the 160M discovery record (the user commits it after the integrity review)",
+                                              "status": "incident", "verdict": "NOT_INTERPRETABLE", "incidents": block.get("incidents", []),
+                                              "ledgers": ledgers, **self.provenance(state)})
 
     def write_file(self, name: str, payload: dict[str, Any], *, filename: str | None = None) -> Path:
         """A phase file in canonical JSON with its content digest (non-finite numbers encoded)."""
@@ -674,6 +756,7 @@ class Runner:
             raise PhaseError(f"C is never replaced after the freeze: later phases exist ({later[:4]})")
         human = self.committed("human_check")
         inputs = self.inputs()
+        self.check_runtime(inputs, self.config.models[0])
         tokenizer = self.tokenizer_loader(self.config.models[0].spec)
         builder = self.freeze_builder or rt.freeze_payload_102
         try:
@@ -700,6 +783,7 @@ class Runner:
         payload = self.committed("confirmation")
         self.require_committed_code()
         state = self.load_state()
+        self._recover_interrupted(state)
         self.check_confirmation(state)
         if "discover" in state["phases"]:
             raise PhaseError("the contract may not re-run once discover has started")
@@ -722,7 +806,13 @@ class Runner:
         block = state["phases"].setdefault("contract", {})
         attempt = len(block.get("attempts", [])) + 1
         state["raw_frames"].update({prompt.frame.frame_id: prompt.frame.to_dict() for prompt in run_prompts.values()})
-        self.write_ledger(state, f"contract|{config.tag}|a{attempt}", sorted({cr.tagged_key(prompt, "CONTRACT") for prompt in run_prompts.values()}))
+        self._begin(state, "contract", {"attempt": attempt, "commit": self.head()})
+        try:
+            self.write_ledger(state, f"contract|{config.tag}|a{attempt}", sorted({cr.tagged_key(prompt, "CONTRACT") for prompt in run_prompts.values()}))
+        except PhaseError:
+            self._end(state, "contract")
+            self.write_state(state)
+            raise
         provenance = {**self.provenance(state), "runtime": runtime}
         try:
             record = rt.contract_measure(model, config, run_prompts, nouns=nouns, scorable=scorable)
@@ -731,6 +821,7 @@ class Runner:
             return self.record_incident(state, "contract", error, attempt=attempt)
         block["attempts"] = list(block.get("attempts", [])) + [{"attempt": attempt, "commit": provenance["protocol_commit"],
                                                                  "outcome": "stopped" if record["stops"] else "held", "stops": record["stops"]}]
+        self._end(state, "contract")
         if record["stops"]:
             block["status"] = "stopped"
             block["record"] = rc.json_safe(record)
@@ -1040,7 +1131,8 @@ class Runner:
         return {"run.round0_sites": round0_sites, "run.Executor": Executor, "run.Configuration": Configuration, "run.PRODUCTION": PRODUCTION,
                 "run.Runner._md1": Runner._md1, "run.Runner._md1_tables": Runner._md1_tables, "run.Runner._md1_analysis": Runner._md1_analysis,
                 "run.Runner._dla": Runner._dla, "run.Runner._md1_read": Runner._md1_read, "run.Runner._read_check": Runner._read_check,
-                "run.Runner._read_check_analysis": Runner._read_check_analysis}
+                "run.Runner._read_check_analysis": Runner._read_check_analysis, "run.Runner.nouns_for": Runner.nouns_for, "run.Inputs": Inputs,
+                "run.Runner.retrodict": Runner.retrodict, "run.Runner.discover": Runner.discover}
 
     def discovery_digests(self) -> dict[str, str]:
         return rt.discovery_path_digests(self.discovery_roots(), runner_globals=globals(), runner_class=Runner)
@@ -1117,6 +1209,7 @@ class Runner:
         self.committed("contract")
         self.require_committed_code()
         state = self.load_state()
+        self._recover_interrupted(state)
         self.check_confirmation(state)
         if "discover" in state["phases"] or self.file("discovery").exists():
             raise PhaseError("the retrodiction may not re-run once discover has started")
@@ -1162,6 +1255,7 @@ class Runner:
         provenance = self.provenance(state)
         entry = {"attempt": attempt, "kind": kind, "commit": provenance["protocol_commit"], "version": md1.VERSION, "thresholds": dict(md1.THRESHOLDS),
                  "review": defect_review or revision_review, "runtime": runtime}
+        self._begin(state, "retrodict", entry)
         try:
             record, context = self._md1(state, prefix, model=model, config=config, frames=inputs.d_frames, prompts=prompts,
                                         tolerances=rt.TOLERANCES_70M, forbidden=forbidden, nouns=nouns, scorable=scorable)
@@ -1171,6 +1265,8 @@ class Runner:
                                          tolerances=rt.TOLERANCES_70M, forbidden=forbidden, nouns=nouns, scorable=scorable)
         except BaseException as error:  # noqa: BLE001 - after a ledger, any exception or interruption is an incident
             if not any(name.startswith(prefix) for name in state["ledgers"]):
+                self._end(state, "retrodict")  # nothing ran: a refusal, not an interruption
+                self.write_state(state)
                 raise
             block["attempts"] = attempts + [{**entry, "outcome": "incident"}]
             self.write_file("attempt", {"experiment": rt.EXPERIMENT, "kind": "a retrodiction attempt", **entry, "outcome": "incident",
@@ -1187,6 +1283,7 @@ class Runner:
         block["attempts"] = attempts
         block["record"] = normalized({"md1": record, "read_check": check, "retrodiction": verdict})
         block["status"] = "passed" if verdict["passes"] else "failed"
+        self._end(state, "retrodict")
         self.write_state(state)
         self.write_file("attempt", {"experiment": rt.EXPERIMENT, "kind": "a retrodiction attempt", **entry, "outcome": outcome,
                                     "summary": {"stop": record["stop"], "layer": record.get("layer"), "read_set": record.get("read_set"),
@@ -1221,6 +1318,7 @@ class Runner:
         if md1_record["version"] != md1.VERSION or pm.canonical_json(md1_record["thresholds"]) != pm.canonical_json(md1.THRESHOLDS):
             raise PhaseError("MD-1's version or thresholds differ from the committed MD-1 record")
         state = self.load_state()
+        self._recover_interrupted(state)
         self.check_confirmation(state, md1_record, contract)
         if "discover" in state["phases"] or self.file("discovery").exists():
             raise PhaseError("the 160M discovery runs once and is never re-run")
@@ -1242,7 +1340,7 @@ class Runner:
         prefix = f"discover|{config.tag}"
         provenance = self.provenance(state)
         state["phases"]["discover"] = {"status": "running", "commit": provenance["protocol_commit"], "started": pm.utc_now(), "runtime": runtime}
-        self.write_state(state)
+        self._begin(state, "discover", {"commit": provenance["protocol_commit"]})
         base = {"experiment": rt.EXPERIMENT, "kind": "the 160M discovery record (the user commits it after the integrity review)",
                 "md1_record_sha256": rc.file_sha256(self.file("md1")), "contract_sha256": rc.file_sha256(self.file("contract")),
                 "discovery_path": self.discovery_digests(), **provenance}
@@ -1261,6 +1359,7 @@ class Runner:
             return code
         status = "result" if record["found"] else "stop"
         state["phases"]["discover"].update({"status": status, "stop": record["stop"]})
+        self._end(state, "discover")
         self.write_state(state)
         written = self.write_file("discovery", {**base, "status": status, "stop": record["stop"], "md1": record})
         self.log(f"the 160M discovery: {status} ({record['stop'] or 'L*=' + str(record['layer']) + ', T=' + str(record['read_set'])}); wrote "
@@ -1545,6 +1644,7 @@ class Runner:
         discovery = self.committed("discovery")
         self.require_committed_code()
         state = self.load_state()
+        self._recover_interrupted(state)
         self.check_confirmation(state, md1_record, discovery)
         if "lock" in state["phases"] or self.file("lock").exists():
             raise PhaseError("calibration may not run once the lock exists")
@@ -1552,15 +1652,19 @@ class Runner:
         block = state["phases"].setdefault("calibrate", {"models": {}})
         to_run: list[tuple[str, str]] = []
         for tag in battery:
-            if models is not None and tag not in models:
-                continue
             previous = block["models"].get(tag)
-            if previous is None:
+            terminal = previous is not None and previous["status"] == "stopped" and not previous.get("clearable")
+            if fix_review is not None:
+                if not terminal:  # O8 (plan revision 6): every model that is not terminal, with a record or without one
+                    to_run.append((tag, "fix"))
+            elif previous is None:
                 to_run.append((tag, "first"))
             elif previous["status"] == "incident":
-                to_run.append((tag, "fix" if fix_review is not None else "incident"))
-            elif fix_review is not None and (previous["status"] == "calibrated" or (previous["status"] == "stopped" and previous.get("clearable"))):
-                to_run.append((tag, "fix"))  # O8 (plan revision 5): a reviewed fix re-calibrates every model that is not terminal
+                to_run.append((tag, "incident"))
+        if models is not None:
+            if fix_review is not None and any(tag not in models for tag, _ in to_run):
+                raise PhaseError("a reviewed fix re-calibrates every model that is not terminal; --model may not narrow it")
+            to_run = [(tag, kind) for tag, kind in to_run if tag in models]
         if not to_run:
             raise PhaseError("no model to calibrate: every model is calibrated, terminally stopped, or awaits a reviewed fix")
         if fix_review is not None:
@@ -1597,11 +1701,14 @@ class Runner:
             model = self.load(config)
             prefix = f"calibrate|{tag}|r{revision}"
             provenance = {**self.provenance(state), "runtime": runtime}
+            self._begin(state, "calibrate", {"model": tag, "revision": revision, "kind": kind, "commit": provenance["protocol_commit"]})
             try:
                 record = self._calibrate_model(state, prefix, tag=tag, model=model, inputs=inputs, payload=payload, contract=contract,
                                                md1_record=md1_record, discovery=discovery)
             except BaseException as error:  # noqa: BLE001 - an interruption after a ledger is an incident too
                 if not any(name.startswith(prefix) for name in state["ledgers"]):
+                    self._end(state, "calibrate")  # nothing ran: a refusal, not an interruption
+                    self.write_state(state)
                     raise
                 block["models"][tag] = {"status": "incident", "revision": revision, "commit": provenance["protocol_commit"], "kind": kind}
                 return self.record_incident(state, "calibrate", error, model=tag, revision=revision)
@@ -1612,6 +1719,7 @@ class Runner:
                                             **record, **provenance}, filename=name)
             block["models"][tag] = {"status": record["status"], "revision": revision, "file": name, "commit": provenance["protocol_commit"],
                                     "clearable": bool(record.get("stop", {}) and record["stop"]["clearable"]), "kind": kind}
+            self._end(state, "calibrate")
             self.write_state(state)
             stopped = stopped or record["status"] == "stopped"
             self.log(f"{tag}: calibration {record['status']}{' (' + record['stop']['trigger'] + ')' if record['status'] == 'stopped' else ''}; wrote {name}")
@@ -1877,17 +1985,25 @@ class Runner:
             raise PhaseError("the lock is committed; it is never rewritten")
         calibrations = self._calibration_records(state, discovery)
         self.check_confirmation(state, md1_record, discovery, *calibrations.values())
-        for record in calibrations.values():
-            self.require_unchanged_since(record, record["_file"])
+        for record in calibrations.values():  # a terminal stop is bound by its digest alone (re-reviews A and B)
+            if record["status"] == "calibrated":
+                self.require_unchanged_since(record, record["_file"])
         surviving = [tag for tag in MODEL_ORDER if tag in calibrations and calibrations[tag]["status"] == "calibrated"]
         if not surviving:
             raise PhaseError("every model's calibration stopped: there is nothing to lock (the report renders the stops)")
         frames_c, _ = self.confirmation_frames(payload)
         prompts = {frame.frame_id: self.c_prompts(frame) for frame in frames_c}
+        inputs = self.inputs()
         models: dict[str, Any] = {}
         for tag in surviving:
             record = calibrations[tag]
             reads = self._reads_from(record, tag)
+            self.check_runtime(inputs, self.config.model(tag))
+            weights_only = self.load(self.config.model(tag))
+            with no_forward(weights_only):  # the lock reads the weights (G1) and runs no forward pass
+                for name, space in (("primary", reads.primary), ("held_out", reads.held_out), ("positive_control", reads.positive_control)):
+                    if space is not None and not rt.g1_space(weights_only, space, reads.layer, reads.read_set)["passes"]:
+                        raise PhaseError(f"G1: {tag}'s {name} read does not recompute from the weights; nothing is locked")
             schedule = self._schedule(tag, reads, record["naive"])
             if [(arm.tag, arm.cls) for arm in schedule] != [(entry["tag"], entry["class"]) for entry in record["schedule"]]:
                 raise PhaseError(f"{tag}: the schedule does not reproduce the calibration's")
@@ -1907,7 +2023,8 @@ class Runner:
         lock = {"experiment": rt.EXPERIMENT, "kind": "the preregistration lock (the user commits it before stage 1)",
                 "files": {name: rc.file_sha256(self.file(name)) for name in ("confirmation", "contract", "md1", "discovery")},
                 "discovery": {"status": discovery["status"], "stop": discovery.get("stop")},
-                "stopped": {tag: record["stop"] for tag, record in calibrations.items() if record["status"] == "stopped"},
+                "stopped": {tag: {**record["stop"], "file": record["_file"], "sha256": record["_sha256"]}
+                            for tag, record in calibrations.items() if record["status"] == "stopped"},
                 "models": models, "precondition": self.config.precondition, "n_frames": self.config.n_frames,
                 "statistics": {"holm_alpha": str(rt.HOLM_ALPHA), "floors": dict(rt.FAMILY_FLOORS), "magnitude": rt.MAGNITUDE,
                                "h_noninferiority": rt.H_NONINFERIORITY, "ps_count": rt.PS_COUNT, "pt_count": rt.PT_COUNT, "ps_band": rt.PS_BAND,
@@ -1935,7 +2052,7 @@ class Runner:
                       f"- Margins and ε_noun: {(model['calibration'] or {}).get('margins')}; {model['epsilon_noun']}.",
                       f"- Arms per frame: {len(model['schedule'])}; S1 {len(model['manifests']['S1'])} keys, S2 {len(model['manifests']['S2'])} keys.",
                       f"- Tolerances: {model['tolerances']}."]
-        lines += ["", "Labels, thresholds and orders: design revision 5 §8 and plan revision 5 § Statistics, bound by the lock's digest.", ""]
+        lines += ["", "Labels, thresholds and orders: design revision 5 §8 and plan revision 6 § Statistics, bound by the lock's digest.", ""]
         return "\n".join(lines)
 
     def _check_lock(self, lock: Mapping[str, Any], *, error: type[Exception] = PhaseError) -> None:
@@ -1946,6 +2063,9 @@ class Runner:
         for tag, model in lock["models"].items():
             if rc.file_sha256(self.experiment_dir / model["calibration_file"]) != model["calibration_sha256"]:
                 raise error(f"{tag}'s calibration record changed since the lock")
+        for tag, stop in lock.get("stopped", {}).items():
+            if rc.file_sha256(self.experiment_dir / stop["file"]) != stop["sha256"]:
+                raise error(f"{tag}'s stopped calibration record changed since the lock")
         if not self.tracked(self.file("preregistration")) or not self.clean(self.file("preregistration")):
             raise PhaseError(f"{FILES['preregistration']} must be committed with the lock")
         if self.file("preregistration").read_text(encoding="utf-8") != self.render_preregistration(lock):
@@ -1977,7 +2097,7 @@ class Runner:
         block is withdrawn and the refusal raised (implementation review 3, N1)."""
         if any(name.startswith(f"{phase}|") for name in state["ledgers"]) or isinstance(error, IncidentError):
             return self.record_incident(state, phase, error)
-        del state["phases"][phase]
+        state["phases"].pop(phase, None)
         self.write_state(state)
         raise error
 
@@ -1990,6 +2110,7 @@ class Runner:
         payload = self.committed("confirmation")
         self.require_committed_code()
         state = self.load_state()
+        self._recover_interrupted(state)
         self.check_confirmation(state, lock)
         if "stage1" in state["phases"] or self.file("stage1").exists():
             raise PhaseError("stage 1 runs once")
@@ -2000,7 +2121,7 @@ class Runner:
         forbidden = self.guarded(inputs, payload, c=False)
         provenance = self.provenance(state)
         state["phases"]["stage1"] = {"status": "running", "commit": provenance["protocol_commit"]}
-        self.write_state(state)
+        self._begin(state, "stage1", {"commit": provenance["protocol_commit"]})
         table: dict[str, Any] = {}
         try:
             for tag in [tag for tag in MODEL_ORDER if tag in lock["models"]]:
@@ -2027,6 +2148,7 @@ class Runner:
         written = self.write_file("stage1", {"experiment": rt.EXPERIMENT, "kind": "the stage-1 table (the user commits it before stage 2)",
                                              "lock_sha256": rc.file_sha256(self.file("lock")), "models": table, **provenance})
         state["phases"]["stage1"]["status"] = "complete"
+        self._end(state, "stage1")
         self.write_state(state)
         self.log(f"stage 1 complete; wrote {written.name}; THE USER COMMITS IT before confirm")
         return 0
@@ -2056,7 +2178,7 @@ class Runner:
         for name in ("NEC-DX", "SUF-DX"):  # DX: uninformative if the median over C of τ(ρ_f) exceeds 0.20
             informative = (_median([row["tau"] for row in rows[name]]) or math.inf) <= rt.TAU_CAP
             for row in rows[name]:
-                row["informative"] = informative and math.isfinite(row["prediction"])
+                row["informative"] = informative  # from τ alone (design §7); a non-finite prediction disagrees
         return rows
 
     # -- confirm --------------------------------------------------------------
@@ -2069,7 +2191,7 @@ class Runner:
         self.require_committed_code()
         rt.assert_frozen_blobs()
         state = self.load_state()
-        self.check_confirmation(state, lock, table)
+        self._recover_interrupted(state)
         if "confirm" in state["phases"] or self.file("confirm").exists():
             raise PhaseError("stage 2 runs once")
         inputs = self.inputs()
@@ -2080,10 +2202,11 @@ class Runner:
         forbidden = self.guarded(inputs, payload, c=False)
         provenance = self.provenance(state)
         state["phases"]["confirm"] = {"status": "running", "commit": provenance["protocol_commit"]}
-        self.write_state(state)
+        self._begin(state, "confirm", {"commit": provenance["protocol_commit"]})
         results: dict[str, Any] = {}
         try:
             # The barrier's incidents (plan § Phases): the committed files and digests, the stage-1 record, a spent S2 key.
+            self.check_confirmation(state, lock, table, error=IncidentError)
             if table["lock_sha256"] != rc.file_sha256(self.file("lock")):
                 raise IncidentError("the stage-1 table was not written under the committed lock")
             self._check_lock(lock, error=IncidentError)
@@ -2118,6 +2241,7 @@ class Runner:
             return self._phase_failure(state, "confirm", error)
         verdict = self._verdict(lock, results)
         state["phases"]["confirm"].update({"status": "complete", "results": normalized(results), "verdict": normalized(verdict)})
+        self._end(state, "confirm")
         self.write_state(state)
         self.write_file("confirm", {"experiment": rt.EXPERIMENT, "kind": "the stage-2 result (written once; the report recomputes it)",
                                     "verdict": verdict, "labels": {tag: result["score"]["label"] for tag, result in results.items()},
@@ -2313,11 +2437,13 @@ class Runner:
             rows = self._ps_rows(ids, fractions, measurements, weak["two"], names=secondary)
             ps_secondary = {}
             for u in secondary:
-                rem = [row[u]["deviation_rem"] for row in rows]
-                ins = [row[u]["deviation_ins"] for row in rows]
-                agree = sum(1 for a, b in zip(rem, ins) if a is not None and abs(a) <= margins["epsilon_rem"] and (b is None or abs(b) <= margins["epsilon_ins"]))
-                ps_secondary[u] = {"agree": agree, "median_rem": _median([v for v in rem if v is not None]),
-                                   "median_ins": _median([v for v in ins if v is not None])}
+                sides = ("rem",) if u == "UP" else ("rem", "ins")  # NEC-UP has no installation side
+                agree = sum(1 for row in rows if all(row[u][f"deviation_{side}"] is not None
+                                                     and abs(row[u][f"deviation_{side}"]) <= margins[f"epsilon_{side}"] for side in sides))
+                signed = {f"{side}_{'plus' if fill > 0 else 'minus'}": ri.median([fill if row[u][f"deviation_{side}"] is None else row[u][f"deviation_{side}"]
+                                                                                  for row in rows])
+                          for side in sides for fill in (math.inf, -math.inf)}  # PS's statistic: a non-evaluable frame at ±∞ (design §8.3)
+                ps_secondary[u] = {"agree": agree, "frames": len(rows), "signed_medians": signed}
             out["ps_secondary"] = ps_secondary
         if tag == "p70" and "NEC-BREAD@two" in tags:
             ni_rem = [a - b for a, b in zip(column("NEC-HREAD"), column("NEC-BREAD"))]
@@ -2333,11 +2459,53 @@ class Runner:
                                    for arm in schedule if arm.name not in rt.PLAIN_TAGS}
         return out
 
+    # -- verify (the integrity review's entry point) ----------------------------
+
+    def verify(self, *, record: str = "discovery") -> int:
+        """Re-derive a committed MD-1 record's numbers from its saved measurements and the weights alone, in this process,
+        with no forward pass (design §9 G0; re-review A, NOTE B): exit 0 if every number reproduces bit for bit, else an
+        incident (exit 2)."""
+        if record not in ("md1", "discovery"):
+            raise PhaseError("verify reads --record md1 or --record discovery")
+        payload = self.committed(record)
+        section = payload["retrodiction"]["md1"] if record == "md1" else payload.get("md1")
+        if section is None:
+            raise PhaseError(f"{FILES[record]} holds no MD-1 measurements (status {payload.get('status')})")
+        measurements = section["measurements"]
+        path = Path(self.root) / measurements["file"]
+        if not path.exists() or rc.file_sha256(path) != measurements["sha256"]:
+            raise PhaseError("the saved measurements are missing or are not the file the record names")
+        state = self.load_state()
+        inputs = self.inputs()
+        tag = "p70" if record == "md1" else "p160"
+        config = self.config.model(tag)
+        model = self.load(config)
+        with no_forward(model):
+            nouns, scorable = self.nouns_for(model, inputs)
+            again, context = self._md1_analysis(torch.load(path, weights_only=False), model, config=config, frames=inputs.d_frames, nouns=nouns,
+                                                scorable=scorable, thresholds=self.config.thresholds_for(tag))
+            same = pm.canonical_json(normalized({**again, "measurements": measurements})) == pm.canonical_json(normalized(section))
+            if same and record == "md1" and payload["retrodiction"].get("read_check"):
+                stored = payload["retrodiction"]["read_check"]
+                rc_path = Path(self.root) / stored["measurements"]["file"]
+                if not rc_path.exists() or rc.file_sha256(rc_path) != stored["measurements"]["sha256"]:
+                    raise PhaseError("the read check's saved measurements are missing or are not the file the record names")
+                check = self._read_check_analysis(torch.load(rc_path, weights_only=False)["read_check"], context)
+                expected = {key: value for key, value in stored.items() if key not in ("accounting", "measurements")}
+                same = pm.canonical_json(normalized(check)) == pm.canonical_json(normalized(expected))
+        if not same:
+            return self.record_incident(state, "verify", IncidentError(f"G0: {FILES[record]} does not recompute from its saved measurements"))
+        state["phases"].setdefault("verify", {})[record] = {"status": "reproduced", "at": pm.utc_now(), "commit": self.head()}
+        self.write_state(state)
+        self.log(f"{FILES[record]}: every MD-1 number recomputes from {measurements['file']} bit for bit")
+        return 0
+
     # -- report ---------------------------------------------------------------
 
     def report(self) -> int:
-        """Recompute every label from the saved measurements (G6; an incident on any difference) and render the report,
-        with every recorded incident; bound to the lock when one exists (implementation review 3, S7)."""
+        """Render the report on every path (re-review B, NOTE a): every recorded incident and stop; after a completed
+        confirm, every label recomputed from the saved measurements (G6; an incident on any difference), bound to the
+        lock. Only a completed result whose lock no longer verifies is refused."""
         state = self.load_state()
         confirm = state["phases"].get("confirm")
         block = state["phases"].setdefault("report", {})
@@ -2346,27 +2514,40 @@ class Runner:
         if incidents:
             lines += ["## Incidents", ""] + [f"- {phase}: {entry['type']}: {entry['message']} ({entry['at']})" for phase, entry in incidents] + [""]
         calibrate = state["phases"].get("calibrate", {}).get("models", {})
-        stopped = {tag: entry for tag, entry in calibrate.items() if entry["status"] == "stopped"}
-        lock = self.committed("lock") if self.file("lock").exists() else None
-        if lock is not None:
-            self._check_lock(lock)
-            self.require_unchanged_since(lock, FILES["lock"])
-        if lock is None:
-            discovery = self.committed("discovery") if self.file("discovery").exists() else None
-            if discovery is None or not calibrate or any(entry["status"] != "stopped" for entry in calibrate.values()):
-                raise PhaseError("the report needs a completed or interrupted confirm, or every calibration stopped")
-            stops = {tag: _json(self.experiment_dir / entry["file"])["stop"] for tag, entry in stopped.items()}
-            verdict = self._verdict_from({"status": discovery["status"], "stop": discovery.get("stop")}, stops, {})
-            lines += [f"**160M verdict:** `{verdict['verdict']}`" + (f" + `{verdict['appended']}`" if "appended" in verdict else ""), "",
-                      *[f"- {tag}: `CALIBRATION_STOPPED_{stop['trigger']}` ({calibrate[tag]['file']}); no confirmation ran." for tag, stop in stops.items()], ""]
+        lock, lock_problem = None, None
+        if self.file("lock").exists():
+            try:
+                lock = self.committed("lock")
+                self._check_lock(lock)
+                self.require_unchanged_since(lock, FILES["lock"])
+            except PhaseError as error:
+                lock_problem = str(error)
+        complete = confirm is not None and confirm.get("status") == "complete"
+        if complete and (lock is None or lock_problem):
+            raise PhaseError(f"a completed stage 2 is reported only under its verified lock: {lock_problem}")
+        if not complete:
+            if lock_problem:
+                lines += [f"**The lock does not verify:** {lock_problem}", ""]
+            for tag, entry in calibrate.items():
+                if entry["status"] == "stopped":
+                    stop = _json(self.experiment_dir / entry["file"])["stop"]
+                    lines.append(f"- {tag}: `CALIBRATION_STOPPED_{stop['trigger']}` ({entry['file']}).")
+                elif entry["status"] == "incident":
+                    lines.append(f"- {tag}: the calibration had an incident (revision {entry['revision']}); not cleared.")
+            discovery = _json(self.file("discovery")) if self.file("discovery").exists() else None
+            if confirm is not None and confirm.get("status") == "incident":
+                lines += ["", "**The confirmation had an incident; every label is `NOT_INTERPRETABLE`.**"]
+            elif discovery is not None and calibrate and all(entry["status"] == "stopped" for entry in calibrate.values()):
+                stops = {tag: _json(self.experiment_dir / entry["file"])["stop"] for tag, entry in calibrate.items()}
+                verdict = self._verdict_from({"status": discovery["status"], "stop": discovery.get("stop")}, stops, {})
+                lines += ["", f"**160M verdict:** `{verdict['verdict']}`" + (f" + `{verdict['appended']}`" if "appended" in verdict else "")]
+            else:
+                phases = ", ".join(f"{phase} ({phase_block.get('status', 'recorded')})" for phase, phase_block in state["phases"].items() if phase != "report")
+                lines += ["", f"No stage-2 result exists. Phases recorded: {phases or 'none'}."]
+            lines.append("")
             return self._render(state, block, lines)
-        if confirm is None or confirm.get("status") not in ("complete", "incident"):
-            raise PhaseError("the report needs a completed or interrupted confirm")
         for tag, stop in lock.get("stopped", {}).items():
             lines.append(f"- {tag}: `CALIBRATION_STOPPED_{stop['trigger']}` (terminal; no confirmation for it).")
-        if confirm["status"] == "incident":
-            lines += ["", "**The confirmation had an incident; every label is `NOT_INTERPRETABLE`.**", ""]
-            return self._render(state, block, lines)
         table = self.committed("stage1")
         recomputed: dict[str, Any] = {}
         for tag in [tag for tag in MODEL_ORDER if tag in lock["models"]]:
@@ -2412,9 +2593,12 @@ def main(argv: Sequence[str] | None = None, runner: Runner | None = None) -> int
     parser.add_argument("--revision-review", default=None, help="retrodict: the committed review of the MD-1 v2 revision")
     parser.add_argument("--fix-review", default=None, help="calibrate: the committed independent review of a gate-stop or incident fix")
     parser.add_argument("--model", action="append", default=None, help="calibrate: limit to these models")
+    parser.add_argument("--record", default="discovery", choices=("md1", "discovery"), help="verify: the record to re-derive")
     args = parser.parse_args(argv)
     runner = runner or Runner()
     try:
+        if args.phase == "verify":
+            return runner.verify(record=args.record)
         if args.phase == "retrodict":
             return runner.retrodict(defect_review=args.defect_review, revision_review=args.revision_review)
         if args.phase == "calibrate":

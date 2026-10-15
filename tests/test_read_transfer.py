@@ -71,8 +71,8 @@ def test_the_models_and_constants():
 def test_the_pinned_inputs_of_plan_revision_4():
     assert rt.DESIGN == {"path": "docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md", "revision": 5,
                          "commit": "6f22c20"}
-    assert rt.PLAN == {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 5,
-                       "commit": "f6cfcf8"}
+    assert rt.PLAN == {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 6,
+                       "commit": "a5e9039"}
     assert set(rt.SNAPSHOT_SHA256) == {"p70", "p160"}
     for model in ("p70", "p160"):
         assert set(rt.SNAPSHOT_SHA256[model]) == {"config.json", "model.safetensors", "special_tokens_map.json", "tokenizer.json",
@@ -924,15 +924,22 @@ def test_the_implementation_reviews_fixes_in_rt():
 
 
 def test_g2_judges_a_short_swap_on_the_reads_scale():
+    """Re-review A, NOTE A: a genuinely short swap (the other head's covector nearly orthogonal to the cue change) fails
+    G2 on its own scale from float32 landing alone, and passes on the read's scale ``max(‖e‖, s)``."""
     state, reads, directions = _world()
-    arm = rt.Arm("NEC-WS-L05.H03", "two", rt.definition_of("NEC-WS-L05.H03"), head="L05.H03")
-    plan = rt.arm_edit(arm, state, reads, rt.FrozenDirections(directions.directions, {"WS-L05.H03": directions.covectors["WS-L05.H03"] * 1e-6},
-                                                               directions.naive_reads), model_tag="p160")
     pair = rt.pair_geometry(state.vector("ref", "RESID_PRE.L5", "p_c"), state.vector("two", "RESID_PRE.L5", "p_c"), reads.primary)
+    dxc = rt.centre(pair.dx)
+    raw = rt.centre(torch.randn(48, generator=torch.Generator().manual_seed(7), dtype=torch.float64))
+    covector = raw - float(raw @ dxc) / float(dxc @ dxc) * dxc + 1e-6 * dxc / float(torch.linalg.vector_norm(dxc))
+    frozen = rt.FrozenDirections(directions.directions, {"WS-L05.H03": covector}, directions.naive_reads)
+    arm = rt.Arm("NEC-WS-L05.H03", "two", rt.definition_of("NEC-WS-L05.H03"), head="L05.H03")
+    plan = rt.arm_edit(arm, state, reads, frozen, model_tag="p160")
+    assert float(torch.linalg.vector_norm(rt.centre(plan.edit))) < 1e-5 * pair.s  # a short swap
     after = plan.replacements[plan.site]
     own_scale = rt.g2_values_102(plan, after, reads)
     read_scale = rt.g2_values_102(plan, after, reads, reference_length=pair.s)
-    assert read_scale["length_error"] <= own_scale["length_error"] and read_scale["length_error"] < 1e-4
+    assert own_scale["length_error"] > 1e-4  # 208f59f's measure would have failed this landing
+    assert read_scale["length_error"] < 1e-4 and read_scale["direction_error"] < 1e-4
 
 
 def test_the_human_check_texts_must_be_the_candidates():

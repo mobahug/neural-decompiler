@@ -3,8 +3,8 @@
 **Status (2026-10-15): implemented, not run.** No phase has run; no model has been loaded for 102 except in tests on
 fakes. Design [revision 5](../../docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md)
 (`6f22c20`, proposed, not decided: §14 awaits the user) and plan
-[revision 5](../../docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md) (`f6cfcf8`),
-after three AI plan reviews and three AI implementation reviews
+[revision 6](../../docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md) (`a5e9039`),
+after three AI plan reviews, three AI implementation reviews and two AI re-reviews of the fixes
 ([verbatim](../../docs/superpowers/plans/2026-10-15-experiment-102-implementation-reviews.md)). Every review cited is an
 AI review, not human validation; the human expert review recommended before the freeze has not taken place.
 
@@ -36,6 +36,7 @@ C004's Level-4 battery on 70M with 011's read, with MD-1's own 70M read as a pos
 | `contract` | **0** | `contract-v1.json` (160M on neutral prompts only) | the operator, after review |
 | `retrodict` | **1** | `md1-record.json` on a pass | **the user** |
 | `discover` | **2** | `discovery-160m.json` (a result, a stop or an incident) | **the user**, after the integrity review |
+| `verify` | none (weights only, no forward pass) | nothing; re-derives `--record md1` or `--record discovery` from its saved measurements (the integrity review's tool) | — |
 | `calibrate` | **3** | `calibration-p70.json`, `calibration-p160.json` | the operator, after review |
 | `lock` | none (weights only) | `preregistration-lock.json`, `preregistration.md` | **the user** |
 | `stage1` | **4** | `stage1-table.json` | **the user** |

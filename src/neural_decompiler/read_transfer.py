@@ -58,8 +58,8 @@ EXPERIMENT = "102"
 EXPERIMENT_DIR = "experiments/102-blind-read-discovery-transfer"
 DESIGN = {"path": "docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md", "revision": 5,
           "commit": "6f22c20"}
-PLAN = {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 5,
-        "commit": "f6cfcf8"}
+PLAN = {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 6,
+        "commit": "a5e9039"}
 
 
 class PhaseError(RuntimeError):
@@ -1477,7 +1477,7 @@ def pt_prediction(calibration: Calibration, *, arm: str, rho: float, lam: float)
     predicted = interpolate(calibration.pooled(removal), rho) + lam * (calibration.off_median_rem if removal else calibration.off_median_ins)
     tau = calibration.tau(rho, removal)
     return {"rho": float(rho), "lambda": float(lam), "prediction": predicted, "tau": tau,
-            "informative": math.isfinite(tau) and tau <= TAU_CAP and math.isfinite(predicted)}
+            "informative": math.isfinite(tau) and tau <= TAU_CAP}  # from τ alone (design §7); a non-finite prediction disagrees
 
 
 def ps_prediction(fractions: Mapping[str, float], *, arm: str, rho: float, lam: float) -> float:
