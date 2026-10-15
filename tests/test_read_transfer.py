@@ -362,3 +362,29 @@ def test_reads_round_trip_with_digests_and_011s_read_is_c004s(tmp_path):
     lock = {"read_weight": [1.0, 2.0, 3.0], "axes_vectors": {"T": [0.0, 1.0, 0.0]}}
     with pytest.raises(rt.PhaseError):
         rt.space_from_lock_011(lock)  # not 101's w_c
+
+
+def test_the_baseline_directions_are_centred_unit_and_oriented():
+    generator = torch.Generator().manual_seed(4)
+    d, n = 24, 12
+    base_shift = torch.randn(d, generator=generator, dtype=torch.float64)
+    x_ref = [torch.randn(d, generator=generator, dtype=torch.float64) for _ in range(n)]
+    x_cues = {cue: [x + scale * base_shift + 0.1 * torch.randn(d, generator=generator, dtype=torch.float64) for x in x_ref]
+              for cue, scale in (("two", 1.0), ("three", 1.2), ("many", 0.9))}
+    gradients = [-(base_shift + 0.2 * torch.randn(d, generator=generator, dtype=torch.float64)) for _ in range(2 * n)]
+    w_hat = rt.unit(rt.centre(base_shift + torch.randn(d, generator=generator, dtype=torch.float64)))
+    weights = _fake_head_weights(d, seed=7)
+    changes = [torch.randn(d, generator=generator, dtype=torch.float64) + 2.0 for _ in range(n)]
+    frozen, report = rt.freeze_directions(x_ref=x_ref, x_cues=x_cues, gradients=gradients, w_hat=w_hat,
+                                          other_heads={"L05.H01": (weights, changes)}, naive_heads={"ATTN": (2, weights, changes)})
+    delta = rt.mean_cue_change(x_ref, x_cues["two"])
+    for name, vector in frozen.directions.items():
+        assert abs(float(torch.linalg.vector_norm(vector)) - 1.0) < 1e-12 and abs(float(vector.mean())) < 1e-12, name
+        if name != "DORM":
+            assert float(vector @ delta) > 0.0, name
+    assert float(frozen.directions["DORM"] @ w_hat) > 0.0
+    assert float(frozen.directions["MD"] @ rt.unit(rt.centre(base_shift))) > 0.99  # the planted shift
+    assert float(frozen.directions["GRAD"] @ rt.unit(rt.centre(base_shift))) > 0.9  # −∇ points plural-ward after orienting
+    assert 1 <= report["nat_k"] <= 3 * n and 0.0 < report["nat_norm_inside"] <= 1.0
+    assert frozen.naive_reads["ATTN"][0] == 2 and "WS-L05.H01" in frozen.covectors
+    assert set(report["digests"]) == set(frozen.directions)

@@ -852,3 +852,101 @@ def g2_values_102(plan: EditPlan, after: torch.Tensor, reads: ModelReads, pair: 
     if pair is not None and space.k == 1 and pair.dr is not None and plan.site is not None:
         out["rho"] = realized_rho(realized, pair.dr, removal=plan.arm.prompt != "ref", w_c=space.w_c)
     return out
+
+
+# ---------------------------------------------------------------------------
+# The baseline directions, frozen at calibration from D (plan computation 7; design §5). Inputs are float64 vectors at
+# RESID_PRE.L*, p_c, per D frame; every output direction is centred, unit and oriented by δ_D (DORM by ŵ).
+
+NAT_VARIANCE = 0.95
+
+
+def mean_cue_change(x_ref: Sequence[torch.Tensor], x_two: Sequence[torch.Tensor]) -> torch.Tensor:
+    """``δ_D``: the mean over D of ``C(x_two − x_ref)``."""
+    return torch.stack([centre(two.double() - ref.double()) for ref, two in zip(x_ref, x_two)]).mean(dim=0)
+
+
+def stacked_changes(x_ref: Sequence[torch.Tensor], x_cues: Mapping[str, Sequence[torch.Tensor]]) -> torch.Tensor:
+    """The 108 (or ``3·n``) per-vector-centred cue changes, ``two``, ``three`` and ``many`` against ``ref``, stacked as rows
+    without subtracting their mean."""
+    rows = [centre(x_cues[cue][i].double() - x_ref[i].double()) for cue in ("two", "three", "many") for i in range(len(x_ref))]
+    return torch.stack(rows)
+
+
+def direction_md(delta: torch.Tensor) -> torch.Tensor:
+    return orient(delta, delta)
+
+
+def direction_pc1(changes: torch.Tensor, delta: torch.Tensor) -> torch.Tensor:
+    """The first right-singular vector of the stacked changes, oriented by ``δ_D``."""
+    _, _, vh = torch.linalg.svd(changes.double(), full_matrices=False)
+    return orient(vh[0], delta)
+
+
+def direction_lda(x_ref: Sequence[torch.Tensor], x_cues: Mapping[str, Sequence[torch.Tensor]], delta: torch.Tensor) -> torch.Tensor:
+    """``(Σ_W + λI)⁻¹(μ_pl − μ_sg)`` with the classes the centred ``x(p_c)`` of the ``ref`` runs and of the plural runs,
+    ``Σ_W`` the pooled within-class covariance and ``λ = tr(Σ_W)/d``; centred, unit, oriented by ``δ_D``."""
+    singular = torch.stack([centre(x.double()) for x in x_ref])
+    plural = torch.stack([centre(x.double()) for cue in ("two", "three", "many") for x in x_cues[cue]])
+    mu_sg, mu_pl = singular.mean(dim=0), plural.mean(dim=0)
+    scatter = (singular - mu_sg).T @ (singular - mu_sg) + (plural - mu_pl).T @ (plural - mu_pl)
+    sigma_w = scatter / float(singular.shape[0] + plural.shape[0] - 2)
+    d = sigma_w.shape[0]
+    shrink = float(torch.trace(sigma_w)) / d
+    solution = torch.linalg.solve(sigma_w + shrink * torch.eye(d, dtype=torch.float64), mu_pl - mu_sg)
+    return orient(solution, delta)
+
+
+def direction_grad(gradients: Sequence[torch.Tensor], delta: torch.Tensor) -> torch.Tensor:
+    """GRAD: the centred mean of ``∇_x c̄`` over D's frames and both prompts, oriented by ``δ_D`` (``∇c̄`` points toward
+    singular; the orientation makes it plural-ward like every baseline)."""
+    return orient(torch.stack([g.double() for g in gradients]).mean(dim=0), delta)
+
+
+def natural_span(changes: torch.Tensor, w_hat: torch.Tensor, share: float = NAT_VARIANCE) -> dict[str, Any]:
+    """``P_nat`` (the top-k right-singular vectors reaching ``share`` of the summed squared singular values), ``ŵ_nat`` and
+    the out-of-span ``u_dorm`` (oriented by ``ŵ``), with ``k`` and ``‖P_nat ŵ‖`` (design §5)."""
+    _, values, vh = torch.linalg.svd(changes.double(), full_matrices=False)
+    energy = (values ** 2).cumsum(dim=0) / float((values ** 2).sum())
+    k = int(torch.searchsorted(energy, torch.tensor(share, dtype=energy.dtype)).item()) + 1
+    basis = vh[:k]
+    inside = basis.T @ (basis @ w_hat.double())
+    outside = centre(w_hat.double() - inside)
+    return {"k": k, "norm_inside": float(torch.linalg.vector_norm(inside)), "NAT": unit(centre(inside)),
+            "DORM": orient(outside, w_hat), "basis": basis}
+
+
+def head_read(weights: ht.HeadWeights, changes: Sequence[torch.Tensor]) -> tuple[torch.Tensor, torch.Tensor]:
+    """A head's read by MD-1's recipe (design §4 (e)): its output axis ``d̂_T^h`` from its result changes at ``p_t`` over D,
+    and its centred covector ``w_c^h``."""
+    axis = md1.output_axis(changes)
+    return axis, md1.read_covector(weights.ln_w, weights.W_V, weights.W_O, axis)
+
+
+def freeze_directions(*, x_ref: Sequence[torch.Tensor], x_cues: Mapping[str, Sequence[torch.Tensor]], gradients: Sequence[torch.Tensor],
+                      w_hat: torch.Tensor | None, other_heads: Mapping[str, tuple[ht.HeadWeights, Sequence[torch.Tensor]]],
+                      naive_heads: Mapping[str, tuple[int, ht.HeadWeights, Sequence[torch.Tensor]]]) -> tuple[FrozenDirections, dict[str, Any]]:
+    """Every direction calibration freezes for one model, with a report (cosines with ``ŵ``, NAT's ``k`` and inside
+    norm). ``w_hat`` is ``None`` for k > 1 (no NAT/DORM)."""
+    delta = mean_cue_change(x_ref, x_cues["two"])
+    changes = stacked_changes(x_ref, x_cues)
+    directions: dict[str, torch.Tensor] = {"MD": direction_md(delta), "PC1": direction_pc1(changes, delta),
+                                           "LDA": direction_lda(x_ref, x_cues, delta), "GRAD": direction_grad(gradients, delta)}
+    report: dict[str, Any] = {}
+    if w_hat is not None:
+        nat = natural_span(changes, w_hat)
+        directions["NAT"], directions["DORM"] = nat["NAT"], nat["DORM"]
+        report["nat_k"], report["nat_norm_inside"] = nat["k"], nat["norm_inside"]
+    covectors: dict[str, torch.Tensor] = {}
+    for label, (weights, head_changes) in other_heads.items():
+        _, covector = head_read(weights, head_changes)
+        covectors[f"WS-{label}"] = covector
+        directions[f"W-{label}"] = orient(covector, delta)
+    naive: dict[str, tuple[int, torch.Tensor]] = {}
+    for name, (layer, weights, head_changes) in naive_heads.items():
+        _, covector = head_read(weights, head_changes)
+        naive[name] = (int(layer), covector)
+    if w_hat is not None:
+        report["cosines_with_w_hat"] = {name: float(vector @ w_hat.double()) for name, vector in directions.items()}
+    report["digests"] = {name: rc.tensor_digest(vector) for name, vector in sorted(directions.items())}
+    return FrozenDirections(directions, covectors, naive), report
