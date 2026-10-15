@@ -387,3 +387,157 @@ def retrodiction_passes(discovery: Discovery, *, read_check_record: Mapping[str,
     structural = discovery.found and discovery.layer == expected["layer"] and discovery.read_set == tuple(expected["read_set"])
     return {"structural": bool(structural), "read_check": bool(read_check_record["passes"]),
             "passes": bool(structural and read_check_record["passes"])}
+
+
+# ---------------------------------------------------------------------------
+# MD-1's execution in fixed rounds (plan § MD-1's execution): specifications and the key grammar. The runner executes
+# each round's specifications through its sanctioned entry points, after writing that round's ledger.
+
+ROUND_PLAIN = "R0"
+ROUND_SCAN = "R1"
+ROUND_JOINT = "R2"
+INSTALL = "INS"  # the `ref` run with a site replaced by the `two` run's value
+BLOCK = "BLK"  # the `two` run with a site replaced by the `ref` run's value
+NO_DIRECTION = "-"
+PLAIN_CUES = ("ref", "two", "three", "many")  # round 0's prompts; `ref` is the `one` prompt
+KINDS = ("PLAIN", "PROFc", "PROFt", "HEAD", "JOINT", "GRAD")
+_TAG_FIELDS = 5
+
+
+@dataclass(frozen=True)
+class PatchSpec:
+    """One run of MD-1: a frame, the prompt it runs on, its tag and, for a patch, the sites replaced with the other run's
+    captured values (``(site_key, position)``, position ``"p_c"`` or ``"p_t"``)."""
+
+    frame_id: str
+    prompt: str  # "ref", "two", "three" or "many"
+    tag: str
+    sites: tuple[tuple[str, str], ...] = ()
+
+    @property
+    def kind(self) -> str:
+        return parse_tag(self.tag)["kind"]
+
+
+def tag(round_name: str, kind: str, detail: str, direction: str) -> str:
+    """``MD1|{round}|{kind}|{detail}|{direction}``, the pinned grammar of MD-1's run tags."""
+    if round_name not in (ROUND_PLAIN, ROUND_SCAN, ROUND_JOINT) or kind not in KINDS or direction not in (INSTALL, BLOCK, NO_DIRECTION):
+        raise ValueError(f"not an MD-1 tag: {round_name}, {kind}, {direction}")
+    if "|" in detail or not detail:
+        raise ValueError(f"an MD-1 tag's detail may not be empty or contain '|': {detail!r}")
+    return f"MD1|{round_name}|{kind}|{detail}|{direction}"
+
+
+def parse_tag(value: str) -> dict[str, str]:
+    parts = value.split("|")
+    if len(parts) != _TAG_FIELDS or parts[0] != "MD1":
+        raise ValueError(f"not an MD-1 tag: {value!r}")
+    parsed = {"round": parts[1], "kind": parts[2], "detail": parts[3], "direction": parts[4]}
+    if tag(parsed["round"], parsed["kind"], parsed["detail"], parsed["direction"]) != value:
+        raise ValueError(f"not a canonical MD-1 tag: {value!r}")
+    return parsed
+
+
+def _prompt_for(direction: str) -> str:
+    return "ref" if direction == INSTALL else "two"
+
+
+def round0_specs(frames: Sequence[str]) -> tuple[PatchSpec, ...]:
+    """Round 0: the plain runs of every D frame, for the four prompts, in frame order."""
+    return tuple(PatchSpec(frame, cue, tag(ROUND_PLAIN, "PLAIN", cue, NO_DIRECTION)) for frame in frames for cue in PLAIN_CUES)
+
+
+def round1_specs(frames: Sequence[str], d1: Sequence[str], n_layers: int, n_heads: int) -> tuple[PatchSpec, ...]:
+    """Round 1, run to completion whatever the profile shows: the profile patches at ``p_c`` and ``p_t`` for every layer
+    and both directions, every head's singleton at ``p_t`` in both directions, on every frame; and one attribution
+    gradient pass on each D1 frame's ``ref`` prompt."""
+    specs: list[PatchSpec] = []
+    for frame in frames:
+        for layer in range(int(n_layers)):
+            for kind, position in (("PROFc", "p_c"), ("PROFt", "p_t")):
+                for direction in (INSTALL, BLOCK):
+                    specs.append(PatchSpec(frame, _prompt_for(direction), tag(ROUND_SCAN, kind, f"L{layer:02d}", direction),
+                                           ((f"RESID_PRE.L{layer}", position),)))
+        for label in all_heads(n_layers, n_heads):
+            for direction in (INSTALL, BLOCK):
+                specs.append(PatchSpec(frame, _prompt_for(direction), tag(ROUND_SCAN, "HEAD", label, direction), ((label, "p_t"),)))
+    d1_set = set(d1)
+    for frame in frames:
+        if frame in d1_set:
+            specs.append(PatchSpec(frame, "ref", tag(ROUND_SCAN, "GRAD", "HEADS", NO_DIRECTION)))
+    return tuple(specs)
+
+
+def round2_specs(frames: Sequence[str], needed: Sequence[tuple[str, ...]]) -> tuple[PatchSpec, ...]:
+    """Round 2: the joint patch of every needed prefix (``required_prefixes`` at ``L*``), on every frame, both
+    directions. A single-head prefix is not repeated: round 1's singleton is its joint patch."""
+    specs: list[PatchSpec] = []
+    for frame in frames:
+        for prefix in needed:
+            if len(prefix) < 2:
+                continue
+            detail = "+".join(prefix)
+            for direction in (INSTALL, BLOCK):
+                specs.append(PatchSpec(frame, _prompt_for(direction), tag(ROUND_JOINT, "JOINT", detail, direction),
+                                       tuple((label, "p_t") for label in prefix)))
+    return tuple(specs)
+
+
+# ---------------------------------------------------------------------------
+# From measurements to MD-1's tables. ``shift[frame][tag]`` is the run's noun-mean contrast minus the frame's ``ref``
+# contrast (so a plain ``two`` run gives Δc_full); every table is over frames, medians over non-weak frames.
+
+
+def full_shift(shift: Mapping[str, Mapping[str, float]], frame: str) -> float:
+    return float(shift[frame][tag(ROUND_PLAIN, "PLAIN", "two", NO_DIRECTION)])
+
+
+def recovery_of(shift: Mapping[str, Mapping[str, float]], frame: str, kind: str, detail: str, round_name: str = ROUND_SCAN) -> float:
+    """``rec_f`` of one patch (both directions) from the measured shifts."""
+    install = shift[frame][tag(round_name, kind, detail, INSTALL)]
+    block = shift[frame][tag(round_name, kind, detail, BLOCK)]
+    return recovery(install, block, full_shift(shift, frame))
+
+
+def profiles(shift: Mapping[str, Mapping[str, float]], frames: Sequence[str], n_layers: int) -> dict[str, dict[int, float | None]]:
+    """``R_c(L)`` and ``R_t(L)``: medians over the non-weak frames."""
+    full = {frame: full_shift(shift, frame) for frame in frames}
+    out: dict[str, dict[int, float | None]] = {"r_c": {}, "r_t": {}}
+    for name, kind in (("r_c", "PROFc"), ("r_t", "PROFt")):
+        for layer in range(int(n_layers)):
+            values = {frame: recovery_of(shift, frame, kind, f"L{layer:02d}") for frame in frames}
+            out[name][layer] = median_over(values, full, frames)
+    return out
+
+
+def head_recoveries(shift: Mapping[str, Mapping[str, float]], frames: Sequence[str], heads: Sequence[str]) -> dict[str, float | None]:
+    """Each head's singleton recovery at ``p_t``: the median over the non-weak frames of ``frames`` (D1 or D2)."""
+    full = {frame: full_shift(shift, frame) for frame in frames}
+    return {label: median_over({frame: recovery_of(shift, frame, "HEAD", label) for frame in frames}, full, frames) for label in heads}
+
+
+def joint_recoveries(shift: Mapping[str, Mapping[str, float]], frames: Sequence[str],
+                     prefixes_needed: Sequence[tuple[str, ...]]) -> dict[tuple[str, ...], float | None]:
+    """Each needed prefix's joint recovery on ``frames``; a single head's is its singleton (round 1)."""
+    full = {frame: full_shift(shift, frame) for frame in frames}
+    out: dict[tuple[str, ...], float | None] = {}
+    for prefix in prefixes_needed:
+        if len(prefix) == 1:
+            values = {frame: recovery_of(shift, frame, "HEAD", prefix[0]) for frame in frames}
+        else:
+            values = {frame: recovery_of(shift, frame, "JOINT", "+".join(prefix), ROUND_JOINT) for frame in frames}
+        out[tuple(prefix)] = median_over(values, full, frames)
+    return out
+
+
+def head_medians(per_frame: Mapping[str, Mapping[str, float]], full: Mapping[str, float], frames: Sequence[str]) -> dict[str, float | None]:
+    """Per head, the median over the non-weak frames of ``frames`` of a per-frame score (attention, or a signed DLA or
+    attribution score already divided by the frame's ``Δc_full``)."""
+    heads = sorted({label for frame in frames for label in per_frame[frame]}, key=label_parts)
+    return {label: median_over({frame: per_frame[frame][label] for frame in frames}, full, frames) for label in heads}
+
+
+def signed_by_shift(contribution: float, full_dc: float) -> float:
+    """A head's contribution in the direction of the shift (plan computation 5): ``contribution/Δc_full``, positive for a
+    head that carries the plural shift (``Δc_full`` is negative)."""
+    return ri.ratio(float(contribution), float(full_dc))

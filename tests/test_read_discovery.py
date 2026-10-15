@@ -234,3 +234,77 @@ def test_the_read_check_and_the_retrodiction_pass_rule():
     assert not md1.retrodiction_passes(md1.Discovery(None, 3, ("L03.H04", "L03.H02"), {}), read_check_record=check)["passes"]
     assert not md1.retrodiction_passes(md1.Discovery("NO_COMPACT_READ", 3, None, {}), read_check_record=check)["passes"]
     assert not md1.retrodiction_passes(found, read_check_record={"passes": False})["passes"]
+
+
+# ---------------------------------------------------------------------------
+# The rounds, the tag grammar and the aggregation (plan § MD-1's execution).
+
+
+def test_the_tag_grammar_round_trips_and_refuses_malformed_tags():
+    value = md1.tag("R1", "HEAD", "L10.H03", "INS")
+    assert value == "MD1|R1|HEAD|L10.H03|INS" and md1.parse_tag(value)["detail"] == "L10.H03"
+    assert md1.tag("R2", "JOINT", "L03.H04+L03.H02", "BLK") == "MD1|R2|JOINT|L03.H04+L03.H02|BLK"
+    for bad in ("MD1|R9|HEAD|L03.H04|INS", "MD1|R1|HEAD|L03.H04", "XX|R1|HEAD|L03.H04|INS", "MD1|R1|NOPE|x|INS"):
+        with pytest.raises(ValueError):
+            md1.parse_tag(bad)
+    with pytest.raises(ValueError):
+        md1.tag("R1", "HEAD", "a|b", "INS")
+
+
+def test_the_round_specifications_at_both_sizes():
+    d1, _ = md1.split_d(D_IDS)
+    plain = md1.round0_specs(D_IDS)
+    assert len(plain) == 144 and {spec.prompt for spec in plain} == {"ref", "two", "three", "many"}
+    for n_layers, n_heads, expected in ((12, 12, 2 * 12 * 2 * 36 + 144 * 2 * 36 + 18), (6, 8, 2 * 6 * 2 * 36 + 48 * 2 * 36 + 18)):
+        specs = md1.round1_specs(D_IDS, d1, n_layers, n_heads)
+        assert len(specs) == expected and len({(spec.frame_id, spec.tag) for spec in specs}) == expected
+        for spec in specs:
+            direction = md1.parse_tag(spec.tag)["direction"]
+            assert spec.prompt == {"INS": "ref", "BLK": "two", "-": "ref"}[direction]
+        grads = [spec for spec in specs if spec.kind == "GRAD"]
+        assert len(grads) == 18 and {spec.frame_id for spec in grads} == set(d1)
+    joints = md1.round2_specs(D_IDS[:2], [("L03.H04",), ("L03.H04", "L03.H02")])
+    assert [spec.tag for spec in joints] == ["MD1|R2|JOINT|L03.H04+L03.H02|INS", "MD1|R2|JOINT|L03.H04+L03.H02|BLK"] * 2
+    assert joints[0].sites == (("L03.H04", "p_t"), ("L03.H02", "p_t"))
+
+
+def _shift_table(frames, n_layers=4, heads=("L01.H00", "L01.H01")):
+    """A synthetic world: Δc_full −4; the profile recovers 1, 1, 0.2, 0.2; head L01.H00 carries 0.8, L01.H01 0.1."""
+    table = {}
+    for frame in frames:
+        row = {md1.tag("R0", "PLAIN", "two", "-"): -4.0}
+        for layer, level in enumerate([1.0, 1.0, 0.2, 0.2][:n_layers]):
+            for kind in ("PROFc", "PROFt"):
+                row[md1.tag("R1", kind, f"L{layer:02d}", "INS")] = -4.0 * level
+                row[md1.tag("R1", kind, f"L{layer:02d}", "BLK")] = -4.0 * (1.0 - level)
+        for label, level in zip(heads, (0.8, 0.1)):
+            row[md1.tag("R1", "HEAD", label, "INS")] = -4.0 * level
+            row[md1.tag("R1", "HEAD", label, "BLK")] = -4.0 * (1.0 - level)
+        row[md1.tag("R2", "JOINT", "+".join(heads), "INS")] = -3.6
+        row[md1.tag("R2", "JOINT", "+".join(heads), "BLK")] = -0.4
+        table[frame] = row
+    return table
+
+
+def test_the_aggregation_from_measured_shifts():
+    frames = [f"f{i}" for i in range(6)]
+    table = _shift_table(frames)
+    prof = md1.profiles(table, frames, 4)
+    assert prof["r_c"] == {0: 1.0, 1: 1.0, 2: pytest.approx(0.2), 3: pytest.approx(0.2)}
+    assert md1.layer_profile(prof["r_c"], 4)["layer"] == 1
+    heads = md1.head_recoveries(table, frames, ("L01.H00", "L01.H01"))
+    assert heads == {"L01.H00": pytest.approx(0.8), "L01.H01": pytest.approx(0.1)}
+    joints = md1.joint_recoveries(table, frames, [("L01.H00",), ("L01.H00", "L01.H01")])
+    assert joints[("L01.H00",)] == pytest.approx(0.8) and joints[("L01.H00", "L01.H01")] == pytest.approx(0.9)
+    table["f0"][md1.tag("R0", "PLAIN", "two", "-")] = -0.5  # a weak frame drops out of every median
+    assert md1.head_recoveries(table, frames, ("L01.H00",))["L01.H00"] == pytest.approx(0.8)
+
+
+def test_contributions_are_signed_in_the_direction_of_the_shift():
+    # A head whose contribution to Δc is −2 nats of a −4 shift carries half the plural shift: +0.5.
+    assert md1.signed_by_shift(-2.0, -4.0) == 0.5
+    assert md1.signed_by_shift(1.0, -4.0) == -0.25  # pushes against the shift
+    per_frame = {"f0": {"L03.H04": 0.5, "L05.H07": -0.1}, "f1": {"L03.H04": 0.7, "L05.H07": 0.0}}
+    medians = md1.head_medians(per_frame, {"f0": -4.0, "f1": -3.0}, ["f0", "f1"])
+    assert medians == {"L03.H04": pytest.approx(0.6), "L05.H07": pytest.approx(-0.05)}
+    assert md1.argmax_label(medians) == "L03.H04"
