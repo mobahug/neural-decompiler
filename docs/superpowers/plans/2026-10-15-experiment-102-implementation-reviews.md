@@ -947,3 +947,153 @@ records before its first ledger, and the phase can then run again. There are als
   - The retrodiction's commit freezes `run.py`.
   - After that, a fix lands only through a reviewed defect re-run before `discover` (with the contract re-run), or
     through a calibration fix that clears a stop or an incident.
+
+## The re-check of revision 9's fixes (`5d3ba13`, 2026-10-16): PASS, no BLOCKER or SHOULD, four NOTEs; source sha256 `38043c8c90f57d197665af092492759bbc90174dccdbeda0e366c9e856f72f68` (verbatim)
+
+# Experiment 102: re-check of the `5d3ba13` fixes
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+HEAD reviewed: `5d3ba13` (`5d3ba1333cb6756639700d64ee1a0be298146b07`) on `c004-exp102-design`; `run.py` sha256 `fce891ced7e4…`.
+
+**Verdict: PASS.** No BLOCKER or SHOULD remains.
+- SHOULD-1, NOTE-1, NOTE-3 and NOTE-4 are fixed.
+- NOTE-2 is fixed for the attempt file; its contract-stop half is recorded in plan revision 9.
+- There are four new NOTEs. One is pre-existing. None is on the contract's or the retrodiction's own code path.
+
+## What I ran
+
+Fakes only. A scratch guard refuses `TransformerBridge.boot_transformers` and every model class's `from_pretrained`.
+- **The three fake-world test files: 126 passed** (292 s; the 122 from before plus 4 new), with the guard loaded as a plugin.
+- **`run.py validate` on the real root:** exit 0. It created nothing: `outputs/experiment-102` is still absent, and `find -newer` is empty.
+- **The closure** (the previous re-check's scripts, run on `git archive` copies): 92 digests.
+  - They are identical under `PYTHONHASHSEED` 0, 1, 2 and 31337, at a second checkout path, and as `__main__`, and they
+    equal the repository's own.
+  - Against `a19a00f` (84 digests), 8 were added:
+    - `rt.verify_snapshot`, `rt.SNAPSHOT_SHA256` and `rt.snapshot_directory`;
+    - `run._write_atomic`, `_replace_durably`, `_full_fsync`, `_fsync_directory` and `_save_durably`.
+  - `run.Runner.write_state` and `run.Runner._save` changed; none was removed.
+- **Edits:** 16 single edits to a copy of `run.py` (`edit_scenarios6.py`) and 3 to a copy of `read_transfer.py`.
+- **The previous re-check's 26 scenarios, unmodified, at HEAD: 21 pass and 5 fail.**
+  - Four failures are the intended fixes:
+    - NC3: the "dropped fields" list is now empty.
+    - Both SHOULD-1 scenarios: `stage1` and `confirm` now refuse ("runs once").
+    - The damaged state: now exit 1, not a traceback.
+  - The fifth, SA_b2, is a test artifact. It patched `run._write_atomic`, which is now pinned, so `discover` refused on
+    its digests before the kill point. Re-injected through `tempfile.mkstemp` (which is not pinned), it passes.
+  - `test_new_report_during_a_live_discover` still passes, because it calls `report()` as a method (see NOTE-A).
+- **`test_recheck6.py`: 22 new scenarios, all passing.**
+- **`test_sweep6.py`: a kill before each of the 115 durable writes of 16 phase variants, then `report`. No anomaly.**
+  - A kill is a process death: every later write and removal raises too, so no handler reaches the disk.
+  - The variants:
+    - contract: held, incident, stop;
+    - retrodict: pass, incident, and a defect re-run's failure, which includes the candidate's removal;
+    - discover: result, incident;
+    - calibrate: both models, and an incident on 160M;
+    - stage 1: complete, pre-ledger incident, post-ledger incident;
+    - confirm: complete, barrier incident, post-ledger incident.
+  - Checked after each recovery:
+    - the recovery neither raises nor refuses, and no mark is left;
+    - an incident file of the run is never dropped, and incident files equal incident entries;
+    - a one-shot phase whose run wrote a ledger or an incident never runs again;
+    - a verified record restores the in-process status (a retrodiction pass only beside its MD-1 record);
+    - a withdrawn run can be re-run.
+- **`test_sweep6_double.py`: kills inside the recovery itself.** For 11 variants: each first kill k, then the
+  recovering `report` killed before each of its own writes j, then a clean `report`. All 213 (k, j) pairs equal the
+  single-recovery result (status, messages, attempts, incident files).
+- **The tree is unchanged:** `git status` is clean, HEAD is unchanged, `outputs/experiment-102` is absent, and the
+  ignored `__pycache__` that was already there is untouched.
+
+## Status of every finding of the `a19a00f` re-check
+
+| finding | status | evidence |
+|---|---|---|
+| SHOULD-1: a kill dropped a pre-ledger incident of stage 1 or the barrier | FIXED | `_recover_interrupted` (run.py:913–924) calls `_incident_written` (:867–887; it matches by run id) before `_ran`. **Twin test:** a barrier incident killed before its state, then restored by `report`, gives a confirm block equal to the in-process run's (status; the entry's phase, type and message). **Sweep:** stage1-pre-ledger and confirm-barrier at k=3 are restored, and a re-run refuses. **Inherent residual:** a kill before the incident file is durable (k=2) withdraws the run. No ledger exists and no prompt ran, and the case cannot be told apart from a kill just before the check. |
+| NOTE-1: a recovering command took a live run for an interrupted one | FIXED for commands (residual: NOTE-A) | `exclusive` (:232–247), used in `main` (:2952). **A live run is protected:** a second `run.main(["report"])`, 40 passes into `run.main(["discover"])`, exits 1. It writes no incident and no `report.md`, and the live record stands (L1). **Release:** the lock is freed when a real holder process gets SIGKILL, and the stale `.run.lock` is reused (L3). It is also freed after refusals, incidents and a BaseException through `main` (L4). **No deadlock:** `LOCK_NB`. **No inheritance:** the descriptor is not inheritable, and a child spawned during a command does not keep the lock (L6). **Paths:** `.run.lock` is git-ignored and matches no `DURABLE_PATTERNS` or incident glob; it is not a scientific path. **`validate`:** takes no lock, is not refused while the lock is held, and creates nothing (L5, and on the real root). |
+| NOTE-2 (a): a contract stop killed before its state | RECORDED | Plan revision 9's table. The scenario still records `[incident, held]`. |
+| NOTE-2 (b): the recovery rewrote a verified retrodiction attempt file | FIXED (residual: NOTE-B) | :933–935 and :940–946 keep a verified record of the run when its incident equals the entry. The attempt file is byte-identical after recovery, whether the kill came before or after the incident file. So are the incident discovery record and its incident file. The equality is sound: both copies hold the same entry after one canonical-JSON round trip, and `_incident_written` strips only `experiment`, `kind` and `content_sha256`, which no entry carries. |
+| NOTE-3: the snapshot check was outside the closure | FIXED | Root at :1421. Each of these edits changes exactly its own digest: disabling `verify_snapshot`'s comparison, changing one pin, changing `snapshot_directory`. As for every injectable, the field default stays bound by the production guard (:573–589), which is not pinned. |
+| NOTE-4 (a): macOS `fsync` | FIXED | `_full_fsync` (:172–180) calls `fsync`, then `F_FULLFSYNC`: on the file before `os.replace`, and on the directory after it. `F_FULLFSYNC` works on directory descriptors on this APFS volume. A missing attribute or an `OSError` is tolerated (D4). **Cost:** 120 calls over a whole fake pipeline, 3 ms median here; writes are per round, not per prompt. **Same bytes as before:** `write_state` writes exactly what `rr.write_state_atomic` writes (same digest; D1). `_save_durably` writes exactly what `rr.save_durably` writes for three measurement files (both use the `archive/` zip prefix; D2). So no recorded digest changes. **Leftovers:** stray `.part` files are ignored by every glob, by incident numbering and by the durable-record check (D5). |
+| NOTE-4 (b): a damaged `results.json` was a traceback | FIXED | `load_state` (:625–633) refuses (exit 1, naming the file) a state that is truncated, has the wrong digest, is not UTF-8, is empty, or has no digest. A legitimate state always verifies, so no valid behaviour changes. **Negligible residual:** valid JSON that is not an object (`[]`, `"x"`) still gives a traceback; the runner never writes one, and an atomic replace cannot produce one. |
+
+**The remaining windows** (sweeps):
+- No kill point leaves a state that no command can move forward.
+- Outcomes that differ from the in-process path, all by the plan:
+  - a contract stop becomes an incident (recorded);
+  - a retrodiction pass without its MD-1 record becomes an incident;
+  - a post-ledger incident killed before its files becomes an "interrupted" incident, with a generic message;
+  - the inherent pre-ledger window above.
+- No written incident is ever dropped.
+- No one-shot phase runs twice after a ledger or an incident.
+- No incident is restored for a run that completed. No run has both a completed record and an incident file.
+- A stale incident file from an earlier run never matches a new mark (R1).
+
+## New findings
+
+### NOTE-A: the lock is taken in `main` only; a phase called as a method holds none
+
+- **Where:** `main`, run.py:2952. The phase methods (`contract` :1065, `retrodict` :1500, `discover` :1606, …) take no lock.
+- **Plan clause:** § Global constraints, "One command at a time": "so no recovery ever takes a live run for an
+  interrupted one". The phases run under launchers written to "101's pattern" (§ One-shot protections). 101's confirm
+  launcher called `runner.confirm()` directly (`experiments/101-…/evidence/confirm-2026-10-14/launch_confirm.py:599`).
+- **Evidence (L2):**
+  - I called `runner.discover()` as a method, and `run.main(["report"])` ran from a second caller 40 passes in.
+  - The report was not refused (exit 0). It wrote `incident-discover-1.json` (interrupted, with the live run's id).
+  - The live run then overwrote the state.
+  - This is `a19a00f`'s NOTE-1, unchanged.
+- **Also (by reading):** an `OSError` from `flock` other than `BlockingIOError` (a volume without locks) is a
+  traceback, not a refusal.
+- **Fix:** before the contract's launcher is written, choose one:
+  - have every launcher call `run.main([phase, …], runner=runner)`, and add a tier-A check of the launchers;
+  - or take a process-reentrant lock inside the runner's writing phases. This changes the digests of `retrodict` and
+    `discover` (they are pinned as written), so it must be done before authorization 1.
+
+### NOTE-B: a pass killed before its MD-1 record is rewritten without its summary or provenance
+
+- **Where:** :933–935, then `_retrodiction_incident(info, incident)` (:889–894), which is called without provenance.
+- **Plan clause:** § Phases, "Interrupted runs" (rev. 9): "a phase record that already verifies with the run's id is
+  kept, never rewritten".
+- **Why the rewrite happens:** a pass stands only beside its MD-1 record, so this attempt file must become an incident.
+- **What it loses** (`test_NOTE2_pass_without…`):
+  - `summary`, which holds the structural and read-check verdict;
+  - `protocol_commit`, `versions`, `design`, `plan`, `configuration`, `confirmation_sha256` and `at`.
+- **Fix:** copy the verified file's fields into the rewrite (outcome `incident`, plus the entry), or name this exception
+  in the plan. The change is in recovery code, which is outside the closure.
+
+### NOTE-C: the durability helpers are now pinned by the discovery closure
+
+- **Where:** `_md1` reaches `write_state` (:686–693) through `_executor` → `write_ledger`, and it reaches `_save`
+  (:1131–1135). The closure therefore now digests `_write_atomic`, `_replace_durably`, `_full_fsync`, `_fsync_directory`
+  and `_save_durably`.
+  - Before, these went through `rr`, which the closure does not walk.
+  - Edits to these helpers change the digests. Edits to the recovery, the lock or `load_state` do not.
+- **Consequence:** after authorization 1 records the digests, a later durability fix has these effects:
+  - `discover` refuses until a reviewed defect re-run of the retrodiction;
+  - after `discover`, no calibration fix may touch these helpers;
+  - tests can no longer patch these helpers inside `discover` (this is why SA_b2 changed).
+- **Assessment:** this is consistent with the plan's transitive rule. **Decide before authorization 1:** keep it (the
+  durability code is frozen with the method), or make these helpers opaque. Making them opaque changes the digests.
+
+### NOTE-D (pre-existing since `3e6b49e`, not from this fix set): a `report` before the freeze blocks the freeze
+
+- **Where:** `report` writes `phases.report` (:2863, :2931–2932), and `freeze` refuses any phase but its own
+  (:1037–1039).
+- **Evidence (X1):** `report`, then `freeze`, gives exit 1 ("later phases exist"). The only way on is to delete
+  `results.json`, which is allowed because no durable record exists yet.
+- **Fix:** let `freeze` ignore a `report` block, or keep `report` from writing a state before the freeze.
+
+## Judgment for authorization 0 (contract) and authorization 1 (retrodiction)
+
+- **Contract: ready.**
+  - Its record is written first and its mark cleared last.
+  - Every kill point of a held contract, an incident and a stop recovers to the plan's outcome. A stop killed before its
+    state is an incident (recorded).
+  - Settle NOTE-A when its launcher is written: the launcher calls `run.main` or holds `exclusive`.
+- **Retrodiction: ready.** There is no BLOCKER or SHOULD.
+  - Every kill point of a pass, an incident, and a defect re-run's failure with the candidate's removal recovers once
+    and consistently, including when the recovery itself is killed.
+  - Its commit freezes the 92 digests, the durability helpers among them. So before authorization 1, decide:
+    - NOTE-C;
+    - NOTE-A, if the lock moves into the runner;
+    - optionally NOTE-B (recovery code, outside the closure).
+  - NOTE-D matters only if someone runs `report` before `freeze`.

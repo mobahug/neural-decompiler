@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Plan revision 9** (2026-10-16). It implements the design
+**Plan revision 10** (2026-10-16). It implements the design
 `docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md`, revision 5 (`6f22c20`; revision
 5 changed only the frames).
 - Revision 1 (`b5bea0a`) had an independent AI plan review: **NOT READY**, one BLOCKER, eight SHOULDs and ten NOTEs.
@@ -30,6 +30,10 @@
   kill could drop an incident that stage 1 or the barrier records before its first ledger, after which the phase could
   run again — with four NOTEs. Revision 9 records those fixes; the re-check is appended to the implementation-reviews
   file.
+- A re-check of revision 9's fixes (`5d3ba13`): **PASS**, no BLOCKER or SHOULD, with four NOTEs (a kill sweep over every
+  durable write found no stranded state, dropped incident or repeated one-shot phase). Revision 10 settles the NOTEs
+  before authorization 1, whose commit freezes `run.py`: the run lock moves into the phases, one recovery rewrite keeps
+  its fields, `freeze` ignores an earlier `report`, and the durability helpers stay pinned (an operator default).
 
 The user's answers in § Questions for the user are needed before the implementation review. The companion
 `2026-10-15-experiment-102-api-map.md` is a read-only survey of the reusable code ("API map §n"). The reviews are
@@ -127,7 +131,7 @@ Implement the design for both models:
 
   | phase | bound by | may re-run |
   |---|---|---|
-  | `freeze` | nothing | after a stop, an incident or a reviewed fix, and only while no confirmation file is committed (a deviation from design §10) |
+  | `freeze` | nothing | after a stop, an incident or a reviewed fix, and only while no confirmation file is committed (a deviation from design §10); an earlier `report` does not block it (revision 10, NOTE-D) |
   | `contract` | nothing | after a stop, an incident or a reviewed fix, each time under authorization 0 (it exposes no outcome; a deviation from design §10) |
   | `retrodict` | nothing before the MD-1 record | under its defect and revision rules (§ Phases) |
   | `discover` | **the MD-1 record's protocol commit**: no scientific path changed since it, nor since the contract's commit (else the contract is re-run first, under authorization 0) | never |
@@ -147,9 +151,11 @@ Implement the design for both models:
   on disk before any prompt of a round; atomic state, and every record, the state and every measurement file written
   atomically and durably (a temporary file, fsync, `os.replace`, a directory fsync; revision 8; with `F_FULLFSYNC` where
   the platform has it, revision 9); no incident with a result. Repeats only as § Phases allows. **One command at a
-  time** (revision 9, re-check of `a19a00f` NOTE-1): every command but `validate` holds an exclusive lock (`flock`) on
-  `outputs/experiment-102/.run.lock` for its whole run, which the system releases when the process dies; a second
-  command refuses (exit 1), so no recovery ever takes a live run for an interrupted one. An unreadable or unverifiable
+  time** (revision 9, re-check of `a19a00f` NOTE-1; revision 10, re-check of `5d3ba13` NOTE-A): every phase but
+  `validate` holds an exclusive lock (`flock`) on `outputs/experiment-102/.run.lock` for its whole run — taken by the
+  phase method itself, so a launcher that calls the method holds it too — which the system releases when the process
+  dies; a second command, or a nested call, refuses (exit 1), as does a volume without locks, so no recovery ever takes
+  a live run for an interrupted one. An unreadable or unverifiable
   results state is a refusal naming the file (revision 9, NOTE-4).
 - **No outcome before its phase.** No code, test or script runs a C or reserve prompt before `stage1`, or any 160M
   number-agreement prompt before `discover`. Guards identify prompts by token sequence.
@@ -464,7 +470,8 @@ allowed keys itself, from the round specification and the saved measurements of 
     carries the run's id (a retrodiction pass only beside its MD-1 record; a failure completes the candidate's
     removal);
   - (a restored incident comes from the incident file, or the phase's own record of it; a phase record that already
-    verifies with the run's id is kept, never rewritten — revision 9, NOTE-2);
+    verifies with the run's id is kept, never rewritten — revision 9, NOTE-2; a retrodiction pass without its MD-1
+    record, which must become an incident, keeps its summary and provenance under the incident — revision 10, NOTE-B);
   - otherwise it becomes an interrupted incident with its consequences — a failed attempt, an incident discovery
     record (with the run's own commit and cross-digests, carried in the mark), an incident calibration — so the
     70M-only path stays open.
@@ -472,7 +479,8 @@ allowed keys itself, from the round specification and the saved measurements of 
 - **The discovery closure** (revision 7, final re-check SHOULD-1): its roots are MD-1's measurement and analysis
   functions, `nouns_for`, `Inputs`, and (revision 8, NOTE-A) the inputs and model loaders (`load_production_inputs`,
   `Runner.inputs`, `Runner.load`) and (revision 9, NOTE-3) the snapshot check `rt.verify_snapshot` with its pinned
-  digests, walked transitively; `retrodict` and `discover` are digested as written but not
+  digests, walked transitively (the durability helpers that `write_state` and `_save` reach are pinned with them:
+  operator default O10, revision 10); `retrodict` and `discover` are digested as written but not
   walked; the runner class is never pinned whole, the closure's own bookkeeping is opaque, and no constant whose repr
   names the checkout's path is pinned. A tier-B test edits a copy's calibration-only method and finds the digests
   unchanged.
@@ -738,12 +746,16 @@ texts. The launchers are written with their phases, under `evidence/`. Tier-A AS
   a fresh authorization 3, and the fix re-calibrates every model that is not terminal (revision 5; § Phases). The
   alternative the reviews named — binding an older record by function digests of the battery path — was not chosen.
 - **O9. Interruptions** are incidents, with no resume (§ Runtime); naive heads are de-duplicated (§ The arm tables).
+- **O10. The durability helpers stay in the discovery closure** (revision 10, re-check of `5d3ba13` NOTE-C): the code that
+  writes the discovery's ledgers, state and measurement files is frozen with the method from the retrodiction's commit,
+  so a later durability change needs a reviewed defect re-run before `discover` and cannot be a calibration fix after
+  it. The alternative — making them opaque — was not chosen; the user may change this before authorization 1.
 
 ## Questions for the user (before the implementation review; review N-11)
 
 1. Accept or change O1 (per-arm voiding), O2 and O8 (calibration re-runs and terminal stops, with the new labels
-   `CALIBRATION_STOPPED_*`), O3 (70M continues after a 160M stop or incident), O5 (no third model) and O9 (no resume
-   after an interruption).
+   `CALIBRATION_STOPPED_*`), O3 (70M continues after a 160M stop or incident), O5 (no third model), O9 (no resume
+   after an interruption) and O10 (the durability helpers frozen with the discovery path).
 2. O4: who performs the human linguistic check, which must be committed before the freeze; it covers 60 candidates for
    36 slots (design revision 5).
 3. Optionally O7: signed commits for the four user commits.
@@ -791,8 +803,8 @@ texts. The launchers are written with their phases, under `evidence/`. Tier-A AS
   WITH CHANGES, NOT READY (one BLOCKER); every BLOCKER and SHOULD fixed (`3e6b49e`, revision 5). Two AI re-reviews
   (2026-10-16): each FAIL on one remaining SHOULD; fixed (`6f5e40c`, revision 6). A final re-check: FAIL on two
   SHOULDs; fixed (`7984872`, revision 7). Its re-check: FAIL on one SHOULD (crash safety); fixed (`a19a00f`, revision
-  8). Its re-check: FAIL on one SHOULD (a pre-ledger incident dropped by a kill); fixed (revision 9); another re-check
-  follows.
+  8). Its re-check: FAIL on one SHOULD (a pre-ledger incident dropped by a kill); fixed (`5d3ba13`, revision 9). Its
+  re-check: **PASS** (no BLOCKER or SHOULD; four NOTEs, settled in revision 10 and confirmed by a focused check).
 
 After task 12, and only with the user's authorization for each, the phases begin.
 
@@ -848,6 +860,15 @@ within the design.
 | N-10: the drafted code | its divergences are fixed in tasks 3–5 |
 | N-11: user decisions | § Questions for the user |
 | N-12: per-arm G5 | § The capture set |
+
+### Revision 10 (the passing re-check of revision 9's fixes)
+
+| finding | change |
+|---|---|
+| NOTE-A: the run lock was taken in `main` only | every phase method but `validate` takes the lock itself (a launcher calling a method holds it; a nested call refuses); any `flock` failure is a refusal |
+| NOTE-B: a pass without its MD-1 record lost its summary and provenance when recovered as an incident | the rewrite keeps the verified file's fields under the incident |
+| NOTE-C: the durability helpers are pinned by the closure | kept, as operator default O10 (the user may change it before authorization 1) |
+| NOTE-D: a `report` before the freeze blocked the freeze | `freeze` ignores an earlier `report` block |
 
 ### Revision 9 (the re-check of revision 8's fixes)
 
