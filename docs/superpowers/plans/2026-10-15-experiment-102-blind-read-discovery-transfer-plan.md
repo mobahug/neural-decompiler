@@ -799,12 +799,16 @@ texts. The launchers are written with their phases, under `evidence/`. Tier-A AS
 - [x] **11. Integration.** `conftest` (`CURRENT_EXPERIMENT = "102"` and the runtime 160M guard), `.gitignore`, the
   README with the human-check template, the 160M contract file (not run), tier C on 70M's spent prompts. Tier C (which
   contains A and B): 696 passed, 1 skipped (the 160M contract).
-- [ ] **12. The implementation review.** Three independent read-only AI reviews (2026-10-15): READY WITH CHANGES, READY
+- [x] **12. The implementation review.** Three independent read-only AI reviews (2026-10-15): READY WITH CHANGES, READY
   WITH CHANGES, NOT READY (one BLOCKER); every BLOCKER and SHOULD fixed (`3e6b49e`, revision 5). Two AI re-reviews
   (2026-10-16): each FAIL on one remaining SHOULD; fixed (`6f5e40c`, revision 6). A final re-check: FAIL on two
   SHOULDs; fixed (`7984872`, revision 7). Its re-check: FAIL on one SHOULD (crash safety); fixed (`a19a00f`, revision
   8). Its re-check: FAIL on one SHOULD (a pre-ledger incident dropped by a kill); fixed (`5d3ba13`, revision 9). Its
-  re-check: **PASS** (no BLOCKER or SHOULD; four NOTEs, settled in revision 10 and confirmed by a focused check).
+  re-check: **PASS** (no BLOCKER or SHOULD; four NOTEs, settled in revision 10, `e2b8d12`). The focused check of that
+  settlement: **PASS** (no BLOCKER or SHOULD). Its one NOTE (NOTE-E) carries to the launchers, which are written with
+  their phases: each launcher's write allow-list names `mkdir` of `outputs/experiment-102` and `open` of
+  `outputs/experiment-102/.run.lock` (mode `a+`), and calls the phase method without wrapping it in `exclusive`.
+  Every review is an AI review, not human validation. Tier C at `e2b8d12`: 742 passed, 1 skipped (the 160M contract).
 
 After task 12, and only with the user's authorization for each, the phases begin.
 

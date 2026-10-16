@@ -1097,3 +1097,108 @@ Fakes only. A scratch guard refuses `TransformerBridge.boot_transformers` and ev
     - NOTE-A, if the lock moves into the runner;
     - optionally NOTE-B (recovery code, outside the closure).
   - NOTE-D matters only if someone runs `report` before `freeze`.
+
+## The focused check of revision 10's settlement (`e2b8d12`, 2026-10-16): PASS, no BLOCKER or SHOULD, one NOTE; source sha256 `e34fc5b6d4dd14863914905a2ee9c06a4db866c42090b8ecca7e217ea3fd24a6` (verbatim)
+
+# Experiment 102: focused check of `e2b8d12` (plan revision 10's settlement of the four NOTEs)
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+HEAD reviewed: `e2b8d12` (`e2b8d12bf0d7210a2081291e05b52b385496b5e8`) on `c004-exp102-design`. Code delta: `git diff 5d3ba13 e2b8d12`.
+
+**Verdict: PASS.** All four NOTEs are settled. I found no BLOCKER and no SHOULD, and one new NOTE (NOTE-E: a launcher's write allow-list must name the lock).
+
+## What I ran (fakes only; re-check 6's `scratch_guard.py` and `conftest.py` copied; `PYTHONDONTWRITEBYTECODE=1`; every world under `--basetemp` in my folder)
+- **The three repository test files**, with the guard as a plugin: **128 passed** (the earlier 126 plus 2 new), in 311 s.
+- **`run.py validate` on the real root:** exit 0. It created nothing: `outputs/experiment-102` is still absent.
+- **The closure** (re-check 6's scripts, run on `git archive` copies): **92 digests**.
+  - They are identical under `PYTHONHASHSEED` 0, 1, 2 and 31337, at a second checkout path, and with `run.py` loaded as `__main__`. They equal the repository's own.
+  - Against `5d3ba13`: 0 added, 0 removed, 2 changed (`run.Runner.retrodict` and `run.Runner.discover`). Their only source change is the line `@one_at_a_time`.
+    `inspect.getsource` unwraps the `functools.wraps` wrapper (probed), so the digest is of the method's own source, decorator line included.
+  - If the two were walked instead of shallow, `run.one_at_a_time` and `run.exclusive` would join (143 digests). The shallow rule keeps the lock code out.
+- **24 single edits to a copy of HEAD's `run.py`** (`edit_scenarios7.py`): re-check 6's 16 (the `main` edit re-anchored) plus 8 new. 17 leave every digest unchanged. Among them:
+  - every calibration-only edit;
+  - removing `@one_at_a_time` from `calibrate` or `lock`;
+  - making `one_at_a_time` a pass-through, or `exclusive` a no-op;
+  - the recovery edits, `_retrodiction_incident` and `freeze`'s `later` list.
+
+  Each of the other 7 changes exactly its own digest: removing the decorator from `discover` or from `retrodict`, and the durability, loader and measurement edits.
+- **Re-check 6's `test_recheck6.py`, unmodified, at HEAD: 19 pass, 3 fail.** The three are exactly the intended fixes: the scenarios asserting that a pass loses its summary, that a method call takes no lock, and that a report blocks the freeze.
+  - L4 and L6 still pass, but they no longer test the lock. They patch `Runner.report` whole, which now replaces the decorated wrapper, so they never reach it.
+- **`test_recheck7.py`: 30 passed.**
+  - Re-check 6's 22 scenarios, with five adapted: the three above now assert the fixes, and L4/L6 inject their BaseException or child process inside the locked body.
+  - Plus 8 new scenarios: X2, L7–L11, B2 and B3.
+- **`test_sweep7.py`** (re-check 6's sweep, unchanged but for the import): 16 variants and 115 kill points, then `report`. No anomaly, and every row is identical to re-check 6's log.
+- **`test_sweep7_double.py`:** 11 variants and 213 (k, j) pairs of kills inside the recovery. All equal the single-recovery result, and the rows are identical to re-check 6's.
+- **Probes:**
+  - `holder.py`: two processes;
+  - `fd_probe.py`: 200 refused acquisitions leak no descriptor;
+  - `audit_probe.py`: a 101-style write allow-list.
+- **The tree is unchanged.** `git status` is clean, HEAD is unchanged, `outputs/experiment-102` is absent, and nothing outside `.git` is newer than my start marker.
+  - Inside `.git`: my early plain `git status` calls may have taken and released `index.lock`. The `.git` folder's mtime moved, but `.git/index` keeps its mtime from before this review.
+
+## NOTE status
+| NOTE | status | evidence |
+|---|---|---|
+| A: the lock was taken in `main` only | SETTLED | **Code:** `one_at_a_time` (run.py:252–259) wraps `exclusive` (:233–249) around the whole method, and `flock` failures are caught as `OSError` (:244–246). Decorated: `freeze` :1048, `contract` :1083, `retrodict` :1519, `discover` :1626, `calibrate` :1957, `lock` :2323, `stage1` :2459, `confirm` :2540, `verify` :2822, `report` :2882. `validate` (:1025) is not. `main` (:2978–2988) takes no lock and still maps `PhaseError` to exit 1. **Tests:** L2: `runner.discover()` called as a method; 40 passes in, a CLI `report` exits 1 and a method `report()` raises; nothing is recorded and the record stands. L9: an `flock` `OSError` 45 is a refusal and writes nothing. L11 (this Mac): see below. |
+| B: a pass without its MD-1 record lost its summary and provenance | SETTLED | **Code:** `_retrodiction_incident(…, earlier=own)` (:901–910). `kept` (:907) holds every field except `content_sha256`, `outcome`, `error`, `incident` and `run`. `own` is passed only for a verified file that carries the run's id (:949–952). **Tests:** the adapted NOTE2 test: the rewrite loses no field; only `outcome` and `content_sha256` change, and `error` and `incident` are added. B3: the recovering `report`, killed before each of its 5 writes, still ends with the summary and provenance and one incident file. |
+| C: the durability helpers are pinned by the closure | SETTLED (as a decision) | **Plan:** operator default O10 (plan:749–752); § Questions, item 1 (:756–758); the closure clause (:482–483). **Code:** `_write_atomic`, `_replace_durably`, `_full_fsync`, `_fsync_directory`, `_save_durably`, `Runner.write_state` and `Runner._save` are still among the 92 digests; the lock and recovery code are not. **Open:** the user still accepts or changes O10 before authorization 1. |
+| D: a `report` before the freeze blocked the freeze | SETTLED | **Code:** `later` (:1055) skips `report`; the plan's binding table records it (:134). **Tests:** X1: `report`, then `freeze`, then every phase through `report`, all exit 0. X2: the freeze still refuses ("later phases exist") with a `contract` block, or a lone `verify` block, beside a `report` block, with the confirmation removed so the check is reached. The "already exists" refusal (:1050–1052) comes first. |
+
+## The delta, hunted adversarially (nothing found beyond NOTE-E)
+- **Lock first, released on every exit, no nesting:**
+  - **L8:** a dead `discover` left its mark, and the lock was held elsewhere. Each of the 10 methods, and `main` for each, refused without calling `load_state`, `_recover_interrupted`, `committed` or `require_committed_code`. No file changed and the mark stayed; after the release, `report` recovered it.
+  - **L4:** the lock is released after a BaseException inside the body (both through `main` and by a method call), a refusal and an incident.
+  - **Nesting:** no phase calls another phase; there is no `self.<phase>(` anywhere in `run.py`. `discovery_roots` only references `Runner.retrodict` and `Runner.discover`; it never calls them. A nested call refuses (the repository's own test and L8).
+- **Two processes (L11, macOS):**
+  - A child holding the lock inside a decorated `report`: here, `main` exits 1 and the method raises, and nothing is written.
+  - SIGKILL of the child frees the lock.
+  - A child whose method returned, but which is still alive, holds nothing.
+  - L3 (a raw `flock` holder killed) and L6 (the descriptor is not inheritable; a child spawned inside the body does not keep the lock) also pass.
+- **`exclusive` creating the folder before a refusal (L10):** a refused direct `contract()` on a fresh world creates exactly `outputs/experiment-102/` and `.run.lock`. Nothing else changes:
+  - `durable_records()` stays empty; it globs the experiment folder (:634–635);
+  - `load_state()` starts fresh;
+  - `validate` exits 0, stays lock-free (L5), and wrote nothing on the real root;
+  - the freeze runs;
+  - the repository's "nothing written" assertions all concern experiment-folder files.
+
+  Before this commit, `main` already created both for every CLI phase, so only direct calls differ.
+- **NOTE-B's conditions:**
+  - The rewrite condition equals `5d3ba13`'s: rewrite unless the file verifies, carries the same run's id, and its `incident` equals the entry.
+  - The in-process incident attempt file is still kept byte for byte, whether killed before or after its incident file (both NOTE2 keep tests).
+  - No field of another run can be kept. B2: a verified file of another run at the same attempt number keeps nothing.
+  - `outcome` is never kept. The kept `summary.verdict.passes: true` sits beside `outcome: "incident"`, as the plan asks. Nothing in `run.py` reads `summary`; it is only written, at :1600.
+  - Re-encoding is lossless: `ri.encode_nonfinite` is idempotent on encoded data (by reading).
+- **The PLAN pin and the README:**
+  - `rt.PLAN` is `{revision 10, dbc7364}` (read_transfer.py:61–62). `dbc7364` is the commit whose plan reads "Plan revision 10" (plan:6), and `docs/` is unchanged from `dbc7364` to `e2b8d12`.
+  - `run.py:2`, `run.py:2408`, README:6–7 and README:48–50 agree. No revision-9 or `f7b8fbb` pin remains.
+  - `rt.PLAN` is outside the closure, so the bump changed no digest.
+
+## New findings
+
+### NOTE-E: a launcher's write allow-list must now name the lock
+
+- **Where:** `exclusive`'s `mkdir` and `open(".run.lock", "a+")` (run.py:239–240) now run inside every phase method. They sit outside the `try` that turns `flock` failures into refusals (:241–246).
+- **Clause:** plan § One-shot protections (:646–651). The phases run under launchers written to 101's pattern, with "write allow-lists". 101's confirm launcher refuses any unlisted repository write with a `PermissionError` (`experiments/101-…/evidence/confirm-2026-10-14/launch_confirm.py:132–180`).
+- **Evidence (`audit_probe.py`, on a scratch root):**
+  - Under such a list, naming the phase's files but not the lock, `runner.report()` raises `PermissionError` at the lock's `open`. That is a raw `OSError`, not a refusal, and it comes before anything is written.
+  - The `os.mkdir` event fires on every call; `Path.mkdir(exist_ok=True)` swallows its refusal when the folder exists.
+  - A launcher that itself wraps the call in `run.exclusive` (the previous review's alternative) refuses itself.
+  - Both fail closed, before any write.
+- **Fix:**
+  - Each 102 launcher's allow-list, and its hook self-test, names `os.mkdir` of `outputs/experiment-102` and `open` of `outputs/experiment-102/.run.lock` in mode `a+`.
+  - Launchers call the phase method without `exclusive`.
+  - Optionally, map an `OSError` from that `mkdir` or `open` to a `PhaseError`. That is lock code, outside the closure; I checked that edits to `exclusive` change no digest.
+
+## Judgment for authorization 0 (contract) and authorization 1 (retrodiction)
+
+**Contract: ready.**
+- The run lock now holds however its launcher calls `contract()`, from `main` or as a method.
+- Every kill point of a held contract, an incident and a stop recovers exactly as at `5d3ba13`; the sweep rows are identical.
+- Name the lock in the launcher's allow-list (NOTE-E).
+
+**Retrodiction: ready.**
+- Its commit freezes the 92 digests. `retrodict` and `discover` now include their decorator line, but the lock's own code stays outside the closure, so a later lock fix needs no defect re-run.
+- O10 (the durability helpers frozen with the method) is recorded. Accepting or changing it before authorization 1 is the user's decision (§ Questions, item 1).
+- A pass killed before its MD-1 record now becomes an incident that keeps its summary and provenance, also when the recovery itself is killed.
+- The remaining windows are those re-check 6 listed; they are unchanged.
