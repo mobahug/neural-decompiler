@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Plan revision 8** (2026-10-16). It implements the design
+**Plan revision 9** (2026-10-16). It implements the design
 `docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md`, revision 5 (`6f22c20`; revision
 5 changed only the frames).
 - Revision 1 (`b5bea0a`) had an independent AI plan review: **NOT READY**, one BLOCKER, eight SHOULDs and ten NOTEs.
@@ -26,6 +26,10 @@
   rule was not crash-safe (an incident record written after the state that cleared the mark; records written in place;
   recovery trusting partly written records) — with four NOTEs. Revision 8 records those fixes; the re-check is appended
   to the implementation-reviews file.
+- A re-check of revision 8's fixes (`a19a00f`) found every earlier finding fixed and failed narrowly on one SHOULD — a
+  kill could drop an incident that stage 1 or the barrier records before its first ledger, after which the phase could
+  run again — with four NOTEs. Revision 9 records those fixes; the re-check is appended to the implementation-reviews
+  file.
 
 The user's answers in § Questions for the user are needed before the implementation review. The companion
 `2026-10-15-experiment-102-api-map.md` is a read-only survey of the reusable code ("API map §n"). The reviews are
@@ -140,8 +144,13 @@ Implement the design for both models:
   data is pinned by digest** (revision 8, re-check of `7984872` NOTE-A): the MD-1 and discovery records hold
   `inputs_sha256` over D's frames, their labels and the exposed nouns; `discover` and `calibrate` refuse if it differs.
 - **Phase discipline.** 101's three failure classes (refusal exit 1, stop for review exit 3, incident exit 2); a ledger
-  on disk before any prompt of a round; atomic state, and every record written atomically and durably (a temporary
-  file, fsync, `os.replace`, a directory fsync; revision 8); no incident with a result. Repeats only as § Phases allows.
+  on disk before any prompt of a round; atomic state, and every record, the state and every measurement file written
+  atomically and durably (a temporary file, fsync, `os.replace`, a directory fsync; revision 8; with `F_FULLFSYNC` where
+  the platform has it, revision 9); no incident with a result. Repeats only as § Phases allows. **One command at a
+  time** (revision 9, re-check of `a19a00f` NOTE-1): every command but `validate` holds an exclusive lock (`flock`) on
+  `outputs/experiment-102/.run.lock` for its whole run, which the system releases when the process dies; a second
+  command refuses (exit 1), so no recovery ever takes a live run for an interrupted one. An unreadable or unverifiable
+  results state is a refusal naming the file (revision 9, NOTE-4).
 - **No outcome before its phase.** No code, test or script runs a C or reserve prompt before `stage1`, or any 160M
   number-agreement prompt before `discover`. Guards identify prompts by token sequence.
 - **Environment.** `HF_HUB_OFFLINE=1`, `PYTHONDONTWRITEBYTECODE=1`, the repository's `.venv`, 4 threads; never `uv run`
@@ -441,24 +450,29 @@ allowed keys itself, from the round specification and the saved measurements of 
   discovery record's numbers from their saved measurements (digest-checked) and the weights alone, in a fresh process,
   under a guard that refuses every forward pass; any difference is an incident (G0).
 - **Interrupted runs** (revision 6; re-review B, NOTE b; revision 7, final re-check NOTE-1; revision 8, re-check of
-  `7984872` SHOULD-A and NOTE-C): every model phase marks itself running before its first ledger, with a fresh run id
+  `7984872` SHOULD-A and NOTE-C; revision 9, re-check of `a19a00f` SHOULD-1 and NOTE-2): every model phase marks itself
+  running before its first ledger, with a fresh run id
   that every record and incident file of the run carries. It writes its records — for an incident, the phase's own
   record (the attempt file, the incident discovery record) and then the incident file — and only then the state that
   clears the mark. The retrodiction writes its attempt file first, then the MD-1 record (a pass) or the candidate's
   removal (a failure). The next invocation of any model phase (and `lock` and `report`) inspects a mark left by a run
   that died:
+  - with its incident written (stage 1's and the barrier's can precede the first ledger), the incident is restored
+    first, ledger or not (revision 9);
   - without a ledger, the run is withdrawn (nothing ran, a refusal);
   - with its record written, it is restored from that record, only when the record's content digest verifies and it
     carries the run's id (a retrodiction pass only beside its MD-1 record; a failure completes the candidate's
     removal);
-  - with its incident written, the incident is restored from the incident file (or the phase's own record of it);
+  - (a restored incident comes from the incident file, or the phase's own record of it; a phase record that already
+    verifies with the run's id is kept, never rewritten — revision 9, NOTE-2);
   - otherwise it becomes an interrupted incident with its consequences — a failed attempt, an incident discovery
     record (with the run's own commit and cross-digests, carried in the mark), an incident calibration — so the
     70M-only path stays open.
   An unreadable record is a refusal (exit 1) naming the file, never a traceback.
 - **The discovery closure** (revision 7, final re-check SHOULD-1): its roots are MD-1's measurement and analysis
   functions, `nouns_for`, `Inputs`, and (revision 8, NOTE-A) the inputs and model loaders (`load_production_inputs`,
-  `Runner.inputs`, `Runner.load`), walked transitively; `retrodict` and `discover` are digested as written but not
+  `Runner.inputs`, `Runner.load`) and (revision 9, NOTE-3) the snapshot check `rt.verify_snapshot` with its pinned
+  digests, walked transitively; `retrodict` and `discover` are digested as written but not
   walked; the runner class is never pinned whole, the closure's own bookkeeping is opaque, and no constant whose repr
   names the checkout's path is pinned. A tier-B test edits a copy's calibration-only method and finds the digests
   unchanged.
@@ -776,8 +790,9 @@ texts. The launchers are written with their phases, under `evidence/`. Tier-A AS
 - [ ] **12. The implementation review.** Three independent read-only AI reviews (2026-10-15): READY WITH CHANGES, READY
   WITH CHANGES, NOT READY (one BLOCKER); every BLOCKER and SHOULD fixed (`3e6b49e`, revision 5). Two AI re-reviews
   (2026-10-16): each FAIL on one remaining SHOULD; fixed (`6f5e40c`, revision 6). A final re-check: FAIL on two
-  SHOULDs; fixed (`7984872`, revision 7). Its re-check: FAIL on one SHOULD (crash safety); fixed (revision 8); another
-  re-check follows.
+  SHOULDs; fixed (`7984872`, revision 7). Its re-check: FAIL on one SHOULD (crash safety); fixed (`a19a00f`, revision
+  8). Its re-check: FAIL on one SHOULD (a pre-ledger incident dropped by a kill); fixed (revision 9); another re-check
+  follows.
 
 After task 12, and only with the user's authorization for each, the phases begin.
 
@@ -833,6 +848,16 @@ within the design.
 | N-10: the drafted code | its divergences are fixed in tasks 3–5 |
 | N-11: user decisions | § Questions for the user |
 | N-12: per-arm G5 | § The capture set |
+
+### Revision 9 (the re-check of revision 8's fixes)
+
+| finding | change |
+|---|---|
+| SHOULD-1: a kill dropped a pre-ledger incident of stage 1 or the barrier | the recovery restores a written incident (with the run's id) before it tests for a ledger |
+| NOTE-1: a recovering command took a live run for an interrupted one | one command at a time: an exclusive `flock` on `outputs/experiment-102/.run.lock` for every command but `validate`; a second command refuses |
+| NOTE-2: two restorations differed slightly | a phase record that already verifies with the run's id is kept, not rewritten; a contract stop killed before its state stays an interrupted incident (it writes no record by design; the contract re-runs either way) |
+| NOTE-3: the snapshot check was outside the closure | `rt.verify_snapshot` (and through it the pinned snapshot digests) is a closure root |
+| NOTE-4: macOS durability; a damaged results state | `F_FULLFSYNC` where available, for records, the state and the measurement files; an unreadable or unverifiable state is a refusal naming the file |
 
 ### Revision 8 (the re-check of revision 7's fixes)
 

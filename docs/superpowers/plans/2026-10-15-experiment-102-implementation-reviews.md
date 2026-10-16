@@ -834,3 +834,116 @@ or calls to the bridge's components, but nothing under the guard calls them (che
     these fixes can land only through a defect re-run before `discover`. That re-run exposes nothing new, since 70M's D
     is spent.
   - Plan question 5 (NOTE-3) remains the user's.
+
+## The re-check of revision 8's fixes (`a19a00f`, 2026-10-16): FAIL (narrowly), one SHOULD, four NOTEs; source sha256 `0ee44b139c60314a6ea102492ca2764a18982c77394f9dbaa5f465b5cb851bbe` (verbatim)
+
+# Experiment 102: re-check of the `a19a00f` fixes
+
+*This is an AI review (Claude), read-only. It is not human validation.* Branch `c004-exp102-design`, HEAD `a19a00f`
+(`a19a00f0f21bc3efb29e7e9251df54243fc4b79d`; `run.py` sha256 `e7ce9d1529be…`).
+
+**Verdict: FAIL (narrowly).** There is no BLOCKER, and every finding of the `7984872` re-check is fixed (plan question 5
+stays recorded). One new SHOULD: the record-first ordering lets a kill drop an incident that stage 1 or the barrier
+records before its first ledger, and the phase can then run again. There are also four NOTEs.
+
+**What I ran** (fakes only; a scratch guard refuses `TransformerBridge.boot_transformers` and every model class's
+`from_pretrained`; tokenizers stay allowed for the one in-memory real-tokenizer freeze test):
+- The three fake-world test files: **122 passed** (249 s). `run.py validate` on the real root: exit 0.
+- `closure_digests.py` and `closure_main.py` on `git archive` copies:
+  - HEAD has 84 digests. They are identical under `PYTHONHASHSEED` 0, 1, 2 and 31337, at two other checkout paths, as
+    `__main__`, and equal to the repository's own.
+  - Against `7984872` (70 digests): 14 added, none removed, `retrodict` and `discover` changed.
+- `edit_scenarios.py`: 18 single edits to a copy of `run.py`. I also built a copy of `read_transfer.py` without the
+  qualname rule, and one with `verify_snapshot`'s comparison disabled.
+- `test_recheck5.py`: **26 tier-B scenarios on the repository's worlds, all passing**, so each claim below reproduces.
+  - A "kill" is a `BaseException` that no handler records.
+  - A SIGKILL inside a write leaves a half-written `.<name>.*.part` file and never reaches `os.replace`.
+- The tree is unchanged: `git status` is clean, and `outputs/experiment-102` does not exist.
+
+## Status of every finding of the `7984872` re-check
+
+| finding | status | evidence |
+|---|---|---|
+| SHOULD-A (a): discover's incident record was written after the state | FIXED | `_commit_incident` (run.py:671–687) writes the phase's record, then the incident file, then the state. Discover passes its record (:1584); the recovery rebuilds it from the mark's `base` (:872–876). A second Ctrl-C inside the record's write keeps the mark. The next `discover` writes the record (with the run's id, commit and `inputs_sha256`) and one incident file, then refuses; the 70M-only path then runs. A kill inside that recovery is recovered once. |
+| SHOULD-A: contract and confirm cleared the mark first | FIXED | Contract :1044–1050. Confirm :2502–2510 writes its result, with the state's results, first. A confirm killed at `_end` restores a state equal to an in-process twin's (the same keys; the results and verdict equal in canonical JSON), and `report` recomputes it without G6. |
+| SHOULD-A (b): records were written in place, and partial records were trusted | FIXED | `write_file` now goes through `_write_atomic` (:169–186). `_verified` (:712–722) and the run id gate every restore (:748–823). `_json` (:161–166) makes a damaged file a refusal (exit 1). A SIGKILL while writing the attempt file, the discovery record, a calibration record, the stage-1 table, the confirm result or an incident file leaves only a `.part` file. The next command recovers an interrupted incident, and the path moves on: a defect re-run, the 70M-only path, 101's rule then the lock, or the report. The previous re-check's truncations now end in refusals, never a `JSONDecodeError`. `.part` names match no `DURABLE_PATTERNS` glob, are not counted in incident numbering, and are not scientific paths. An incident restored across two killed recoveries gives one entry and one file. |
+| NOTE-A: the inputs and model loaders were unpinned | FIXED | Roots at :1350. Each of these edits changes one digest: dropping a noun in `load_production_inputs`; removing `inputs`' D-order check; removing `model.eval()`, `seed_runtime` or the snapshot call from `load`. Calibration-only, lock-only and recovery-only edits change none. `inputs_sha256` (:154–158) is `0e830d6e…` on the real inputs (36 frames, 80 nouns) and is stable across hash seeds. It is in the MD-1 record (:1516) and the discovery record (:1572), and discover (:1555), calibrate (:1942) and verify (:2751) check it. The qualname rule (read_transfer.py:1864) drops only `run.Runner.tracked` and `run._git` (shown by removing it). |
+| NOTE-B: a pending fix's continuation was weaker than both re-run rules | FIXED | :1904–1927; `_fresh_review` :737–746; retrodict :1448. The same review at the incident's own commit is refused ("new commit"). A further `run.py` change needs its own review, committed after the pending fix. An unrelated file passes once it is committed after it: code can check freshness, not content. No deadlock: each of these reaches the lock — a refusal inside a fix run, a kill between `fix_pending` and the first mark, a terminal stop inside a fix run, a further fix after an incident (with an absolute review path). |
+| NOTE-C: a restored retrodiction could differ from the in-process outcome | FIXED (residual: NOTE-2) | :1506–1520, :764–777, :813–816. With real kills: a failure killed before the candidate's removal is restored as the failure (the removal completes), and the one revision runs. A pass killed before its MD-1 record is an interrupted incident; a pass killed after it is restored, and `discover` runs. An incident killed after its attempt file is restored with its own message and one incident file. |
+| NOTE-D: `verify` checked only the MD-1 section | FIXED | :726–735, :2753–2759, :2778; calibrate :1876, lock :2243. The previous flip (`status` alone, its digest recomputed) is now a G0 incident in `verify` (exit 2), and `calibrate` refuses the record. |
+| Plan question 5 (`6f5e40c`'s NOTE-3) | RECORDED | Unchanged: a retrodiction interrupted after its ledger still needs a defect re-run. |
+
+## New findings
+
+### SHOULD-1: a kill drops a pre-ledger incident of stage 1 or the barrier
+
+- **Where:**
+  - `_recover_interrupted` tests `_ran` (run.py:848–853) before `_incident_written` (:858).
+  - `_phase_failure` (:2354–2361) records an `IncidentError` raised before the first ledger as an incident. That covers
+    the barrier (:2468–2475) and stage 1's G1, digest and S1-manifest checks (:2387–2391).
+  - `_commit_incident` now writes the incident file (:681–683) before the state (:685).
+- **Clause:** § Phases, "Interrupted runs" (revision 8): "with its incident written, the incident is restored from the
+  incident file". Also: the barrier's digest checks are incidents, and `stage1` and `confirm` never re-run.
+- **Scenario** (`test_new_a_barrier_incident_killed_before_its_state_is_dropped`):
+  - The stage-1 table names another lock. `confirm` raises the barrier incident and dies after writing
+    `incident-confirm-1.json` (which carries the run's id), before the state.
+  - `report` withdraws the run as "nothing ran" and deletes the confirm block.
+  - With the table restored, `confirm` runs stage 2 to completion (exit 0). In process, the same incident is terminal
+    ("stage 2 runs once").
+  - Stage 1's S1-manifest incident behaves the same way.
+  - The incident file is left as an orphan that no command reads.
+- **Cause:** at `7984872` the state was written first, so a kill after it kept the incident. The reordering opened this
+  window.
+- `verify` and `report` have no mark, so they have the same window. Their G0 and G6 incidents are found again on the
+  next run.
+- **Fix:** before the `_ran` test, look for a written incident carrying the run's id (or let `_ran` count it), and
+  restore it.
+
+### NOTE-1: any recovering command, now `report` too, records a live run as interrupted
+
+- **Where:** `report` recovers at :2790; every model phase and `lock` recover at :999, :1434, :1547, :1872, :2237, :2372
+  and :2453. `run.py` has no single-instance lock; the launchers' O_EXCL sentinels are not written yet.
+- **Evidence** (`test_new_report_during_a_live_discover`): `report` from a second terminal, 40 forward passes into
+  `discover`:
+  - writes an incident discovery record and `incident-discover-1.json`, and renders "interrupted";
+  - the live run then overwrites the record (status `result`) and the state, leaving an orphan incident file that
+    carries the live run's id.
+- **Fix:** one O_EXCL run lock, taken by every phase and honoured by the recovery; or have `report` recover in memory only.
+
+### NOTE-2: two restorations differ slightly from the in-process records
+
+- A contract stop killed before its state (:1037–1043; a stop writes no record, by design) becomes an interrupted
+  incident. The attempts read `[incident, held]`, not `[stopped, held]`. This is harmless: the contract re-runs either way.
+- Recovering a retrodiction incident always rewrites the attempt file (:868, :825–830), even one that already verifies.
+  The rewrite drops the run's provenance: `protocol_commit`, `versions`, `design`, `plan`, `configuration`,
+  `confirmation_sha256` and `at`.
+- **Fix:** rewrite the attempt file only when it does not verify with the run's id.
+
+### NOTE-3: `Runner.load`'s snapshot check is outside the closure
+
+- **Where:** :894 calls `self.snapshot_verifier`, a field default (`rt.verify_snapshot`, read_transfer.py:2094). The
+  production guard (:522) fixes the default, but nothing pins its body or `rt.SNAPSHOT_SHA256`. `6f5e40c` pinned both.
+- **Evidence:** disabling `verify_snapshot`'s comparison leaves all 84 digests unchanged. A reviewed calibration fix
+  could weaken the check of the weights' files unseen.
+- **Fix:** add `rt.verify_snapshot` to the roots or to `DISCOVERY_PATH`. Do it before authorization 1, since it changes
+  the digests.
+
+### NOTE-4: durability on this platform, and the results state
+
+- The order of `_write_atomic` (temporary file, fsync, `os.replace`, directory fsync) is right, and kills are covered.
+- On macOS, `os.fsync` does not flush the drive cache (fsync(2): `F_FULLFSYNC`), so a power loss can still damage a
+  record. `_verified` then makes it an interrupted incident (the right fallback), and `_json` makes it a refusal.
+- A damaged `results.json` is still a traceback (`test_a_damaged_results_state_is_still_a_traceback`): a
+  `JSONDecodeError`, or an `rd.PhaseError`, a class `main` does not catch (:2888). The plan names an unreadable record
+  as a refusal (exit 1).
+- **Fix:** use `fcntl(F_FULLFSYNC)` where it is available, and catch both in `load_state` as a refusal naming the file.
+
+## Judgment for authorization 0 (contract) and authorization 1 (retrodiction)
+
+- **Contract:** ready. Neither SHOULD-1 nor the NOTEs touch it. It writes its record before its state, and a contract
+  record from another run is never restored (verified).
+- **Retrodiction:** no BLOCKER, and nothing on the retrodiction's own path. Fix SHOULD-1 first (a few lines in
+  `_recover_interrupted`, outside the discovery closure), and NOTE-3 with it:
+  - The retrodiction's commit freezes `run.py`.
+  - After that, a fix lands only through a reviewed defect re-run before `discover` (with the contract re-run), or
+    through a calibration fix that clears a stop or an incident.
