@@ -58,8 +58,8 @@ EXPERIMENT = "102"
 EXPERIMENT_DIR = "experiments/102-blind-read-discovery-transfer"
 DESIGN = {"path": "docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md", "revision": 5,
           "commit": "6f22c20"}
-PLAN = {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 7,
-        "commit": "364ae92"}
+PLAN = {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 8,
+        "commit": "03ea0ed"}
 
 
 class PhaseError(RuntimeError):
@@ -1828,8 +1828,8 @@ def discovery_closure(roots: Mapping[str, Any], *, runner_globals: Mapping[str, 
     functions and methods it calls by name or through ``self``, and every ``rt`` function, class and constant reached
     through ``rt.X`` or, inside ``rt``, by bare name — transitively. Modules, imported names and path-valued constants are
     excluded (the pinned modules are bound by their blobs, ``md1`` by its file digest); the runner class itself is never
-    queued whole (its methods are reached one by one); a ``shallow`` root is digested but not walked, and an ``opaque``
-    method is neither digested nor walked (the closure's own bookkeeping)."""
+    queued whole (its methods are reached one by one, and a dataclass field's default never is); a ``shallow`` root is
+    digested but not walked, and an ``opaque`` method is neither digested nor walked (the closure's own bookkeeping)."""
     module = sys.modules[__name__]
     rt_names = {name: value for name, value in vars(module).items() if not name.startswith("__") and _pinnable(value)
                 and (_own(value, __name__) or not (inspect.isfunction(value) or inspect.isclass(value)))}
@@ -1858,7 +1858,10 @@ def discovery_closure(roots: Mapping[str, Any], *, runner_globals: Mapping[str, 
                 elif node.value.id == "self" and runner_class is not None and node.attr not in opaque:
                     member = inspect.getattr_static(runner_class, node.attr, None)
                     function = getattr(member, "__func__", member)
-                    if inspect.isfunction(function) and _own(function, runner_module):
+                    # A method only, never a field's default (the injectables are fixed by the production guard, and their
+                    # git and loader defaults are not the measurement; re-check of 7984872, NOTE-A).
+                    if (inspect.isfunction(function) and _own(function, runner_module)
+                            and function.__qualname__ == f"{runner_class.__name__}.{node.attr}"):
                         queue.append((f"run.{runner_class.__name__}.{node.attr}", function))
             elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
                 if inside_rt and node.id in rt_names:

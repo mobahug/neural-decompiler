@@ -351,6 +351,9 @@ def test_every_phase_refuses_out_of_order_and_runs_once(tmp_path: Path, outcome:
     with pytest.raises(rt.PhaseError, match="exactly one"):
         runner.retrodict()  # after a pass, only a reviewed defect fix may re-run it (design §4.4)
     review = str(Path(_write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "review.md")).relative_to(tmp_path))
+    with pytest.raises(rt.PhaseError, match="committed after the last attempt"):
+        runner.retrodict(defect_review=review)  # a review from before the attempt it would clear (re-check of 7984872, NOTE-B)
+    world.commit_change(review)  # not scientific
     with pytest.raises(rt.PhaseError, match="follows a recorded RETRODICTION_FAILED"):
         runner.retrodict(revision_review=review)
     with pytest.raises(rt.PhaseError, match="code fix"):
@@ -399,10 +402,14 @@ def test_a_failed_retrodiction_writes_nothing_and_follows_the_repeat_rules(tmp_p
     relative = str(Path(review).relative_to(tmp_path))
     with pytest.raises(rt.PhaseError, match="exactly one"):
         runner.retrodict()
+    world.commit_change(relative)  # each re-run's review is committed after the attempt it follows (re-check of 7984872, NOTE-B)
     with pytest.raises(rt.PhaseError, match="code fix"):
         runner.retrodict(defect_review=relative)
     world.commit_change("src/neural_decompiler/read_discovery.py")
     assert runner.retrodict(defect_review=relative) == 3
+    with pytest.raises(rt.PhaseError, match="committed after the last attempt"):
+        runner.retrodict(revision_review=relative)
+    world.commit_change(relative)
     with pytest.raises(rt.PhaseError, match="MD-1 v2"):
         runner.retrodict(revision_review=relative)
     monkeypatch.setattr(md1, "VERSION", "MD-1 v2")
@@ -410,6 +417,7 @@ def test_a_failed_retrodiction_writes_nothing_and_follows_the_repeat_rules(tmp_p
     with pytest.raises(rt.PhaseError, match="version or thresholds"):
         runner.retrodict(defect_review=relative)  # a changed rule is a revision, never a defect fix
     assert runner.retrodict(revision_review=relative) == 3
+    world.commit_change(relative)
     with pytest.raises(rt.PhaseError, match="once"):
         runner.retrodict(revision_review=relative)
     attempts = world.state()["phases"]["retrodict"]["attempts"]
@@ -489,6 +497,9 @@ def test_a_reviewed_fix_clears_a_gate_stop_only_outside_the_discovery_path(tmp_p
     with pytest.raises(rt.PhaseError, match="code fix"):
         runner.calibrate(fix_review=review)
     world.commit_change("src/neural_decompiler/read_transfer.py")
+    with pytest.raises(rt.PhaseError, match="committed after what it clears"):
+        runner.calibrate(fix_review=review)  # a review written before the stop (re-check of 7984872, NOTE-B)
+    world.commit_change(review)
     monkeypatch.setattr(rt, "DISCOVERY_PATH", (*rt.DISCOVERY_PATH, "nan_min"))  # as if the fix changed a discovery-path function
     with pytest.raises(rt.PhaseError, match="discovery path"):
         runner.calibrate(fix_review=review)
@@ -685,7 +696,7 @@ def test_a_defect_found_after_a_passing_retrodiction_reruns_it_before_discover(t
     world = passing_world(tmp_path, outcome)
     runner = through(world, "retrodict")
     review = str(Path(_write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "defect-review.md")).relative_to(tmp_path))
-    world.commit_change("experiments/102-blind-read-discovery-transfer/run.py")
+    world.commit_change("experiments/102-blind-read-discovery-transfer/run.py", review)
     assert runner.retrodict(defect_review=review) == 0
     record = json.loads(world.file("md1-record.json").read_text())
     assert [attempt["kind"] for attempt in record["attempts"]] == ["first", "defect"] and record["retrodiction"]["attempt"] == 2
@@ -826,7 +837,7 @@ def test_a_fix_beside_a_terminal_stop_still_reaches_the_lock(tmp_path: Path, edg
     models = world.state()["phases"]["calibrate"]["models"]
     assert models["p70"]["clearable"] and not models["p160"]["clearable"]
     review = str(Path(_write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "fix-review.md")).relative_to(tmp_path))
-    world.commit_change("src/neural_decompiler/read_transfer.py")
+    world.commit_change("src/neural_decompiler/read_transfer.py", review)
     assert runner.calibrate(fix_review=review) == 0
     assert world.state()["phases"]["calibrate"]["models"]["p160"]["revision"] == 1  # the terminal stop is not re-run
     assert runner.lock() == 0
@@ -845,7 +856,7 @@ def test_the_fix_path_calibrates_a_model_without_a_record_and_cannot_be_narrowed
     assert runner.calibrate() == 2
     del world.fail_after["p70"]
     review = str(Path(_write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "fix-review.md")).relative_to(tmp_path))
-    world.commit_change("src/neural_decompiler/read_transfer.py")
+    world.commit_change("src/neural_decompiler/read_transfer.py", review)
     with pytest.raises(rt.PhaseError, match="may not narrow"):
         runner.calibrate(models=["p70"], fix_review=review)
     assert runner.calibrate(fix_review=review) == 0
@@ -998,6 +1009,8 @@ def test_the_discovery_closure_pins_the_discovery_functions_only(tmp_path: Path)
     digests = world.runner().discovery_digests()
     assert "run.Runner" not in digests and "run.ROOT" not in digests and "rt._FROZEN_MODULES" not in digests
     assert {"run.Runner._md1", "run.Runner.retrodict", "run.Runner.nouns_for", "run.Inputs"} <= set(digests) and len(digests) < 120
+    assert {"run.load_production_inputs", "run.Runner.inputs", "run.Runner.load"} <= set(digests)  # re-check of 7984872, NOTE-A
+    assert not any(name.startswith(("run._git", "run.Runner.tracked", "run.Runner.head")) for name in digests)  # field defaults are not walked
 
     def digests_of(module: Any) -> dict[str, str]:
         return module.Runner.discovery_digests(module.Runner.__new__(module.Runner))
@@ -1018,7 +1031,7 @@ def test_an_incident_inside_a_fix_run_keeps_the_fix_pending(tmp_path: Path, outc
     runner = through(world, "discover")
     assert world.runner(weights_loader=sabotaged_weights(world, "p70")).calibrate() == 3  # 70M gate stop, 160M calibrated
     review = str(Path(_write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "fix-review.md")).relative_to(tmp_path))
-    world.commit_change("src/neural_decompiler/read_transfer.py")
+    world.commit_change("src/neural_decompiler/read_transfer.py", review)
     world.fail_after["p70"] = 60
     assert runner.calibrate(fix_review=review) == 2  # the fix run's first model has an incident
     del world.fail_after["p70"]
@@ -1027,6 +1040,17 @@ def test_an_incident_inside_a_fix_run_keeps_the_fix_pending(tmp_path: Path, outc
         runner.lock()
     with pytest.raises(rt.PhaseError, match="did not complete"):
         runner.calibrate()  # 101's rule alone would leave 160M's record from before the fix
+    # Re-check of 7984872, NOTE-B: the same review continues only on its own code, after an incident at a new commit.
+    with pytest.raises(rt.PhaseError, match="new commit"):
+        runner.calibrate(fix_review=review)
+    world.commit_change("experiments/102-blind-read-discovery-transfer/run.py")
+    with pytest.raises(rt.PhaseError, match="further fix"):
+        runner.calibrate(fix_review=review)  # a further code change under the same review
+    other = str(Path(_write(tmp_path / rt.EXPERIMENT_DIR / "evidence" / "fix-review-2.md")).relative_to(tmp_path))
+    with pytest.raises(rt.PhaseError, match="committed after the pending fix"):
+        runner.calibrate(fix_review=other)
+    world.history.pop()
+    world.commit_change(f"{rt.EXPERIMENT_DIR}/evidence/incident-notes.md")  # 101's rule: a new commit, nothing scientific
     assert runner.calibrate(fix_review=review) == 0
     models = world.state()["phases"]["calibrate"]["models"]
     assert models["p70"]["status"] == models["p160"]["status"] == "calibrated" and models["p160"]["revision"] == 2
@@ -1060,7 +1084,8 @@ def test_interrupted_runs_are_withdrawn_before_a_ledger_and_restored_after_their
     assert runner.discover() == 0  # withdrawn, then run
     assert not world.state()["phases"]["discover"].get("incidents")
     state = run.rd.load_results_state(state_path)
-    state["phases"]["discover"]["running"] = {"commit": json.loads(world.file("discovery-160m.json").read_text())["protocol_commit"], "at": "then"}
+    record = json.loads(world.file("discovery-160m.json").read_text())
+    state["phases"]["discover"]["running"] = {"commit": record["protocol_commit"], "at": "then", "run": record["run"]}
     state["phases"]["discover"]["status"] = "running"
     runner.write_state(state)  # killed after the record was written, before the mark was cleared
     assert runner.calibrate() == 0
@@ -1100,3 +1125,167 @@ def test_a_manifest_that_is_not_the_lock_s_is_an_incident(tmp_path: Path, outcom
                                                encoding="utf-8")
     assert runner.stage1() == 2
     assert "S1 manifest" in world.state()["phases"]["stage1"]["incidents"][0]["message"]
+
+
+# ---------------------------------------------------------------------------
+# The re-check of 7984872's fixes (2026-10-16): crash safety, the loaders, continuations, verify.
+
+
+def _mark_killed_retrodiction(world: World, runner: Any, attempt: int, run_id: str) -> dict[str, Any]:
+    """A retrodiction attempt killed after its first ledger: its mark and ledger, as a SIGKILL would leave them."""
+    state = run.rd.load_results_state(world.root / "outputs/experiment-102/results.json")
+    info = {"attempt": attempt, "kind": "defect", "commit": world.head(), "version": md1.VERSION, "thresholds": dict(md1.THRESHOLDS),
+            "review": "evidence/review.md", "runtime": {}}
+    state["phases"]["retrodict"]["running"] = {**info, "at": "then", "run": run_id}
+    state["ledgers"][f"retrodict|p70|a{attempt}|R0"] = [cr.tagged_key(pm.Prompt(d_frames()[0], rt.REF[1], "ref"), md1.tag("R0", "PLAIN", "ref", "-"))]
+    runner.write_state(state)
+    return info
+
+
+def test_a_second_interrupt_while_recording_a_discover_incident_is_recovered(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    """SHOULD-A (a): a Ctrl-C in round 0, then a second one while the handler writes the incident record. The mark stays
+    (the state is written last), so the next call writes the incident record and the 70M-only path continues."""
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "retrodict")
+    world.fail_after["p160"], world.interrupt = 5, True
+
+    def interrupted(self: Any, *args: Any, **kwargs: Any) -> None:
+        raise KeyboardInterrupt
+    monkeypatch.setattr(run.Runner, "_discovery_incident", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        runner.discover()
+    monkeypatch.undo()
+    del world.fail_after["p160"]
+    world.interrupt = False
+    mark = world.state()["phases"]["discover"]["running"]
+    assert not world.file("discovery-160m.json").exists() and not list(world.file(".").glob("incident-discover-*.json"))
+    with pytest.raises(rt.PhaseError, match="never re-run"):
+        runner.discover()  # the recovery writes the incident record first, then the refusal
+    record = json.loads(world.file("discovery-160m.json").read_text())
+    assert record["status"] == "incident" and record["run"] == mark["run"] and record["protocol_commit"] == mark["commit"]
+    assert len(list(world.file(".").glob("incident-discover-*.json"))) == 1
+    for phase in ("calibrate", "lock", "stage1", "confirm", "report"):
+        assert getattr(runner, phase)() == 0, phase
+    assert world.state()["phases"]["confirm"]["verdict"]["verdict"] == "NOT_INTERPRETABLE"
+
+
+def test_records_are_atomic_and_a_damaged_record_is_never_trusted(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    """SHOULD-A (b): a kill right after a (non-atomic) attempt write left a truncated file: recovery does not trust it, and
+    records the run as an incident; a damaged committed record is a refusal (exit 1), never a traceback."""
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "contract")
+    real = run.Runner.write_file
+
+    def killed(self: Any, name: str, payload: dict[str, Any], *, filename: str | None = None) -> Path:
+        path = real(self, name, payload, filename=filename)
+        if name == "attempt":
+            path.write_text(path.read_text(encoding="utf-8")[:100], encoding="utf-8")
+            raise KeyboardInterrupt
+        return path
+    monkeypatch.setattr(run.Runner, "write_file", killed)
+    with pytest.raises(KeyboardInterrupt):
+        runner.retrodict()
+    monkeypatch.undo()
+    with pytest.raises(rt.PhaseError, match="exactly one"):
+        runner.retrodict()  # recovered as an incident first; a re-run then needs a reviewed defect fix
+    attempt = json.loads(world.file("retrodiction-a1.json").read_text())
+    assert attempt["outcome"] == "incident" and attempt["content_sha256"] == rc.content_digest(attempt)
+    assert world.state()["phases"]["retrodict"]["status"] == "incident"
+    assert not list(world.file(".").glob(".*.part"))  # no temporary file is left behind
+    world.file("contract-v1.json").write_text('{"truncated', encoding="utf-8")
+    with pytest.raises(rt.PhaseError, match="not readable JSON"):
+        runner.retrodict()
+    assert run.main(["retrodict"], runner=runner) == 1
+
+
+def test_a_restored_retrodiction_is_what_the_run_recorded(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    """NOTE-C: a failure killed before the candidate's removal is restored as the failure (the removal completed); a pass
+    killed before its MD-1 record is an incident; an incident killed before its state is restored with its own message."""
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "retrodict")
+    info = _mark_killed_retrodiction(world, runner, 2, "r2")
+    runner.write_file("attempt", {"experiment": rt.EXPERIMENT, "kind": "defect", **info, "outcome": "RETRODICTION_FAILED", "run": "r2"},
+                      filename="retrodiction-a2.json")
+    assert runner.report() == 0
+    block = world.state()["phases"]["retrodict"]
+    assert block["status"] == "failed" and block["attempts"][-1]["outcome"] == "RETRODICTION_FAILED" and not world.file("md1-record.json").exists()
+    assert "running" not in block and not block.get("incidents")
+
+    world2 = passing_world(tmp_path / "pass", outcome)
+    runner2 = through(world2, "retrodict")
+    info = _mark_killed_retrodiction(world2, runner2, 2, "r2")
+    runner2.write_file("attempt", {"experiment": rt.EXPERIMENT, "kind": "defect", **info, "outcome": "passed", "run": "r2"},
+                       filename="retrodiction-a2.json")  # the MD-1 record beside it is attempt 1's
+    assert runner2.report() == 0
+    block = world2.state()["phases"]["retrodict"]
+    assert block["status"] == "incident" and block["attempts"][-1]["outcome"] == "incident" and block["incidents"][-1]["interrupted"]
+    assert json.loads(world2.file("retrodiction-a2.json").read_text())["outcome"] == "incident"
+    assert json.loads(world2.file("md1-record.json").read_text())["retrodiction"]["attempt"] == 1  # attempt 1's candidate, not a pass of 2
+
+    world3 = passing_world(tmp_path / "incident", outcome)
+    runner3 = through(world3, "retrodict")
+    info = _mark_killed_retrodiction(world3, runner3, 2, "r2")
+    entry = {"phase": "retrodict", "type": "RuntimeError", "message": "the fake model failed mid-round", "at": "then", "commit": world3.head(),
+             "attempt": 2, "run": "r2"}
+    runner3.write_file("attempt", {"experiment": rt.EXPERIMENT, "kind": "defect", **info, "outcome": "incident", "error": "RuntimeError: …",
+                                   "incident": entry, "run": "r2"}, filename="retrodiction-a2.json")
+    assert runner3.report() == 0
+    block = world3.state()["phases"]["retrodict"]
+    assert block["status"] == "incident" and block["incidents"][-1]["message"] == "the fake model failed mid-round"
+    filed = [json.loads(path.read_text()) for path in world3.file(".").glob("incident-retrodict-*.json")]
+    assert [payload["run"] for payload in filed] == ["r2"]
+
+
+def test_a_confirm_killed_after_its_record_is_restored(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    """SHOULD-A: confirm writes its result (with the state's results) before the state; a kill in between is restored,
+    and the report recomputes every label against it."""
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "stage1")
+    real_end = run.Runner._end
+
+    def end(state: dict[str, Any], phase: str) -> None:
+        if phase == "confirm":
+            raise KeyboardInterrupt
+        real_end(state, phase)
+    monkeypatch.setattr(run.Runner, "_end", staticmethod(end))
+    with pytest.raises(KeyboardInterrupt):
+        runner.confirm()
+    monkeypatch.undo()
+    assert world.state()["phases"]["confirm"]["running"] and world.file("confirm-result.json").exists()
+    assert runner.report() == 0
+    block = world.state()["phases"]["confirm"]
+    record = json.loads(world.file("confirm-result.json").read_text())
+    assert block["status"] == "complete" and block["verdict"] == record["verdict"] and "running" not in block and not block.get("incidents")
+    with pytest.raises(rt.PhaseError, match="runs once"):
+        runner.confirm()
+
+
+def test_the_inputs_are_bound_by_digest(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    """NOTE-A: the MD-1 and discovery records bind D's frames, labels and nouns; a change refuses discover and calibrate."""
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "retrodict")
+    nouns = world.nouns
+    assert json.loads(world.file("md1-record.json").read_text())["inputs_sha256"] == run.inputs_digest(runner.inputs())
+    world.nouns = nouns[:-1]
+    with pytest.raises(rt.PhaseError, match="inputs_sha256"):
+        runner.discover()
+    world.nouns = nouns
+    assert runner.discover() == 0
+    assert json.loads(world.file("discovery-160m.json").read_text())["inputs_sha256"] == run.inputs_digest(runner.inputs())
+    world.nouns = nouns[:-1]
+    with pytest.raises(rt.PhaseError, match="inputs_sha256"):
+        runner.calibrate()
+
+
+def test_verify_checks_the_record_s_outcome_against_its_md1_section(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    """NOTE-D: a discovery record whose status was flipped (its digest recomputed) is a G0 incident in verify, and calibrate
+    and lock refuse it; the verified file's sha256 is recorded."""
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "discover")
+    assert runner.verify(record="discovery") == 0
+    assert world.state()["phases"]["verify"]["discovery"]["sha256"] == rc.file_sha256(world.file("discovery-160m.json"))
+    _rewrite(world.file("discovery-160m.json"), lambda payload: {**payload, "status": "stop", "stop": md1.STOP_BEHAVIOR})
+    assert runner.verify(record="discovery") == 2
+    assert "does not match its MD-1 section" in world.state()["phases"]["verify"]["incidents"][-1]["message"]
+    with pytest.raises(rt.PhaseError, match="does not match its MD-1 section"):
+        runner.calibrate()
