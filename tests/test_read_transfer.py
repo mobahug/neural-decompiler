@@ -71,8 +71,8 @@ def test_the_models_and_constants():
 def test_the_pinned_inputs_of_plan_revision_4():
     assert rt.DESIGN == {"path": "docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md", "revision": 5,
                          "commit": "6f22c20"}
-    assert rt.PLAN == {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 8,
-                       "commit": "03ea0ed"}
+    assert rt.PLAN == {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 9,
+                       "commit": "f7b8fbb"}
     assert set(rt.SNAPSHOT_SHA256) == {"p70", "p160"}
     for model in ("p70", "p160"):
         assert set(rt.SNAPSHOT_SHA256[model]) == {"config.json", "model.safetensors", "special_tokens_map.json", "tokenizer.json",

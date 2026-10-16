@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Experiment 102 through isolated phases (design revision 5, ``6f22c20``; plan revision 8, ``03ea0ed``).
+"""Run Experiment 102 through isolated phases (design revision 5, ``6f22c20``; plan revision 9, ``f7b8fbb``).
 
 - **``validate``** checks the pins and the real inputs (D's ids and order, the split, 011's lock, 101's record, the earlier
   ledgers' committed digests, G7's reconstruction) without a model.
@@ -24,6 +24,7 @@ Exit codes follow 101: 0 done, 1 refusal (nothing recorded), 2 incident (recorde
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import math
 import os
@@ -32,6 +33,7 @@ import sys
 import tempfile
 import time
 import uuid
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
@@ -51,6 +53,7 @@ from neural_decompiler import readout_calibration as rc
 from neural_decompiler import readout_decompilation as rd
 from neural_decompiler import readout_routing as rr
 from neural_decompiler import upstream_localization as ul
+from neural_decompiler.behavior import validate_json_safe
 from neural_decompiler.models import ModelSpec, load_model, seed_runtime, validate_runtime
 from neural_decompiler.provenance import collect_versions
 
@@ -166,29 +169,82 @@ def _json(path: Path) -> dict[str, Any]:
         raise PhaseError(f"{Path(path).name} is not readable JSON: a damaged file (restore it from its commit, or review it)") from error
 
 
-def _write_atomic(path: Path, text: str) -> None:
-    """``text`` at ``path`` atomically and durably: a temporary file in the same directory, fsynced, moved into place by
-    ``os.replace``, then the directory fsynced; a reader sees the old file or the new one, never a part (re-check of
-    ``7984872``, SHOULD-A)."""
+def _full_fsync(descriptor: int) -> None:
+    """``fsync``, then the drive's own cache where the platform can flush it (macOS ``F_FULLFSYNC``; re-check of
+    ``a19a00f``, NOTE-4)."""
+    os.fsync(descriptor)
+    if hasattr(fcntl, "F_FULLFSYNC"):
+        try:
+            fcntl.fcntl(descriptor, fcntl.F_FULLFSYNC)
+        except OSError:
+            pass
+
+
+def _fsync_directory(path: Path) -> None:
+    """Make a rename or a removal in ``path`` durable (best effort where the platform refuses a directory fsync)."""
+    try:
+        descriptor = os.open(Path(path), os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        _full_fsync(descriptor)
+    except OSError:
+        pass
+    finally:
+        os.close(descriptor)
+
+
+def _replace_durably(path: Path, write: Callable[[Any], None], *, binary: bool = False) -> None:
+    """Write ``path`` atomically and durably: ``write`` fills a temporary file in the same directory, which is fsynced,
+    moved into place by ``os.replace``, and the directory fsynced; a reader sees the old file or the new one, never a
+    part (re-check of ``7984872``, SHOULD-A)."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".part", dir=path.parent)
     try:
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            stream.write(text)
+        with os.fdopen(handle, "wb" if binary else "w", **({} if binary else {"encoding": "utf-8"})) as stream:
+            write(stream)
             stream.flush()
-            os.fsync(stream.fileno())
+            _full_fsync(stream.fileno())
         os.replace(temporary, path)
     except BaseException:
         if os.path.exists(temporary):
             os.unlink(temporary)
         raise
-    rr.fsync_directory(path.parent)
+    _fsync_directory(path.parent)
+
+
+def _write_atomic(path: Path, text: str) -> None:
+    _replace_durably(path, lambda stream: stream.write(text))
+
+
+def _save_durably(value: Any, path: Path) -> None:
+    """A measurement file (``torch.save``) written atomically and durably, before anything that depends on it is
+    recorded (re-check of ``a19a00f``, NOTE-4)."""
+    _replace_durably(path, lambda stream: torch.save(value, stream), binary=True)
 
 
 def _remove_durably(path: Path) -> None:
     Path(path).unlink()
-    rr.fsync_directory(Path(path).parent)
+    _fsync_directory(Path(path).parent)
+
+
+@contextmanager
+def exclusive(directory: Path):
+    """One Experiment 102 command at a time (re-check of ``a19a00f``, NOTE-1): an exclusive ``flock`` on
+    ``<outputs>/.run.lock`` for the whole command, which the system releases when the process dies; a second command
+    refuses, so no recovery ever takes a live run for an interrupted one."""
+    Path(directory).mkdir(parents=True, exist_ok=True)
+    handle = open(Path(directory) / ".run.lock", "a+", encoding="utf-8")  # noqa: SIM115 - held for the command's lifetime
+    try:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise PhaseError(f"another Experiment 102 command is running on this checkout (it holds {Path(directory) / '.run.lock'}); "
+                             "one command at a time") from error
+        yield
+    finally:
+        handle.close()  # closing the descriptor releases the lock
 
 
 def _frame_from_entry(entry: Mapping[str, Any]) -> pm.Frame:
@@ -568,7 +624,10 @@ class Runner:
 
     def load_state(self) -> dict[str, Any]:
         if self.state_path.exists():
-            state = rd.load_results_state(self.state_path)
+            try:
+                state = rd.load_results_state(self.state_path)
+            except (json.JSONDecodeError, UnicodeDecodeError, rd.PhaseError) as error:  # re-check of a19a00f, NOTE-4
+                raise PhaseError(f"{self.state_path.name} is unreadable or does not verify ({error}); restore it — a phase never starts afresh") from error
             if pm.canonical_json(state.get("configuration")) != pm.canonical_json(self.configuration_record()):
                 raise PhaseError("the results state was written under another configuration")
             return state
@@ -625,8 +684,13 @@ class Runner:
         return ri.encode_nonfinite(self.config.to_json())
 
     def write_state(self, state: Mapping[str, Any]) -> str:
-        self.output_dir.mkdir(parents=True, exist_ok=True)
-        return rr.write_state_atomic(self.state_path, rc.json_safe(jsonable(dict(state))))
+        """``rr.write_state_atomic``'s format (canonical JSON with its ``state_sha256``), written atomically and durably
+        (with ``F_FULLFSYNC`` where available; re-check of ``a19a00f``, NOTE-4)."""
+        payload = {key: value for key, value in rc.json_safe(jsonable(dict(state))).items() if key != "state_sha256"}
+        validate_json_safe(payload)
+        digest = pm.sha256_text(pm.canonical_json(payload))
+        _write_atomic(self.state_path, pm.canonical_json({**payload, "state_sha256": digest}) + "\n")
+        return digest
 
     def committed_path(self, path: Path, what: str) -> dict[str, Any]:
         """A phase file that must be committed and unchanged (a refusal otherwise), with its content digest verified."""
@@ -836,27 +900,28 @@ class Runner:
                                       "ledgers": ledgers, "run": run})
 
     def _recover_interrupted(self, state: dict[str, Any]) -> None:
-        """Every model phase whose run died after its mark (a kill, a power loss): a run that never wrote a ledger is
-        withdrawn; a run whose record verifies and carries its id is restored from it; a run whose incident was written is
-        restored as that incident; any other becomes an interrupted incident, with the consequences a recorded incident
-        has (a failed attempt, an incident discovery record, an incident calibration)."""
+        """Every model phase whose run died after its mark (a kill, a power loss): a run whose incident was written is
+        restored as that incident, ledger or not (stage 1's and the barrier's can precede the first ledger; re-check of
+        ``a19a00f``, SHOULD-1); otherwise a run that never wrote a ledger is withdrawn; a run whose record verifies and
+        carries its id is restored from it; any other becomes an interrupted incident, with the consequences a recorded
+        incident has (a failed attempt, an incident discovery record, an incident calibration)."""
         for phase in MODEL_PHASES:
             info = state["phases"].get(phase, {}).get("running")
             if not info:
                 continue
             block = state["phases"][phase]
-            if not self._ran(state, phase, info):
-                block.pop("running", None)
-                if block.get("status") == "running":
-                    del state["phases"][phase]
-                self.write_state(state)
-                continue
-            if self._restored(state, phase, info):
-                block.pop("running", None)
-                self.write_state(state)
-                continue
             entry, filed = self._incident_written(phase, info)
             if entry is None:
+                if not self._ran(state, phase, info):
+                    block.pop("running", None)
+                    if block.get("status") == "running":
+                        del state["phases"][phase]
+                    self.write_state(state)
+                    continue
+                if self._restored(state, phase, info):
+                    block.pop("running", None)
+                    self.write_state(state)
+                    continue
                 entry = {"phase": phase, "type": "IncidentError",
                          "message": f"interrupted: the {phase} run that started at {info.get('at')} never recorded an outcome", "at": pm.utc_now(),
                          "commit": info.get("commit"), "interrupted": True, "run": info.get("run"),
@@ -865,15 +930,20 @@ class Runner:
             if phase in ("contract", "retrodict"):
                 block["attempts"] = list(block.get("attempts", [])) + [{**{k: v for k, v in info.items() if k not in ("at", "run")}, "outcome": "incident"}]
                 if phase == "retrodict":
-                    record = lambda written, info=info: self._retrodiction_incident(info, written)  # noqa: E731
+                    written = self._verified(self.experiment_dir / f"retrodiction-a{info.get('attempt')}.json")
+                    if not (written and written.get("run") == info.get("run") and written.get("incident") == entry):  # kept when it verifies (NOTE-2)
+                        record = lambda incident, info=info: self._retrodiction_incident(info, incident)  # noqa: E731
             elif phase == "calibrate":
                 block.setdefault("models", {})[info["model"]] = {"status": "incident", "revision": info["revision"], "commit": info["commit"],
                                                                  "kind": info["kind"]}
             elif phase == "discover":
-                base = {"experiment": rt.EXPERIMENT, "kind": "the 160M discovery record (the user commits it after the integrity review)",
-                        **dict(info.get("base", {}))}
-                base.setdefault("protocol_commit", info.get("commit"))  # the interrupted run's own commit, never HEAD's
-                record = lambda written, base=base, run=info.get("run"): self._discovery_incident(state, base, run)  # noqa: E731
+                written = self._verified(self.file("discovery"))
+                if not (written and written.get("run") == info.get("run") and written.get("status") == "incident"
+                        and entry in written.get("incidents", [])):  # kept when it verifies (NOTE-2)
+                    base = {"experiment": rt.EXPERIMENT, "kind": "the 160M discovery record (the user commits it after the integrity review)",
+                            **dict(info.get("base", {}))}
+                    base.setdefault("protocol_commit", info.get("commit"))  # the interrupted run's own commit, never HEAD's
+                    record = lambda incident, base=base, run=info.get("run"): self._discovery_incident(state, base, run)  # noqa: E731
             self._commit_incident(state, phase, entry, record=record, file=not filed)  # a pending fix stays pending
 
     def write_file(self, name: str, payload: dict[str, Any], *, filename: str | None = None) -> Path:
@@ -1059,9 +1129,9 @@ class Runner:
         return Executor(model=model, config=config, keys=keys, forbidden=forbidden, nouns=nouns, scorable=scorable)
 
     def _save(self, saved: Mapping[str, Any], name: str) -> dict[str, str]:
-        """A phase's measurements, durably (``rr.save_durably``), with the file's sha256 (implementation reviews 1 S1, 3 S4)."""
+        """A phase's measurements, durably (``_save_durably``), with the file's sha256 (implementation reviews 1 S1, 3 S4)."""
         path = self.output_dir / "measurements" / f"{name.replace('|', '-')}.pt"
-        rr.save_durably(dict(saved), path)
+        _save_durably(dict(saved), path)
         return {"file": str(path.relative_to(Path(self.root))), "sha256": rc.file_sha256(path)}
 
     def _md1(self, state: dict[str, Any], prefix: str, *, model: Any, config: rt.ModelConfig, frames: Sequence[pm.Frame],
@@ -1348,6 +1418,7 @@ class Runner:
                 "run.Runner._dla": Runner._dla, "run.Runner._md1_read": Runner._md1_read, "run.Runner._read_check": Runner._read_check,
                 "run.Runner._read_check_analysis": Runner._read_check_analysis, "run.Runner.nouns_for": Runner.nouns_for, "run.Inputs": Inputs,
                 "run.load_production_inputs": load_production_inputs, "run.Runner.inputs": Runner.inputs, "run.Runner.load": Runner.load,
+                "rt.verify_snapshot": rt.verify_snapshot,
                 "run.Runner.retrodict": Runner.retrodict, "run.Runner.discover": Runner.discover}
 
     # The phase functions are pinned as written but not walked (final re-check, SHOULD-1: walking them pinned the whole
@@ -2091,7 +2162,7 @@ class Runner:
         non_void = {f: {tag_: value for tag_, value in values.items() if "void" not in measurements[f].get(tag_, {})} for f, values in fractions.items()}
         triggers = rt.calibration_triggers(overshoot_frames=overshoot, fractions_by_frame=non_void, gate_failures=gate_names, gradient_gaps=gaps)
         stop = rt.calibration_stop(triggers)
-        rr.save_durably({"shifts": shifts, "fractions": fractions, "measurements": measurements,
+        _save_durably({"shifts": shifts, "fractions": fractions, "measurements": measurements,
                          "x_read": {f: {label: x(f, label) for label in plain[f]} for f in ids}, "gradients": gradients},
                         self.output_dir / "calibrate" / f"{prefix.replace('|', '-')}.pt")
         weak = [f for f in ids if md1.weak(shifts[f]["full_two"])]
@@ -2311,7 +2382,7 @@ class Runner:
                       f"- Margins and ε_noun: {(model['calibration'] or {}).get('margins')}; {model['epsilon_noun']}.",
                       f"- Arms per frame: {len(model['schedule'])}; S1 {len(model['manifests']['S1'])} keys, S2 {len(model['manifests']['S2'])} keys.",
                       f"- Tolerances: {model['tolerances']}."]
-        lines += ["", "Labels, thresholds and orders: design revision 5 §8 and plan revision 8 § Statistics, bound by the lock's digest.", ""]
+        lines += ["", "Labels, thresholds and orders: design revision 5 §8 and plan revision 9 § Statistics, bound by the lock's digest.", ""]
         return "\n".join(lines)
 
     def _check_lock(self, lock: Mapping[str, Any], *, error: type[Exception] = PhaseError) -> None:
@@ -2393,7 +2464,7 @@ class Runner:
                 plain = self._plain_runs(ex, frames_c, prompts, schedule, config, reads.layer, key_prefix="S1:")
                 accounting = ex.finish()
                 shifts = self._shifts(plain, ex)
-                rr.save_durably({frame_id: {label: dict(run.slices) for label, run in runs.items()} for frame_id, runs in plain.items()},
+                _save_durably({frame_id: {label: dict(run.slices) for label, run in runs.items()} for frame_id, runs in plain.items()},
                                 self.output_dir / "stage1" / f"{tag}.pt")
                 precondition = sum(1 for frame in frames_c if not md1.weak(shifts[frame.frame_id]["full_two"]))
                 table[tag] = {"precondition": {"count": precondition, "threshold": self.config.precondition, "met": precondition >= self.config.precondition},
@@ -2494,7 +2565,7 @@ class Runner:
                 shifts = self._shifts(plain, ex)
                 saved = {"shifts": shifts, "measurements": measurements, "failures": failures,
                          "contrasts": {f: {label: ex.contrasts(run) for label, run in runs.items()} for f, runs in plain.items()}}
-                rr.save_durably(saved, self.output_dir / "confirm" / f"{tag}.pt")
+                _save_durably(saved, self.output_dir / "confirm" / f"{tag}.pt")
                 results[tag] = {"accounting": accounting, "runtime": runtime, "score": self._score(tag, lock, table, saved, schedule)}
         except BaseException as error:  # noqa: BLE001 - an interruption after a ledger is an incident too
             return self._phase_failure(state, "confirm", error)
@@ -2878,13 +2949,14 @@ def main(argv: Sequence[str] | None = None, runner: Runner | None = None) -> int
     args = parser.parse_args(argv)
     runner = runner or Runner()
     try:
-        if args.phase == "verify":
-            return runner.verify(record=args.record)
-        if args.phase == "retrodict":
-            return runner.retrodict(defect_review=args.defect_review, revision_review=args.revision_review)
-        if args.phase == "calibrate":
-            return runner.calibrate(models=args.model, fix_review=args.fix_review)
-        return getattr(runner, args.phase)()
+        with nullcontext() if args.phase == "validate" else exclusive(runner.output_dir):  # validate writes nothing
+            if args.phase == "verify":
+                return runner.verify(record=args.record)
+            if args.phase == "retrodict":
+                return runner.retrodict(defect_review=args.defect_review, revision_review=args.revision_review)
+            if args.phase == "calibrate":
+                return runner.calibrate(models=args.model, fix_review=args.fix_review)
+            return getattr(runner, args.phase)()
     except PhaseError as error:
         runner.log(f"refused: {error}")
         return 1

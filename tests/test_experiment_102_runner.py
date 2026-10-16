@@ -1010,6 +1010,7 @@ def test_the_discovery_closure_pins_the_discovery_functions_only(tmp_path: Path)
     assert "run.Runner" not in digests and "run.ROOT" not in digests and "rt._FROZEN_MODULES" not in digests
     assert {"run.Runner._md1", "run.Runner.retrodict", "run.Runner.nouns_for", "run.Inputs"} <= set(digests) and len(digests) < 120
     assert {"run.load_production_inputs", "run.Runner.inputs", "run.Runner.load"} <= set(digests)  # re-check of 7984872, NOTE-A
+    assert {"rt.verify_snapshot", "rt.SNAPSHOT_SHA256"} <= set(digests)  # re-check of a19a00f, NOTE-3
     assert not any(name.startswith(("run._git", "run.Runner.tracked", "run.Runner.head")) for name in digests)  # field defaults are not walked
 
     def digests_of(module: Any) -> dict[str, str]:
@@ -1234,6 +1235,7 @@ def test_a_restored_retrodiction_is_what_the_run_recorded(tmp_path: Path, outcom
     assert block["status"] == "incident" and block["incidents"][-1]["message"] == "the fake model failed mid-round"
     filed = [json.loads(path.read_text()) for path in world3.file(".").glob("incident-retrodict-*.json")]
     assert [payload["run"] for payload in filed] == ["r2"]
+    assert json.loads(world3.file("retrodiction-a2.json").read_text())["error"] == "RuntimeError: …"  # kept, not rewritten (re-check of a19a00f, NOTE-2)
 
 
 def test_a_confirm_killed_after_its_record_is_restored(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
@@ -1289,3 +1291,107 @@ def test_verify_checks_the_record_s_outcome_against_its_md1_section(tmp_path: Pa
     assert "does not match its MD-1 section" in world.state()["phases"]["verify"]["incidents"][-1]["message"]
     with pytest.raises(rt.PhaseError, match="does not match its MD-1 section"):
         runner.calibrate()
+
+
+# ---------------------------------------------------------------------------
+# The re-check of a19a00f's fixes (2026-10-16): pre-ledger incidents, one command at a time, durability.
+
+
+def _killed_at_the_incident_state(monkeypatch: Any, phase: str) -> None:
+    """A kill after the incident file is written and before the state that records it."""
+    real = run.Runner.write_state
+
+    def write_state(self: Any, state: Any) -> str:
+        if state["phases"].get(phase, {}).get("status") == "incident":
+            raise KeyboardInterrupt
+        return real(self, state)
+    monkeypatch.setattr(run.Runner, "write_state", write_state)
+
+
+def test_a_pre_ledger_stage_1_incident_killed_before_its_state_is_restored(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    """SHOULD-1: stage 1's S1-manifest incident precedes its first ledger; a kill after its incident file is restored as
+    that incident (never withdrawn), so stage 1 does not run again."""
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "lock")
+
+    def change(lock: dict[str, Any]) -> dict[str, Any]:
+        lock["models"]["p70"]["manifests"]["S1"] = lock["models"]["p70"]["manifests"]["S1"][1:]
+        return lock
+    _rewrite(world.file("preregistration-lock.json"), change)
+    world.file("preregistration.md").write_text(run.Runner.render_preregistration(json.loads(world.file("preregistration-lock.json").read_text())),
+                                               encoding="utf-8")
+    _killed_at_the_incident_state(monkeypatch, "stage1")
+    with pytest.raises(KeyboardInterrupt):
+        runner.stage1()
+    monkeypatch.undo()
+    assert world.state()["phases"]["stage1"]["running"] and not any(name.startswith("stage1|") for name in world.state()["ledgers"])
+    assert runner.report() == 0
+    block = world.state()["phases"]["stage1"]
+    assert block["status"] == "incident" and "S1 manifest" in block["incidents"][-1]["message"] and "running" not in block
+    assert len(list(world.file(".").glob("incident-stage1-*.json"))) == 1
+    with pytest.raises(rt.PhaseError, match="runs once"):
+        runner.stage1()
+
+
+def test_a_barrier_incident_killed_before_its_state_is_restored(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    """SHOULD-1: the barrier's digest incident precedes stage 2's first ledger; a kill after its incident file is restored,
+    and stage 2 never runs."""
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "stage1")
+    original = _rewrite(world.file("stage1-table.json"), lambda table: {**table, "lock_sha256": "0" * 64})
+    _killed_at_the_incident_state(monkeypatch, "confirm")
+    with pytest.raises(KeyboardInterrupt):
+        runner.confirm()
+    monkeypatch.undo()
+    world.file("stage1-table.json").write_text(pm.canonical_json(original) + "\n", encoding="utf-8")
+    assert runner.report() == 0
+    block = world.state()["phases"]["confirm"]
+    assert block["status"] == "incident" and "stage-1 table" in block["incidents"][-1]["message"]
+    with pytest.raises(rt.PhaseError, match="runs once"):
+        runner.confirm()
+    assert not any(name.startswith("confirm|") for name in world.state()["ledgers"])
+
+
+def test_one_command_at_a_time(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    """NOTE-1: every command but validate holds an exclusive lock; a second command refuses (exit 1) and recovers nothing."""
+    import fcntl
+
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "discover")
+    lock_path = world.root / "outputs/experiment-102/.run.lock"
+    with open(lock_path, "a+", encoding="utf-8") as held:
+        fcntl.flock(held.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)  # a live command
+        before = world.state()
+        assert run.main(["report"], runner=runner) == 1
+        assert "another Experiment 102 command is running" in world.messages[-1] and world.state() == before
+    assert run.main(["report"], runner=runner) == 0  # the lock is released with its holder
+
+
+def test_a_damaged_results_state_is_a_refusal_and_records_use_a_full_fsync(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
+    """NOTE-4: an unreadable or unverifiable results state is a refusal naming the file (exit 1); every durable write asks
+    the drive to flush its cache where the platform can (F_FULLFSYNC)."""
+    import fcntl
+
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "contract")
+    calls: list[int] = []
+    real = run.fcntl.fcntl
+
+    def counting(descriptor: int, command: int, *args: Any) -> Any:
+        calls.append(command)
+        return real(descriptor, command, *args)
+    monkeypatch.setattr(run.fcntl, "fcntl", counting)
+    runner.write_file("attempt", {"experiment": rt.EXPERIMENT, "kind": "a probe"}, filename="probe.json")
+    monkeypatch.undo()
+    if hasattr(fcntl, "F_FULLFSYNC"):
+        assert calls.count(fcntl.F_FULLFSYNC) == 2  # the file, then its directory
+    world.file("probe.json").unlink()
+    state_path = world.root / "outputs/experiment-102/results.json"
+    text = state_path.read_text(encoding="utf-8")
+    state_path.write_text(text.replace('"experiment":"102"', '"experiment":"103"'), encoding="utf-8")
+    with pytest.raises(rt.PhaseError, match="does not verify"):
+        runner.retrodict()
+    state_path.write_text(text[: len(text) // 2], encoding="utf-8")
+    with pytest.raises(rt.PhaseError, match="unreadable"):
+        runner.retrodict()
+    assert run.main(["retrodict"], runner=runner) == 1

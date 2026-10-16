@@ -58,8 +58,8 @@ EXPERIMENT = "102"
 EXPERIMENT_DIR = "experiments/102-blind-read-discovery-transfer"
 DESIGN = {"path": "docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md", "revision": 5,
           "commit": "6f22c20"}
-PLAN = {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 8,
-        "commit": "03ea0ed"}
+PLAN = {"path": "docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md", "revision": 9,
+        "commit": "f7b8fbb"}
 
 
 class PhaseError(RuntimeError):
