@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Experiment 102 through isolated phases (design revision 5, ``6f22c20``; plan revision 9, ``f7b8fbb``).
+"""Run Experiment 102 through isolated phases (design revision 5, ``6f22c20``; plan revision 10, ``dbc7364``).
 
 - **``validate``** checks the pins and the real inputs (D's ids and order, the split, 011's lock, 101's record, the earlier
   ledgers' committed digests, G7's reconstruction) without a model.
@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import functools
 import json
 import math
 import os
@@ -33,7 +34,7 @@ import sys
 import tempfile
 import time
 import uuid
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
@@ -232,19 +233,30 @@ def _remove_durably(path: Path) -> None:
 @contextmanager
 def exclusive(directory: Path):
     """One Experiment 102 command at a time (re-check of ``a19a00f``, NOTE-1): an exclusive ``flock`` on
-    ``<outputs>/.run.lock`` for the whole command, which the system releases when the process dies; a second command
-    refuses, so no recovery ever takes a live run for an interrupted one."""
+    ``<outputs>/.run.lock`` for the whole phase, which the system releases when the process dies; a second command, or a
+    nested call in the same process, refuses, so no recovery ever takes a live run for an interrupted one. Any ``flock``
+    failure (a volume without locks too) is a refusal (re-check of ``5d3ba13``, NOTE-A)."""
     Path(directory).mkdir(parents=True, exist_ok=True)
-    handle = open(Path(directory) / ".run.lock", "a+", encoding="utf-8")  # noqa: SIM115 - held for the command's lifetime
+    handle = open(Path(directory) / ".run.lock", "a+", encoding="utf-8")  # noqa: SIM115 - held for the phase's lifetime
     try:
         try:
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
-            raise PhaseError(f"another Experiment 102 command is running on this checkout (it holds {Path(directory) / '.run.lock'}); "
-                             "one command at a time") from error
+        except OSError as error:
+            raise PhaseError(f"another Experiment 102 command is running on this checkout, or {Path(directory) / '.run.lock'} cannot be "
+                             f"locked ({error}); one command at a time") from error
         yield
     finally:
         handle.close()  # closing the descriptor releases the lock
+
+
+def one_at_a_time(method: Callable[..., int]) -> Callable[..., int]:
+    """A phase method that holds the run lock itself, so a launcher that calls the method directly holds it too
+    (re-check of ``5d3ba13``, NOTE-A)."""
+    @functools.wraps(method)
+    def phase(self: Any, *args: Any, **kwargs: Any) -> int:
+        with exclusive(self.output_dir):
+            return method(self, *args, **kwargs)
+    return phase
 
 
 def _frame_from_entry(entry: Mapping[str, Any]) -> pm.Frame:
@@ -886,10 +898,14 @@ class Runner:
                     return dict(written[-1]), False
         return None, False
 
-    def _retrodiction_incident(self, info: Mapping[str, Any], entry: Mapping[str, Any], provenance: Mapping[str, Any] | None = None) -> None:
-        """A retrodiction attempt's file for an incident (written before the incident file and the state)."""
+    def _retrodiction_incident(self, info: Mapping[str, Any], entry: Mapping[str, Any], provenance: Mapping[str, Any] | None = None,
+                               earlier: Mapping[str, Any] | None = None) -> None:
+        """A retrodiction attempt's file for an incident (written before the incident file and the state). An earlier
+        verified file of the same run (a pass without its MD-1 record) keeps its fields — its summary and provenance —
+        under the incident (re-check of ``5d3ba13``, NOTE-B)."""
         fields = {key: info[key] for key in self.ATTEMPT_KEYS if key in info}
-        self.write_file("attempt", {"experiment": rt.EXPERIMENT, "kind": "a retrodiction attempt", **fields, "outcome": "incident",
+        kept = {key: value for key, value in (earlier or {}).items() if key not in ("content_sha256", "outcome", "error", "incident", "run")}
+        self.write_file("attempt", {"experiment": rt.EXPERIMENT, "kind": "a retrodiction attempt", **kept, **fields, "outcome": "incident",
                                     "error": f"{entry['type']}: {entry['message']}", "incident": dict(entry), "run": info.get("run"),
                                     **dict(provenance or {})}, filename=f"retrodiction-a{info['attempt']}.json")
 
@@ -931,8 +947,9 @@ class Runner:
                 block["attempts"] = list(block.get("attempts", [])) + [{**{k: v for k, v in info.items() if k not in ("at", "run")}, "outcome": "incident"}]
                 if phase == "retrodict":
                     written = self._verified(self.experiment_dir / f"retrodiction-a{info.get('attempt')}.json")
-                    if not (written and written.get("run") == info.get("run") and written.get("incident") == entry):  # kept when it verifies (NOTE-2)
-                        record = lambda incident, info=info: self._retrodiction_incident(info, incident)  # noqa: E731
+                    own = written if written and written.get("run") == info.get("run") else None
+                    if not (own and own.get("incident") == entry):  # kept when it verifies (NOTE-2); a pass keeps its fields (NOTE-B)
+                        record = lambda incident, info=info, own=own: self._retrodiction_incident(info, incident, earlier=own)  # noqa: E731
             elif phase == "calibrate":
                 block.setdefault("models", {})[info["model"]] = {"status": "incident", "revision": info["revision"], "commit": info["commit"],
                                                                  "kind": info["kind"]}
@@ -1028,13 +1045,14 @@ class Runner:
 
     # -- freeze ---------------------------------------------------------------
 
+    @one_at_a_time
     def freeze(self) -> int:
         path = self.file("confirmation")
         if path.exists():
             raise PhaseError(f"{FILES['confirmation']} already exists; the freeze never overwrites it")
         self.require_committed_code()
         state = self.load_state()
-        later = [phase for phase in state["phases"] if phase != "freeze"] + self.durable_records()
+        later = [phase for phase in state["phases"] if phase not in ("freeze", "report")] + self.durable_records()  # report: NOTE-D
         if later:
             raise PhaseError(f"C is never replaced after the freeze: later phases exist ({later[:4]})")
         human = self.committed("human_check")
@@ -1062,6 +1080,7 @@ class Runner:
 
     # -- contract -------------------------------------------------------------
 
+    @one_at_a_time
     def contract(self) -> int:
         payload = self.committed("confirmation")
         self.require_committed_code()
@@ -1497,6 +1516,7 @@ class Runner:
 
     # -- retrodict ------------------------------------------------------------
 
+    @one_at_a_time
     def retrodict(self, *, defect_review: str | None = None, revision_review: str | None = None) -> int:
         payload = self.committed("confirmation")
         self.committed("contract")
@@ -1603,6 +1623,7 @@ class Runner:
 
     # -- discover -------------------------------------------------------------
 
+    @one_at_a_time
     def discover(self) -> int:
         payload = self.committed("confirmation")
         md1_record = self.committed("md1")
@@ -1933,6 +1954,7 @@ class Runner:
 
     # -- calibrate ------------------------------------------------------------
 
+    @one_at_a_time
     def calibrate(self, *, models: Sequence[str] | None = None, fix_review: str | None = None) -> int:
         payload = self.committed("confirmation")
         contract = self.committed("contract")
@@ -2298,6 +2320,7 @@ class Runner:
                                    {name: vector(entry) for name, entry in record["covectors"].items()},
                                    {name: (int(entry["layer"]), vector(entry)) for name, entry in record["naive_reads"].items()})
 
+    @one_at_a_time
     def lock(self) -> int:
         payload = self.committed("confirmation")
         self.committed("contract")
@@ -2382,7 +2405,7 @@ class Runner:
                       f"- Margins and ε_noun: {(model['calibration'] or {}).get('margins')}; {model['epsilon_noun']}.",
                       f"- Arms per frame: {len(model['schedule'])}; S1 {len(model['manifests']['S1'])} keys, S2 {len(model['manifests']['S2'])} keys.",
                       f"- Tolerances: {model['tolerances']}."]
-        lines += ["", "Labels, thresholds and orders: design revision 5 §8 and plan revision 9 § Statistics, bound by the lock's digest.", ""]
+        lines += ["", "Labels, thresholds and orders: design revision 5 §8 and plan revision 10 § Statistics, bound by the lock's digest.", ""]
         return "\n".join(lines)
 
     def _check_lock(self, lock: Mapping[str, Any], *, error: type[Exception] = PhaseError) -> None:
@@ -2433,6 +2456,7 @@ class Runner:
 
     # -- stage 1 --------------------------------------------------------------
 
+    @one_at_a_time
     def stage1(self) -> int:
         lock = self.committed("lock")
         self._check_lock(lock)
@@ -2513,6 +2537,7 @@ class Runner:
 
     # -- confirm --------------------------------------------------------------
 
+    @one_at_a_time
     def confirm(self) -> int:
         lock = self.committed("lock")
         table = self.committed("stage1")
@@ -2794,6 +2819,7 @@ class Runner:
 
     # -- verify (the integrity review's entry point) ----------------------------
 
+    @one_at_a_time
     def verify(self, *, record: str = "discovery") -> int:
         """Re-derive a committed MD-1 record's numbers from its saved measurements and the weights alone, in this process,
         with no forward pass (design §9 G0; re-review A, NOTE B): exit 0 if every number reproduces bit for bit, else an
@@ -2853,6 +2879,7 @@ class Runner:
 
     # -- report ---------------------------------------------------------------
 
+    @one_at_a_time
     def report(self) -> int:
         """Render the report on every path (re-review B, NOTE a): every recorded incident and stop; after a completed
         confirm, every label recomputed from the saved measurements (G6; an incident on any difference), bound to the
@@ -2948,15 +2975,14 @@ def main(argv: Sequence[str] | None = None, runner: Runner | None = None) -> int
     parser.add_argument("--record", default="discovery", choices=("md1", "discovery"), help="verify: the record to re-derive")
     args = parser.parse_args(argv)
     runner = runner or Runner()
-    try:
-        with nullcontext() if args.phase == "validate" else exclusive(runner.output_dir):  # validate writes nothing
-            if args.phase == "verify":
-                return runner.verify(record=args.record)
-            if args.phase == "retrodict":
-                return runner.retrodict(defect_review=args.defect_review, revision_review=args.revision_review)
-            if args.phase == "calibrate":
-                return runner.calibrate(models=args.model, fix_review=args.fix_review)
-            return getattr(runner, args.phase)()
+    try:  # every phase but validate (which writes nothing) holds the run lock itself (one_at_a_time)
+        if args.phase == "verify":
+            return runner.verify(record=args.record)
+        if args.phase == "retrodict":
+            return runner.retrodict(defect_review=args.defect_review, revision_review=args.revision_review)
+        if args.phase == "calibrate":
+            return runner.calibrate(models=args.model, fix_review=args.fix_review)
+        return getattr(runner, args.phase)()
     except PhaseError as error:
         runner.log(f"refused: {error}")
         return 1

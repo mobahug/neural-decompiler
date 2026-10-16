@@ -3,8 +3,8 @@
 **Status (2026-10-15): implemented, not run.** No phase has run; no model has been loaded for 102 except in tests on
 fakes. Design [revision 5](../../docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md)
 (`6f22c20`, proposed, not decided: §14 awaits the user) and plan
-[revision 9](../../docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md) (`f7b8fbb`),
-after three AI plan reviews, three AI implementation reviews and five AI re-checks of the fixes
+[revision 10](../../docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md) (`dbc7364`),
+after three AI plan reviews, three AI implementation reviews and six AI re-checks of the fixes (the sixth passed)
 ([verbatim](../../docs/superpowers/plans/2026-10-15-experiment-102-implementation-reviews.md)). Every review cited is an
 AI review, not human validation; the human expert review recommended before the freeze has not taken place.
 
@@ -45,8 +45,9 @@ C004's Level-4 battery on 70M with 011's read, with MD-1's own 70M read as a pos
 
 Every attempt and incident also leaves a file here (`retrodiction-a<n>.json`, `incident-<phase>-<n>.json`); with any of
 them, the runner refuses to start from a missing `outputs/experiment-102/results.json`. Every phase that writes a record
-refuses uncommitted changes under `src/` or to `run.py`. Run one command at a time: every command but `validate` holds an
-exclusive lock on `outputs/experiment-102/.run.lock` while it runs, and a second command refuses. A run that dies (a kill,
+refuses uncommitted changes under `src/` or to `run.py`. Run one command at a time: every phase but `validate` holds an
+exclusive lock on `outputs/experiment-102/.run.lock` while it runs (a launcher calling a phase method holds it too), and
+a second command refuses. A run that dies (a kill,
 a power loss) is recovered by the next command: restored from what it recorded, or recorded as an incident.
 
 Before any phase: restore `outputs/experiment-020/results.json` from 023's committed archive (see

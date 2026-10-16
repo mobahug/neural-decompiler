@@ -1364,7 +1364,12 @@ def test_one_command_at_a_time(tmp_path: Path, outcome: dict[str, Any]) -> None:
         before = world.state()
         assert run.main(["report"], runner=runner) == 1
         assert "another Experiment 102 command is running" in world.messages[-1] and world.state() == before
+        with pytest.raises(rt.PhaseError, match="another Experiment 102 command"):
+            runner.report()  # a launcher calling the method holds the lock too (re-check of 5d3ba13, NOTE-A)
+        assert world.state() == before
     assert run.main(["report"], runner=runner) == 0  # the lock is released with its holder
+    with run.exclusive(world.root / "outputs/experiment-102"), pytest.raises(rt.PhaseError, match="another Experiment 102 command"):
+        runner.report()  # a nested call in the same process refuses as well
 
 
 def test_a_damaged_results_state_is_a_refusal_and_records_use_a_full_fsync(tmp_path: Path, outcome: dict[str, Any], monkeypatch: Any) -> None:
@@ -1395,3 +1400,31 @@ def test_a_damaged_results_state_is_a_refusal_and_records_use_a_full_fsync(tmp_p
     with pytest.raises(rt.PhaseError, match="unreadable"):
         runner.retrodict()
     assert run.main(["retrodict"], runner=runner) == 1
+
+
+
+# ---------------------------------------------------------------------------
+# The passing re-check of 5d3ba13 (2026-10-16): its NOTEs, settled in plan revision 10.
+
+
+def test_a_recovered_pass_without_its_md1_record_keeps_its_fields(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    """NOTE-B: the attempt file of a pass whose MD-1 record was never written becomes an incident, keeping its summary and
+    provenance under it."""
+    world = passing_world(tmp_path, outcome)
+    runner = through(world, "retrodict")
+    info = _mark_killed_retrodiction(world, runner, 2, "r2")
+    runner.write_file("attempt", {"experiment": rt.EXPERIMENT, "kind": "defect", **info, "outcome": "passed", "run": "r2",
+                                  "summary": {"stop": None, "layer": 1}, "protocol_commit": world.head(), "plan": dict(rt.PLAN)},
+                      filename="retrodiction-a2.json")
+    assert runner.report() == 0
+    attempt = json.loads(world.file("retrodiction-a2.json").read_text())
+    assert attempt["outcome"] == "incident" and attempt["incident"]["interrupted"] and attempt["run"] == "r2"
+    assert attempt["summary"] == {"stop": None, "layer": 1} and attempt["plan"] == rt.PLAN and attempt["protocol_commit"] == world.head()
+
+
+def test_a_report_before_the_freeze_does_not_block_it(tmp_path: Path, outcome: dict[str, Any]) -> None:
+    """NOTE-D: report may run before the freeze; the freeze still runs."""
+    world = passing_world(tmp_path, outcome)
+    runner = world.runner()
+    assert runner.report() == 0
+    assert runner.freeze() == 0
