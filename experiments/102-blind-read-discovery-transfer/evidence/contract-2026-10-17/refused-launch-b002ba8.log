@@ -1,0 +1,26 @@
+Traceback (most recent call last):
+  File "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/evidence/launch_102.py", line 268, in <module>
+    sys.exit(main(sys.argv[1:]))
+             ^^^^^^^^^^^^^^^^^^
+  File "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/evidence/launch_102.py", line 259, in main
+    code = runner_module.main(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/run.py", line 2985, in main
+    return getattr(runner, args.phase)()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/run.py", line 258, in phase
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/run.py", line 1106, in contract
+    model = self.load(config)
+            ^^^^^^^^^^^^^^^^^
+  File "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/run.py", line 984, in load
+    model = self.model_loader(config.spec)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/src/neural_decompiler/models.py", line 140, in load_model
+    model = loader(
+            ^^^^^^^
+  File "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/evidence/launch_102.py", line 160, in boot
+    raise PermissionError(f"the 102 launcher refuses a load of {model_id} in {self.phase} (allowed: {list(allowed)})")
+PermissionError: the 102 launcher refuses a load of EleutherAI/pythia-160m-deduped in contract (allowed: ['EleutherAI/pythia-160m'])
+exit 1

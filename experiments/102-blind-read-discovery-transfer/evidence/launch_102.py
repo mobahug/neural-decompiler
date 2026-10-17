@@ -51,9 +51,10 @@ RECORD_PATTERNS = ("confirmation-v1.json", "contract-v1.json", "md1-record.json"
                    "preregistration.md", "stage1-table.json", "confirm-result.json", "report.md", "retrodiction-a*.json", "calibration-*.json",
                    "incident-*.json")
 MODEL_PHASES = ("contract", "retrodict", "discover", "calibrate", "stage1", "confirm")
-P70, P160 = "EleutherAI/pythia-70m", "EleutherAI/pythia-160m"
-MODELS = {"validate": (), "freeze": (), "contract": (P160,), "retrodict": (P70,), "discover": (P160,), "calibrate": (P70, P160),
-          "lock": (P70, P160), "stage1": (P70, P160), "confirm": (P70, P160), "report": (P70, P160)}
+# The models each phase may load, by tag; the ids and revisions come from the pinned configurations (rt.P70, rt.P160)
+# once the hook is installed (a first launch with hand-written ids refused the pinned 160M, fail-closed).
+MODELS = {"validate": (), "freeze": (), "contract": ("p160",), "retrodict": ("p70",), "discover": ("p160",), "calibrate": ("p70", "p160"),
+          "lock": ("p70", "p160"), "stage1": ("p70", "p160"), "confirm": ("p70", "p160"), "report": ("p70", "p160")}
 THREADS = 4
 # Each filesystem audit event's path arguments and, for each, the argument holding its directory descriptor (a relative
 # path given with a dir_fd is relative to that directory, as in shutil.rmtree and tempfile's cleanup; 101's hook).
@@ -148,16 +149,17 @@ class Guard:
         except OSError:
             return raw
 
-    def guard_models(self, allowed: tuple[str, ...]) -> None:
+    def guard_models(self, allowed: dict[str, str]) -> None:
+        """Only the phase's models load, each at its pinned revision (``allowed``: model id to revision)."""
         from transformer_lens.model_bridge import TransformerBridge
 
         original = TransformerBridge.boot_transformers
         events = self.events
 
         def boot(model_id: str, *args: object, **kwargs: object) -> object:
-            events["model_loads"].append(model_id)
-            if model_id not in allowed:
-                raise PermissionError(f"the 102 launcher refuses a load of {model_id} in {self.phase} (allowed: {list(allowed)})")
+            events["model_loads"].append([model_id, kwargs.get("revision")])
+            if model_id not in allowed or kwargs.get("revision") != allowed[model_id]:
+                raise PermissionError(f"the 102 launcher refuses a load of {model_id}@{kwargs.get('revision')} in {self.phase} (allowed: {allowed})")
             return original(model_id, *args, **kwargs)
 
         TransformerBridge.boot_transformers = staticmethod(boot)  # type: ignore[method-assign]
@@ -225,9 +227,9 @@ def main(argv: list[str]) -> int:
         raise SystemExit(f"refused: unknown phase {phase!r}")
     if phase == "verify":
         record = argv[argv.index("--record") + 1] if "--record" in argv else "discovery"
-        allowed_models = (P70,) if record == "md1" else (P160,)
+        allowed_tags: tuple[str, ...] = ("p70",) if record == "md1" else ("p160",)
     else:
-        allowed_models = MODELS[phase]
+        allowed_tags = MODELS[phase]
     head = _head()
     run_dir = HERE / f"{phase}-{started[:10]}"
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -244,7 +246,11 @@ def main(argv: list[str]) -> int:
 
     import torch
 
+    from neural_decompiler import read_transfer as rt
+
     torch.set_num_threads(THREADS)
+    pinned = {"p70": rt.P70.spec, "p160": rt.P160.spec}
+    allowed_models = {pinned[tag].model_id: pinned[tag].revision for tag in allowed_tags}
     guard.guard_models(allowed_models)
     sys.path.insert(0, str(EXPERIMENT_DIR))
     import run as runner_module  # noqa: E402  (after the hook, the threads and the model guard)
@@ -253,7 +259,7 @@ def main(argv: list[str]) -> int:
               "launcher_sha256": _sha256(Path(__file__)), "run_py_sha256": _sha256(EXPERIMENT_DIR / "run.py"),
               "read_transfer_sha256": _sha256(ROOT / "src/neural_decompiler/read_transfer.py"),
               "python": platform.python_version(), "torch": torch.__version__, "torch_num_threads": torch.get_num_threads(),
-              "allowed_models": list(allowed_models)}
+              "allowed_models": allowed_models}
     code = None
     try:
         code = runner_module.main(argv)
