@@ -1,0 +1,3 @@
+Loading weights:   0%|          | 0/76 [00:00<?, ?it/s]Loading weights: 100%|██████████| 76/76 [00:00<00:00, 2831.90it/s]
+md1-record.json: every MD-1 number recomputes from outputs/experiment-102/measurements/retrodict-p70-a1.pt bit for bit
+exit 0
