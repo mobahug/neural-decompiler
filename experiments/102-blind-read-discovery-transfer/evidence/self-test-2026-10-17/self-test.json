@@ -30,7 +30,12 @@
    "allowed": false,
    "expected": false,
    "ok": true
+  },
+  "a temporary directory's dir_fd-relative cleanup": {
+   "allowed": true,
+   "expected": true,
+   "ok": true
   }
  },
- "at": "2026-10-17T06:48:29.420653Z"
+ "at": "2026-10-17T06:50:29.219289Z"
 }

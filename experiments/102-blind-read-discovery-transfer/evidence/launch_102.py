@@ -55,6 +55,11 @@ P70, P160 = "EleutherAI/pythia-70m", "EleutherAI/pythia-160m"
 MODELS = {"validate": (), "freeze": (), "contract": (P160,), "retrodict": (P70,), "discover": (P160,), "calibrate": (P70, P160),
           "lock": (P70, P160), "stage1": (P70, P160), "confirm": (P70, P160), "report": (P70, P160)}
 THREADS = 4
+# Each filesystem audit event's path arguments and, for each, the argument holding its directory descriptor (a relative
+# path given with a dir_fd is relative to that directory, as in shutil.rmtree and tempfile's cleanup; 101's hook).
+PATH_ARGS = {"os.remove": {0: 1}, "os.unlink": {0: 1}, "os.rmdir": {0: 1}, "shutil.rmtree": {0: 1}, "os.mkdir": {0: 2}, "os.chmod": {0: 2},
+             "os.symlink": {1: 2}, "os.rename": {0: 2, 1: 3}, "os.replace": {0: 2, 1: 3}, "os.link": {0: 2, 1: 3}, "os.truncate": {0: None},
+             "shutil.move": {0: None, 1: None}, "shutil.copyfile": {1: None}}
 
 
 def _sha256(path: Path) -> str:
@@ -104,9 +109,13 @@ class Guard:
             if not writing:
                 return
             texts = [self._resolve(args[0])]
-        elif event in ("os.remove", "os.unlink", "os.rename", "os.replace", "os.rmdir", "os.mkdir", "os.truncate", "os.chmod", "os.symlink",
-                       "os.link", "shutil.rmtree", "shutil.move", "shutil.copyfile"):
-            texts = [self._resolve(arg) for arg in args if isinstance(arg, (str, bytes, os.PathLike))]
+        elif event in PATH_ARGS:
+            texts = []
+            for index, fd_index in PATH_ARGS[event].items():
+                if index >= len(args) or not isinstance(args[index], (str, bytes, os.PathLike)):
+                    continue  # a descriptor (os.truncate on an open file) was checked when it was opened
+                descriptor = args[fd_index] if fd_index is not None and fd_index < len(args) else None
+                texts.append(self._resolve(args[index], descriptor if isinstance(descriptor, int) and not isinstance(descriptor, bool) else None))
         else:
             return
         inside = [text for text in texts if _in_repo(text)]
@@ -122,10 +131,18 @@ class Guard:
         raise PermissionError(f"the 102 launcher ({self.phase}) refuses {event} {inside}")
 
     @staticmethod
-    def _resolve(arg: object) -> str:
+    def _resolve(arg: object, dir_fd: int | None = None) -> str:
         raw = os.fsdecode(arg)  # type: ignore[arg-type]
         if not os.path.isabs(raw):
-            raw = os.path.join(os.getcwd(), raw)
+            base = os.getcwd()
+            if dir_fd is not None and dir_fd >= 0:
+                try:
+                    import fcntl
+
+                    base = fcntl.fcntl(dir_fd, fcntl.F_GETPATH, bytes(1024)).rstrip(b"\0").decode()
+                except (OSError, AttributeError, ValueError):
+                    return f"<unresolved dir_fd {dir_fd}>/{raw}"
+            raw = os.path.join(base, raw)
         try:
             return str(Path(raw).resolve())
         except OSError:
@@ -181,6 +198,15 @@ def self_test(run_dir: Path) -> int:
         except PermissionError:
             outcome = False
         results[relative] = {"allowed": outcome, "expected": expected, "ok": outcome == expected}
+    import tempfile
+
+    try:
+        with tempfile.TemporaryDirectory() as directory:  # rmtree removes by names relative to a directory descriptor
+            Path(directory, "probe-source").touch()
+        outcome = True
+    except PermissionError:
+        outcome = False
+    results["a temporary directory's dir_fd-relative cleanup"] = {"allowed": outcome, "expected": True, "ok": outcome}
     passed = all(result["ok"] for result in results.values())
     (run_dir / "self-test.json").write_text(json.dumps({"passed": passed, "results": results, "at": _utc()}, indent=1) + "\n", encoding="utf-8")
     print(json.dumps({"passed": passed, "results": results}, indent=1))

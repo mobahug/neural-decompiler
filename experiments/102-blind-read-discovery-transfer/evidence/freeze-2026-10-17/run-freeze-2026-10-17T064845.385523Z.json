@@ -1,0 +1,68 @@
+{
+ "experiment": "102",
+ "kind": "a guarded phase launch",
+ "phase": "freeze",
+ "argv": [
+  "freeze"
+ ],
+ "head": "b5703f1e76ee11906b243ba3ee4691610e01d2c8",
+ "started": "2026-10-17T06:48:45.385523Z",
+ "launcher_sha256": "a44b8d7c5b552f80ac1348370e0ede372d54aca558a9ad08135e1dcd3a428b0b",
+ "run_py_sha256": "f222e73a3e08593220e69dffe7a9ecdd6af4edd984c82b6aa6e577e3804e6740",
+ "read_transfer_sha256": "113cd9611550e56dd417c308ea430daa4b2bc9b7329ee610e03675ce77f0db73",
+ "python": "3.12.13",
+ "torch": "2.14.0",
+ "torch_num_threads": 4,
+ "allowed_models": [],
+ "finished": "2026-10-17T06:49:07.677875Z",
+ "exit_code": 0,
+ "model_loads": [],
+ "allowed_writes": [
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/.run.lock"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/.confirmation-v1.json.r41veilc.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/.confirmation-v1.json.r41veilc.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/confirmation-v1.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/.results.json.01wuelzu.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/.results.json.01wuelzu.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/results.json"
+   ]
+  ]
+ ],
+ "refused": [
+  [
+   "os.remove",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/probe-source"
+   ]
+  ],
+  [
+   "os.remove",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/probe-link"
+   ]
+  ]
+ ]
+}
