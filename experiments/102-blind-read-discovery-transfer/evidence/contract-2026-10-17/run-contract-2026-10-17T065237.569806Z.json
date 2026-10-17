@@ -1,0 +1,88 @@
+{
+ "experiment": "102",
+ "kind": "a guarded phase launch",
+ "phase": "contract",
+ "argv": [
+  "contract"
+ ],
+ "head": "50ff09c7ed263d9909cb1c9e0d62523ad1d3ed6b",
+ "started": "2026-10-17T06:52:37.569806Z",
+ "launcher_sha256": "2e181f6c93a393daff9015a3d4edc57780a55c571268c2b22215da58a5991e6e",
+ "run_py_sha256": "f222e73a3e08593220e69dffe7a9ecdd6af4edd984c82b6aa6e577e3804e6740",
+ "read_transfer_sha256": "113cd9611550e56dd417c308ea430daa4b2bc9b7329ee610e03675ce77f0db73",
+ "python": "3.12.13",
+ "torch": "2.14.0",
+ "torch_num_threads": 4,
+ "allowed_models": {
+  "EleutherAI/pythia-160m-deduped": "582159a2dfe3e712a8d47ae83dec95ae3bde8e7e"
+ },
+ "finished": "2026-10-17T06:53:12.526642Z",
+ "exit_code": 0,
+ "model_loads": [
+  [
+   "EleutherAI/pythia-160m-deduped",
+   "582159a2dfe3e712a8d47ae83dec95ae3bde8e7e"
+  ]
+ ],
+ "allowed_writes": [
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/.run.lock"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/.results.json.wj78nnyp.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/.results.json.wj78nnyp.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/results.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/.results.json.38_9smbb.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/.results.json.38_9smbb.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/results.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/.contract-v1.json.2rnm_bzn.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/.contract-v1.json.2rnm_bzn.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/contract-v1.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/.results.json.b5chq4qs.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/.results.json.b5chq4qs.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/results.json"
+   ]
+  ]
+ ],
+ "refused": []
+}
