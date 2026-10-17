@@ -36,7 +36,7 @@ import pytest
 
 # The experiment under development: the three-digit number whose runner test is ``current``; ``None`` while no
 # experiment is open. The environment variable NEURAL_DECOMPILER_CURRENT_EXPERIMENT overrides it.
-CURRENT_EXPERIMENT: str | None = "102"
+CURRENT_EXPERIMENT: str | None = "103"
 
 TIERS = ("A", "B", "C", "D", "all")
 KINDS = ("unit", "runner", "pythia_smoke")
@@ -62,7 +62,13 @@ PYTHIA_160M_REVISION = "582159a2dfe3e712a8d47ae83dec95ae3bde8e7e"
 BRIDGE_MODULE = "transformer_lens.model_bridge"
 
 
+PYTHIA_410M_REVISION = "c4fc8d586d62df497f1f9b69d66d3ca419992d3e"
+
+
 def refuse_160m(model_id: object, revision: object) -> None:
+    # Experiment 103: no test session ever loads Pythia-410M (its only task runs are 103's blind discovery and confirm).
+    if str(revision) == PYTHIA_410M_REVISION or "pythia-410m" in str(model_id).lower():
+        raise RuntimeError("refused: Pythia-410M never loads in a test session (Experiment 103's blind model)")
     if os.environ.get("NEURAL_DECOMPILER_RUN_160M_CONTRACT") == "1":
         return
     if str(revision) == PYTHIA_160M_REVISION or "pythia-160m" in str(model_id).lower():

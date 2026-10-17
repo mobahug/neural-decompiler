@@ -1,0 +1,41 @@
+{
+ "passed": true,
+ "results": {
+  "outputs/experiment-103/.self-test-probe": {
+   "allowed": true,
+   "expected": true,
+   "ok": true
+  },
+  "experiments/103-multi-stage-read-discovery/.md2-record.json.abc.part": {
+   "allowed": true,
+   "expected": true,
+   "ok": true
+  },
+  "experiments/103-multi-stage-read-discovery/evidence/self-test-2026-10-17/probe.txt": {
+   "allowed": true,
+   "expected": true,
+   "ok": true
+  },
+  "src/neural_decompiler/self_test_probe.py": {
+   "allowed": false,
+   "expected": false,
+   "ok": true
+  },
+  "experiments/103-multi-stage-read-discovery/stray.json": {
+   "allowed": false,
+   "expected": false,
+   "ok": true
+  },
+  "experiments/102-blind-read-discovery-transfer/probe.json": {
+   "allowed": false,
+   "expected": false,
+   "ok": true
+  },
+  "a temporary directory's dir_fd-relative cleanup": {
+   "allowed": true,
+   "expected": true,
+   "ok": true
+  }
+ },
+ "at": "2026-10-17T17:34:28.603514Z"
+}
