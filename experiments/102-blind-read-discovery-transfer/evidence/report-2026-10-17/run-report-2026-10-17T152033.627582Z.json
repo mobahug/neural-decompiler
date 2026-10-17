@@ -1,0 +1,58 @@
+{
+ "experiment": "102",
+ "kind": "a guarded phase launch",
+ "phase": "report",
+ "argv": [
+  "report"
+ ],
+ "head": "c06f96a37538d2aeac48e0cf8bfbf865c9ae09c3",
+ "started": "2026-10-17T15:20:33.627582Z",
+ "launcher_sha256": "da4addb54f097e2393ca4fdaf762cb4563121316ba83e99517f118c7d7811c72",
+ "run_py_sha256": "f222e73a3e08593220e69dffe7a9ecdd6af4edd984c82b6aa6e577e3804e6740",
+ "read_transfer_sha256": "113cd9611550e56dd417c308ea430daa4b2bc9b7329ee610e03675ce77f0db73",
+ "python": "3.12.13",
+ "torch": "2.14.0",
+ "torch_num_threads": 4,
+ "allowed_models": {
+  "EleutherAI/pythia-70m-deduped": "e93a9faa9c77e5d09219f6c868bfc7a1bd65593c",
+  "EleutherAI/pythia-160m-deduped": "582159a2dfe3e712a8d47ae83dec95ae3bde8e7e"
+ },
+ "finished": "2026-10-17T15:20:39.959183Z",
+ "exit_code": 0,
+ "model_loads": [],
+ "allowed_writes": [
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/.run.lock"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/.report.md.8p6n23o6.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/.report.md.8p6n23o6.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/102-blind-read-discovery-transfer/report.md"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/.results.json.jkjlhbr7.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/.results.json.jkjlhbr7.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-102/results.json"
+   ]
+  ]
+ ],
+ "refused": []
+}

@@ -1,12 +1,6 @@
 # Experiment 102: Does an Explicit Read-Discovery Procedure Transfer Blind to Pythia-160M?
 
-**Status (2026-10-15): implemented, not run.** No phase has run; no model has been loaded for 102 except in tests on
-fakes. Design [revision 5](../../docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md)
-(`6f22c20`, proposed, not decided: §14 awaits the user) and plan
-[revision 10](../../docs/superpowers/plans/2026-10-15-experiment-102-blind-read-discovery-transfer-plan.md) (`dbc7364`),
-after three AI plan reviews, three AI implementation reviews and six AI re-checks of the fixes (the sixth passed)
-([verbatim](../../docs/superpowers/plans/2026-10-15-experiment-102-implementation-reviews.md)). Every review cited is an
-AI review, not human validation; the human expert review recommended before the freeze has not taken place.
+**Status (2026-10-17): closed.** Every phase ran once under the user's authorization of 2026-10-17 ([`evidence/authorization-2026-10-17.md`](evidence/authorization-2026-10-17.md)). **160M verdict: `MD1_DISCOVERY_STOPPED_NOT_CONCENTRATED`** (H1 is answered negatively for MD-1 as frozen). The 70M retrodiction passed (MD-1 found L03.H04 blind), and the 70M battery on 36 fresh frames gave `READ_EFFECTS_ESTABLISHED`, magnitude, position, direction, B and H, but not PS or PT. See [`report.md`](report.md) and the [final report](evidence/final-report-2026-10-17.md). Design revision 5 (`6f22c20`) and plan revision 10 (`dbc7364`); every review is an AI review, not human validation, and no human expert review took place.
 
 102 tests whether MD-1, a fixed procedure that found 70M's read (C004's variable), finds a read in Pythia-160M on spent
 data alone, and whether that read passes the same causal battery on 36 fresh frames, with specificity controls and
