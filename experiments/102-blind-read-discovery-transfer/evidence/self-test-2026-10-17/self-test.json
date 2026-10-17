@@ -1,0 +1,36 @@
+{
+ "passed": true,
+ "results": {
+  "outputs/experiment-102/.self-test-probe": {
+   "allowed": true,
+   "expected": true,
+   "ok": true
+  },
+  "experiments/102-blind-read-discovery-transfer/.incident-x-9.json.abc.part": {
+   "allowed": true,
+   "expected": true,
+   "ok": true
+  },
+  "experiments/102-blind-read-discovery-transfer/evidence/self-test-2026-10-17/probe.txt": {
+   "allowed": true,
+   "expected": true,
+   "ok": true
+  },
+  "src/neural_decompiler/self_test_probe.py": {
+   "allowed": false,
+   "expected": false,
+   "ok": true
+  },
+  "experiments/102-blind-read-discovery-transfer/stray.json": {
+   "allowed": false,
+   "expected": false,
+   "ok": true
+  },
+  "experiments/101-read-component-intervention/probe.json": {
+   "allowed": false,
+   "expected": false,
+   "ok": true
+  }
+ },
+ "at": "2026-10-17T06:48:29.420653Z"
+}
