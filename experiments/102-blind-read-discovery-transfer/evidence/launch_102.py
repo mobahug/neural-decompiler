@@ -54,7 +54,8 @@ MODEL_PHASES = ("contract", "retrodict", "discover", "calibrate", "stage1", "con
 # The models each phase may load, by tag; the ids and revisions come from the pinned configurations (rt.P70, rt.P160)
 # once the hook is installed (a first launch with hand-written ids refused the pinned 160M, fail-closed).
 MODELS = {"validate": (), "freeze": (), "contract": ("p160",), "retrodict": ("p70",), "discover": ("p160",), "calibrate": ("p70", "p160"),
-          "lock": ("p70", "p160"), "stage1": ("p70", "p160"), "confirm": ("p70", "p160"), "report": ("p70", "p160")}
+          "lock": ("p70", "p160"), "stage1": ("p70", "p160"), "confirm": ("p70", "p160"), "report": ("p70", "p160"),
+          "verify": ()}  # verify: the record's own model (md1: p70; discovery: p160), set from --record below
 THREADS = 4
 # Each filesystem audit event's path arguments and, for each, the argument holding its directory descriptor (a relative
 # path given with a dir_fd is relative to that directory, as in shutil.rmtree and tempfile's cleanup; 101's hook).
