@@ -1,0 +1,3 @@
+Loading weights:   0%|          | 0/148 [00:00<?, ?it/s]Loading weights:  74%|███████▍  | 110/148 [00:00<00:00, 1074.66it/s]Loading weights: 100%|██████████| 148/148 [00:00<00:00, 1058.32it/s]
+the 160M discovery: stop (CONSUMPTION_NOT_CONCENTRATED); wrote discovery-160m.json; an integrity-only review follows; THE USER COMMITS IT
+exit 0

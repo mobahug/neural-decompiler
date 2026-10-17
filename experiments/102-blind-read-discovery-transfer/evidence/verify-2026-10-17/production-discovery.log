@@ -1,0 +1,3 @@
+Loading weights:   0%|          | 0/148 [00:00<?, ?it/s]Loading weights: 100%|██████████| 148/148 [00:00<00:00, 1560.70it/s]
+discovery-160m.json: every MD-1 number recomputes from outputs/experiment-102/measurements/discover-p160.pt bit for bit
+exit 0
