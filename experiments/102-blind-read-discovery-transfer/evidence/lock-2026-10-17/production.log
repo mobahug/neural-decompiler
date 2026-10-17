@@ -1,0 +1,3 @@
+Loading weights:   0%|          | 0/76 [00:00<?, ?it/s]Loading weights: 100%|██████████| 76/76 [00:00<00:00, 2704.69it/s]
+wrote preregistration-lock.json and preregistration.md for ['p70']; THE USER COMMITS BOTH before stage 1
+exit 0
