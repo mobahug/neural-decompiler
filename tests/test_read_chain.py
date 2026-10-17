@@ -1,4 +1,4 @@
-"""MD-2 and Experiment 103's statistics (design revision 2), tier A: the retrodictions on the committed 70M and 160M
+"""MD-2 and Experiment 103's statistics (design revision 3), tier A: the retrodictions on the committed 70M and 160M
 numbers, the stage rules, the comparison sets and the outcome table."""
 from __future__ import annotations
 
@@ -100,20 +100,22 @@ def test_decide_stops():
 def test_the_comparison_sets_on_160m():
     section = _section("discovery-160m.json")
     t = ("L03.H01", "L07.H07", "L11.H00")
-    sets = md2.comparison_sets(t, [3, 7, 11], attention=section["attention"], singleton_d1=section["singleton_d1"], dla=section["dla"], n_heads=12)
-    assert sets["multi_stage"] and sets["baselines"]["B-1L"] == ["L03.H01", "L03.H02", "L03.H06"]  # MD-1's committed prefix
+    stages = [(3, 0.420), (7, 0.291), (11, 0.148)]
+    sets = md2.comparison_sets(t, stages, attention=section["attention"], singleton_d1=section["singleton_d1"], dla=section["dla"], n_heads=12)
+    assert sets["multi_stage"] and sets["one_layer"] == 3  # the strongest stage layer is still L3 (S-C)
+    assert sets["baselines"]["B-1L"] == ["L03.H01", "L03.H02", "L03.H06"]  # MD-1's committed prefix
     assert sets["coincides"]["B-DLA"] and sets["coincides"]["B-TOP"]  # the review's finding: both equal T on 160M's D1
     assert sets["baselines"]["B-ATTN"] == ["L11.H00", "L11.H05", "L11.H10"]
     assert len(sets["random"]) == 10 and all(len(item) == 3 for item in sets["random"])
     for item in sets["random"]:
         assert [md1.label_parts(label)[0] for label in item] == [3, 7, 11] and not set(item) & set(t)
-    again = md2.comparison_sets(t, [3, 7, 11], attention=section["attention"], singleton_d1=section["singleton_d1"], dla=section["dla"], n_heads=12)
+    again = md2.comparison_sets(t, stages, attention=section["attention"], singleton_d1=section["singleton_d1"], dla=section["dla"], n_heads=12)
     assert again == sets  # the sampler is pinned
 
 
 def test_a_single_stage_read_has_no_one_layer_baseline():
     section = _section("md1-record.json")
-    sets = md2.comparison_sets(("L03.H04",), [3], attention=section["attention"], singleton_d1=section["singleton_d1"], dla=section["dla"], n_heads=8)
+    sets = md2.comparison_sets(("L03.H04",), [(3, 0.844)], attention=section["attention"], singleton_d1=section["singleton_d1"], dla=section["dla"], n_heads=8)
     assert not sets["multi_stage"] and "B-1L" not in sets["baselines"]
 
 
@@ -136,21 +138,44 @@ def test_carries_beats_and_holm():
 
 
 @pytest.mark.parametrize("kwargs, label", [
-    ({"gate_incident": True}, "NOT_EVALUABLE_GATE"),
+    ({"incident": True, "chain": None}, "NOT_EVALUABLE_INCIDENT"),
     ({"chain": md2.Chain(md2.STOP_BEHAVIOR, None, None, {})}, "NOT_EVALUABLE_BEHAVIOR"),
-    ({"chain": md2.Chain(md2.STOP_NO_COMPACT_READ, None, None, {})}, "MD2_STOPPED_NO_COMPACT_READ"),
-    ({"precondition_met": False}, "NOT_EVALUABLE_PRECONDITION"),
+    ({"chain": md2.Chain(md2.STOP_NO_COMPACT_READ, None, None, {}), "positive_control": "NOT_CARRIES"}, "MD2_STOPPED_NO_COMPACT_READ"),
+    ({"precondition_met": False, "positive_control": "NOT_CARRIES"}, "MD2_FOUND_CONFIRMATION_NOT_EVALUABLE"),
     ({"carries_label": "CARRIES_SUFFICIENCY_ONLY"}, "MD2_READ_NOT_CONFIRMED"),
     ({"beats_random": False}, "MD2_READ_NOT_SPECIFIC"),
     ({"multi_stage": False}, "SINGLE_STAGE_READ_TRANSFERS"),
     ({"beats_one_layer": False}, "MULTI_STAGE_NOT_BETTER_THAN_SINGLE_LAYER"),
     ({}, "MULTI_STAGE_READ_TRANSFERS"),
-    ({"positive_control_carries": False}, "MULTI_STAGE_READ_TRANSFERS_POSITIVE_CONTROL_FAILED"),
+    ({"positive_control": "NOT_CARRIES"}, "MULTI_STAGE_READ_TRANSFERS_POSITIVE_CONTROL_FAILED"),
+    ({"positive_control": "NOT_EVALUABLE"}, "MULTI_STAGE_READ_TRANSFERS_POSITIVE_CONTROL_NOT_EVALUABLE"),
+    ({"incident": True, "positive_control": "NOT_CARRIES"}, "NOT_EVALUABLE_INCIDENT"),  # the first matching row applies
 ])
-def test_the_outcome_table(kwargs, label):
-    base = {"chain": md2.Chain(None, ("L03.H01", "L07.H07"), 2, {}), "gate_incident": False, "precondition_met": True, "carries_label": "CARRIES",
-            "beats_random": True, "multi_stage": True, "beats_one_layer": True, "positive_control_carries": True}
+def test_the_ordered_outcome_table(kwargs, label):
+    base = {"incident": False, "chain": md2.Chain(None, ("L03.H01", "L07.H07"), 2, {}), "precondition_met": True, "carries_label": "CARRIES",
+            "beats_random": True, "multi_stage": True, "beats_one_layer": True, "positive_control": "CARRIES"}
     assert md2.answer_410(**{**base, **kwargs}) == label
+
+
+def test_the_second_pass_fills_a_stage_when_the_first_finds_nothing():
+    attention = {"L01.H00": 0.5, "L01.H01": 0.4, "L01.H02": 0.3}
+    singleton = {"L01.H00": 0.5, "L01.H01": 0.25, "L01.H02": 0.05}
+    r_c = {0: 1.0, 1: 0.95, 2: 0.05}  # one stage at L1 (Δ 0.9)
+    records = md2.stage_records(r_c, 3, attention, singleton, 3)
+    filled = md2.stage_records(r_c, 3, attention, singleton, 3, fill=True)
+    assert records[0]["heads"] == ["L01.H00"] and filled[0]["heads"] == ["L01.H00", "L01.H01", "L01.H02"]
+    first, second = ("L01.H00",), ("L01.H00", "L01.H01", "L01.H02")
+    chain = md2.decide(behavior_record={"passes": True}, r_c=r_c, n_layers=3, records=records, filled=filled,
+                       joint_d1={first: 0.5, second: 0.78}, joint_d2={second: 0.7})
+    assert chain.found and chain.read_set == second and chain.detail["pass"] == 2
+    stop = md2.decide(behavior_record={"passes": True}, r_c=r_c, n_layers=3, records=records, filled=filled,
+                      joint_d1={first: 0.5, second: 0.6}, joint_d2={})
+    assert stop.stop == md2.STOP_NO_COMPACT_READ
+
+
+def test_md1_would_accept_70m_layer_3_but_no_160m_layer():
+    assert md2.md1_accepts(_r_c(_section("md1-record.json")), 6, 3)
+    assert not any(md2.md1_accepts(_r_c(_section("discovery-160m.json")), 12, layer) for layer in range(12))
 
 
 def test_the_median_treats_weak_frames_as_worst():

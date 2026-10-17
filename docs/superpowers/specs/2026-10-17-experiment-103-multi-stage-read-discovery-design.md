@@ -1,8 +1,10 @@
 # Experiment 103 design: does a multi-depth read-discovery procedure transfer blind to Pythia-410M?
 
-**Design revision 2 (2026-10-17), proposed.**
+**Design revision 3 (2026-10-17), proposed.**
 - Revision 1 (`2e1a9bb`) had an independent AI design review: **NOT READY**, 2 BLOCKERs, 9 SHOULDs and 8 NOTEs. That
   review is verbatim in `2026-10-17-experiment-103-design-reviews.md`; revision 2 applies all of it (§11).
+- Revision 2 (`d69fbab`) had a focused AI re-check: **READY WITH CHANGES**, 0 BLOCKERs, 6 SHOULDs and 7 NOTEs (verbatim in
+  the same file). Revision 3 applies all of it (§12).
 - Every review of this design is an AI review (Claude), not human validation.
 - Authorization: `experiments/103-multi-stage-read-discovery/evidence/authorization-2026-10-17.md`. It covers the download
   of Pythia-410M-deduped and autonomous phases once the design is reviewed and implemented. The human linguistic check
@@ -41,7 +43,8 @@ read-discovery recipe, not the model's algorithm; no claim of composition betwee
 - **H4 (the positive control).** 70M's `T₇₀`, which must be {L03.H04}, meets `CARRIES` on C₃.
 - **Predictions (no force).**
   - H3: `rec` ≈ 0.81, with an install share of ≈ 0.92 and a block share of ≈ 0.70 (160M's D).
-  - H4: `rec` ≈ 0.83, with an install share of ≈ 0.86 and a block share of ≈ 0.80 (70M's D; minimum `rec` 0.75).
+  - H4: `rec` ≈ 0.83, with an install share of ≈ 0.86 and a block share of ≈ 0.80, and a minimum `rec` of 0.75. These
+    come from 70M's D, computed from the archived `retrodict-p70-a1.pt` (sha256 `c9ff9105…`, bound by `md1-record.json`).
   - H2: none, since 410M is blind.
 
 ## 3. Data
@@ -54,10 +57,12 @@ read-discovery recipe, not the model's algorithm; no claim of composition betwee
 - **D (discovery).** 102's 36 D frames (coordinated-adjective; the 18/18 split by `md1.split_d`).
   - D is spent for 70M and 160M.
   - D has never been executed by 410M. MD-2's design used 160M's results on D and never 410M's.
-- **C₃ (confirmation).** 36 frames, chosen in order and without any model:
-  - 102's 7 kept, unflagged reserve frames (100, 101, 105, 107, 109, 110, 112), never executed (design 102 §15 reserves
-    them "for a later replication");
-  - then the first 29 kept, eligible new candidates, numbered 113 onward.
+- **C₃ (confirmation).** 36 frames, chosen in order and without any model (revision 3, S-E):
+  - first, those of 102's 7 kept, unflagged reserve frames (100, 101, 105, 107, 109, 110, 112) that are kept in 103's
+    check too and fresh under G7, in number order (they were never executed; design 102 §15 reserves them "for a
+    later replication");
+  - then the new candidates kept in 103's check, eligible and fresh, in number order (113 onward), until C₃ holds 36;
+  - otherwise the shortfall rule applies: the freeze stops before anything is written.
 - **The new candidates.**
   - 53 are written, to 102 §15's rules:
     - the template is "A and B <verb> {cue} <adjective>";
@@ -65,12 +70,13 @@ read-discovery recipe, not the model's algorithm; no claim of composition betwee
     - the verb is concrete, with a plural object;
     - the adjective is a single attributive token used by no earlier candidate nor by any D frame;
     - they pass 101's tokenizer eligibility rules (`ri.candidate_status`, continuing 102's taken map).
-  - Excluded verbs: reciprocal-capable ones (met, hugged, chased, told, visited, greeted, kissed, groomed, hosted), and
-    money, duration or outcome verbs (spent, saved, wasted, won, lost).
+  - Excluded verbs (a closed list): met, hugged, chased, told, visited, greeted, kissed, groomed, hosted, and the money,
+    duration or outcome verbs spent, saved, wasted, won and lost. Any other verb that can take "one another" with an
+    animate object (comforted, scolded, questioned, followed, …) carries an advisory AI flag for the human check.
   - 102's shortfall rule applies: a freeze shortfall stops before anything is written.
 - **The human linguistic check.** In one pass, covering the 7 reserve frames and the 53 candidates (60 rows), the user
-  marks each row `keep` or `flag`, with AI flags as advisory notes (O4's form). The check is committed before the freeze.
-  The freeze binds 102's check by sha256 as well (`human-linguistic-check.json`).
+  marks each row `keep` or `flag`, with AI flags as advisory notes (O4's form). A decision is recorded per row. The check
+  is committed before the freeze. The freeze binds 102's check by sha256 as well (`human-linguistic-check.json`).
 - **Freshness (G7).** No C₃ token sequence may appear among:
   - the ledgers of 005–025, 101 and 102 (102's stage 1 and confirm included);
   - 102's post-closure diagnostic (432 D runs, D sequences only);
@@ -98,9 +104,10 @@ MD-2 keeps MD-1's measurements and decisions. It differs in four places:
 4. **A stage's heads.**
    - Candidates are the stage layer's heads whose median attention from the target to the cue over D1 (MD-1's
      `attention`) is ≥ 0.1, ranked by singleton recovery `s_h` on D1, with ties in canonical head order.
-   - Heads are added in that order while their summed `s_h` is below `0.5·Δ_l`, up to 3 heads.
+   - Heads are added in that order while their summed `s_h` is below `0.5·Δ_l`, up to 3 heads. A later candidate is
+     added only if its `s_h > 0`; the first one that is not ends the stage (revision 3, S-F).
    - A stage whose top candidate has `s_h ≤ 0`, or that has no candidate, is skipped and recorded; it counts toward
-     nothing.
+     nothing. If every stage is skipped, stop `NO_STAGE`.
    - On spent data, every stage's top head already covers at least 0.70 of its drop, so every stage there has one head
      and the retrodictions are unchanged.
 5. **Greedy selection on D1, replication on D2** (MD-1's logic).
@@ -108,9 +115,14 @@ MD-2 keeps MD-1's measurements and decisions. It differs in four places:
      exceed 8 heads ends the path.
    - Each `T_j` gets one joint round on all of D: install and block at `p_t`, every head of `T_j` at once, with 1-head
      sets patched the same way.
-   - `j*` is the first `j` with joint recovery ≥ 0.70 on D1. If there is none, stop `NO_COMPACT_READ`.
-   - `T = T_{j*}` then needs joint recovery ≥ 0.60 on D2; otherwise stop `NOT_REPLICATED`, as MD-1 does.
-   - **The greedy curve** is measured to min(6, stages) whatever the stop, for the report.
+   - `j*` is the first `j` with joint recovery ≥ 0.70 on D1.
+   - **A second pass** (revision 3, S-D, so that MD-2 contains MD-1 within a stage) runs only if the first finds no
+     `j*`. Each stage is filled to its top 3 candidates with `s_h > 0`, whatever their coverage, and the greedy path
+     and its joint rounds are repeated. If the second pass also finds no `j*`, stop `NO_COMPACT_READ`.
+   - `T = T_{j*}` (of the pass that found it) then needs joint recovery ≥ 0.60 on D2; otherwise stop
+     `NOT_REPLICATED`, as MD-1 does.
+   - **The greedy curve** is measured to min(6, non-skipped stages) whatever the stop, for the report. MD-1's own 2- and
+     3-head prefixes on the largest stage are measured too (no force: they give a `NO_COMPACT_READ` its context).
 6. **Execution.**
    - Round 0: the plain runs (ref/two, and three/many for the report).
    - Round 1: the profile patches at `p_c` and `p_t` for every layer and both directions on all of D, and every head's
@@ -123,8 +135,8 @@ MD-2 keeps MD-1's measurements and decisions. It differs in four places:
      - each stage's candidates, attention, `s_h` and coverage `Σs_h/Δ_l`;
      - the greedy curve;
      - the tables for all 384 heads;
-     - the robustness map: stage floor 0.03/0.10, attention 0/0.2, joint ±0.1 and caps 4/8. Its cells that need
-       unmeasured joints report their stage sets only.
+     - the robustness map: stage floor 0.03/0.10, attention 0/0.2, coverage 0.3/0.7, joint ±0.1, and a stage cap of
+       4/8 with the head cap at 8 (N-c). Its cells that need unmeasured joints report their stage sets only.
 7. **Retrodiction, a precondition, on spent D.**
    - Rounds 0 and 1 come from 102's committed measurement files (bound by the sha256 the committed records hold:
      `retrodict-p70-a1.pt`, `discover-p160.pt`). They are a superset of MD-2's rounds 0 and 1, since D2's singletons
@@ -132,8 +144,11 @@ MD-2 keeps MD-1's measurements and decisions. It differs in four places:
    - Only the greedy joint rounds run new.
    - **70M** must return `T₇₀ = {L03.H04}`; otherwise stop `MD2_RETRODICTION_FAILED`, and 103 ends.
    - **160M** must return `{L03.H01, L07.H07, L11.H00}`. This was computed by hand from the committed numbers: j = 2
-     reaches 0.696 on D1, then j = 3 reaches 0.814 on D1 and 0.811 on D2. MD-2 is deterministic on committed data, so a
-     different output is a code defect: an incident, not a result.
+     reaches 0.696 on D1, then j = 3 reaches 0.814 on D1 and 0.811 on D2.
+   - **The re-measured joints must match** (revision 3, N-d). The new joint rounds repeat patches already measured:
+     160M's `T_1`–`T_4` in 102's post-closure diagnostic (D1 0.3386, 0.6963, 0.8136, 0.8900), and 70M's `T_1` in its
+     committed singleton. Each must match within 1e-9. A mismatch, or a different output, is a code defect: an
+     incident, not a result. A second unexplained mismatch ends 103 with no 410M answer.
    - The 160M check is consistency, not a test, since MD-2 was written after 160M.
 
 ## 5. Phases, run policy and authorizations
@@ -152,6 +167,8 @@ MD-2 keeps MD-1's measurements and decisions. It differs in four places:
 **Run policy** (102's rules unless stated).
 - An interrupted run, or an incident after a ledger, is an incident; `discover` is never re-run.
 - A 410M stop or incident ends only the 410M part. H3 and H4 still run (102's O3), and the 410M outcome is §6.7's.
+- An incident in `lock` or `confirm` voids the labels of every model whose runs it touches (102 §9): a model's labels
+  stand only if all of its own runs completed without an incident. `MD2_RETRODICTION_FAILED` ends 103 with no 410M answer.
 - A code defect found before `discover` is fixed with a reviewed defect re-run of `retrodict` (102 §4.4). A change to
   MD-2's rules is a new protocol version, never a re-run.
 - MD-2's code digest and every rule of §6 are committed (the MD-2 record) before `discover`.
@@ -179,19 +196,22 @@ MD-2 keeps MD-1's measurements and decisions. It differs in four places:
    - median `blk_f(T)` ≥ 0.50.
 
    When the `rec` criteria pass but one share's median is below 0.50, the label is `CARRIES_SUFFICIENCY_ONLY` or
-   `CARRIES_NECESSITY_ONLY`, which counts as not carrying. Every label reports both shares.
+   `CARRIES_NECESSITY_ONLY`, which counts as not carrying. When both are below 0.50, or the `rec` criteria fail, it is
+   `NOT_CARRIES`. Every label reports both shares.
 3. **Comparisons** (paired over frames). `T` beats a set `X` when the number of frames with `rec_f(T) − rec_f(X) > 0.10`
    gives a one-sided binomial (sign) p ≤ α after Holm. Ties, zero differences and weak frames are losses. The sets:
    - **R (`BEATS_RANDOM_SAME_LAYER`):** 10 layer-matched random sets.
      - For each head of `T`, in canonical order, draw one other head of the same layer, uniformly, from that layer's
-       heads with attention ≥ 0.1 that are not in `T` (from all its other heads if there are none). Draws are without
+       heads with attention ≥ 0.1 that are not in `T` and not yet drawn for this set. When that pool is empty for a
+       draw, use all the layer's other heads not in `T` and not yet drawn (revision 3, S-F). Draws are without
        replacement within a set; the sets may repeat.
      - The generator is `torch.Generator().manual_seed(20261017)`, drawn set by set in that order.
      - `rec_f(X)` is the median over the 10 sets in each frame; each set is reported.
-   - **B-1L (`BEATS_1L`, only when T has ≥ 2 stages):** the top |T| heads, by D1 singleton among heads with attention ≥
-     0.1, of `T`'s first stage layer (the largest drop), filled from that layer's other heads by D1 singleton if there
-     are too few.
-     - It shares `T`'s first head, so the test pits the later stages' heads against same-layer heads of equal number.
+   - **B-1L (`BEATS_1L`, only when T has ≥ 2 stages):** among `T`'s stage layers, the layer whose top |T| heads have the
+     largest summed D1 singleton (revision 3, S-C), ties to the larger drop. Its set is the top |T| heads by D1 singleton
+     among heads with attention ≥ 0.1, filled from the layer's other heads by D1 singleton, ties in canonical order.
+     - So a weak first stage cannot win `BEATS_1L` for `T`. On 160M the layer is still L3 (Σs 0.343, against L7 0.214
+       and L11 0.159).
      - With one stage, `B-1L = T`: `COINCIDES`, and the read is single-stage (§6.7).
      - MD-1's own 3-head prefix there is reported descriptively.
    - **B-DLA, B-ATTN, B-TOP:** the |T| heads with the largest D1 median of, respectively:
@@ -201,38 +221,57 @@ MD-2 keeps MD-1's measurements and decisions. It differs in four places:
 
      Ties go in canonical head order. A baseline equal to `T` as a set is `COINCIDES`: untested, and meaning the stage
      logic agrees with the ranking. A partial overlap is tested as is. Each outcome is reported beside the answer.
-4. **Error control.** Per model, Holm at one-sided α = 0.025 (102's level) over that model's evaluable comparisons (R,
-   B-1L, B-DLA, B-ATTN, B-TOP, without COINCIDES), tested only after `CARRIES` passes (gatekeeping). The three models are
+4. **Error control.** Per model, after `CARRIES` passes (gatekeeping), Holm at one-sided α = 0.025 (102's level)
+   within two families:
+   - **the decisive family:** R, and B-1L when it is evaluable;
+   - **the baseline family:** B-DLA, B-ATTN and B-TOP, without COINCIDES. It is reported beside the answer, with no
+     force (revision 3, N-a).
+
+   The counts at n = 36: 25 frames for m = 1; 26 and 25 for m = 2; 26, 26 and 25 for m = 3. The three models are
    separate families; a claim across models is an intersection.
 5. **Precondition.** Per model, at least 30 of C₃'s 36 frames are non-weak; otherwise `PRECONDITION_FAILED`, and that
    model's labels are not evaluable.
 6. **Reported, with no force.**
    - Frame-bootstrap 95 % intervals for every median (10,000 resamples; seed 20261017, passed explicitly).
+   - For a single-stage `T`: whether MD-1's own rule (Δ ≥ 0.5 and R_c ≥ 0.7) would have accepted that layer (N-e).
    - For each multi-stage `T`, leave-one-stage-out (`T` minus each stage).
    - `rec_f(T)` against all heads of `T`'s layers.
    - The 3-head B-1L.
    - Each random set.
-7. **Outcomes** (the 410M answer, with H3 and H4 beside it).
+7. **Outcomes.** For the 410M answer, **the first matching row applies**, in this order (revision 3, S-A):
 
-| condition | the 410M answer |
-|---|---|
-| MD-2 stops `BEHAVIOR_ABSENT` or `PROFILE_UNDEFINED`; 410M's C₃ `PRECONDITION_FAILED`; or a G0/G2/G3/G7 incident in a 410M phase | `NOT_EVALUABLE_<BEHAVIOR|PRECONDITION|GATE>`: says nothing about MD-2 |
-| MD-2 stops `NO_STAGE`, `NO_COMPACT_READ` or `NOT_REPLICATED` | `MD2_STOPPED_<reason>`: H1 answered negatively for MD-2 as frozen |
-| `T₄₁₀` found, not `CARRIES` (or carries one way only) | `MD2_READ_NOT_CONFIRMED` |
-| `T₄₁₀` found and `CARRIES`, but not `BEATS_RANDOM_SAME_LAYER` | `MD2_READ_NOT_SPECIFIC` |
-| one stage, `CARRIES` and `BEATS_RANDOM_SAME_LAYER` | `SINGLE_STAGE_READ_TRANSFERS` |
-| ≥ 2 stages, `CARRIES`, `BEATS_RANDOM_SAME_LAYER`, not `BEATS_1L` | `MULTI_STAGE_NOT_BETTER_THAN_SINGLE_LAYER` |
-| ≥ 2 stages, `CARRIES`, `BEATS_RANDOM_SAME_LAYER` and `BEATS_1L` | `MULTI_STAGE_READ_TRANSFERS` |
+| # | condition | the 410M answer | what it answers |
+|---|---|---|---|
+| 1 | any incident in a 410M phase (`contract`, `discover`, or 410M's runs in `lock`/`confirm`), including the gates G0/G2/G3/G7 and an interrupted run | `NOT_EVALUABLE_INCIDENT` | nothing about MD-2 |
+| 2 | MD-2 stops `BEHAVIOR_ABSENT` or `PROFILE_UNDEFINED` | `NOT_EVALUABLE_BEHAVIOR` | nothing about MD-2 |
+| 3 | MD-2 stops `NO_STAGE`, `NO_COMPACT_READ` or `NOT_REPLICATED` | `MD2_STOPPED_<reason>` | H1 negatively, for MD-2 as frozen |
+| 4 | `T₄₁₀` found; 410M's C₃ `PRECONDITION_FAILED` | `MD2_FOUND_CONFIRMATION_NOT_EVALUABLE` | H1 positively; nothing about H2 |
+| 5 | `T₄₁₀` found; not `CARRIES` (or one way only) | `MD2_READ_NOT_CONFIRMED` | H1 positively; H2 negatively |
+| 6 | `T₄₁₀` found and `CARRIES`; not `BEATS_RANDOM_SAME_LAYER` | `MD2_READ_NOT_SPECIFIC` | H1 positively; H2 negatively (specificity) |
+| 7 | one stage; `CARRIES` and `BEATS_RANDOM_SAME_LAYER` | `SINGLE_STAGE_READ_TRANSFERS` | H1 and H2 positively, for a single depth (N-e: it rests on `CARRIES` and R) |
+| 8 | ≥ 2 stages; `CARRIES` and `BEATS_RANDOM_SAME_LAYER`; not `BEATS_1L` | `MULTI_STAGE_NOT_BETTER_THAN_SINGLE_LAYER` | H1 positively; the later stages add nothing testable |
+| 9 | ≥ 2 stages; `CARRIES`, `BEATS_RANDOM_SAME_LAYER` and `BEATS_1L` | `MULTI_STAGE_READ_TRANSFERS` | H1 and H2 positively, across depths |
 
-   - Every answer carries the suffix `_POSITIVE_CONTROL_FAILED` unless H4 (`T₇₀`) is `CARRIES`.
-   - The baselines' outcomes (B-DLA, B-ATTN, B-TOP) are appended.
-   - No label says that a head has no causal role.
+   - **103 ends with no 410M answer** if the retrodiction fails (`MD2_RETRODICTION_FAILED`) or a second retrodiction
+     mismatch is unexplained (§4.7).
+   - **The positive-control suffix** (revision 3, S-B) applies only to rows 5–9 and to H3:
+     - `_POSITIVE_CONTROL_FAILED` when H4 is evaluable and not `CARRIES`;
+     - `_POSITIVE_CONTROL_NOT_EVALUABLE` when H4 is not evaluable (70M's C₃ precondition, or an incident in 70M's runs).
+     - Either suffix reads, as in 102 §8.5: the answer cannot be read as a statement about MD-2's chain test.
+   - **H3 and H4 take rows 4–9 per model.** H4 needs `CARRIES` only; its label is `T70_CARRIES`, `T70_NOT_CARRIES` or
+     `NOT_EVALUABLE_<reason>`. H3's label is the matching row's, with `T160` in place of `MD2`.
+   - The baseline family's outcomes (B-DLA, B-ATTN and B-TOP: `BEATS`, `NOT_BEATS` or `COINCIDES`) are appended to every
+     answer from row 4 on.
+   - No label says that a head has no causal role. "Read" means a head that attends from the target to the cue; that is
+     correlational evidence of reading, and there is no position test (N-f).
 
 ## 7. Power (stated before any outcome)
 
 - **160M on D.** `rec_f(T₁₆₀)` has a median of 0.81, a minimum of 0.69, and is ≥ 0.50 in 36 of 36 frames; its per-frame
-  SD is about 0.05–0.08. If the effect generalizes to C₃ as it did for 70M in 102, H3's `CARRIES` is very likely. Its
-  comparison with B-1L had `T₁₆₀ − T₂` ≥ 0 in 36/36 frames on D, with a median of 0.142.
+  SD is about 0.05–0.08. If the effect generalizes to C₃ as it did for 70M in 102, H3's `CARRIES` is very likely.
+  - B-1L on 160M is {L03.H01, L03.H02, L03.H06}, with a joint of about 0.35 on D. That is a gap of about 0.46 in medians
+    from `T₁₆₀`, so `BEATS_1L` is likely.
+  - The leave-last-stage-out set `T₂` is reported only: `T₁₆₀ − T₂ > 0.10` in 32 of 36 frames on D.
 - **410M is blind.** MD-2 stops at the first `T` with D1 ≥ 0.70, so a `T₄₁₀` that barely passes on D has roughly even odds
   of `CARRIES` on C₃ (an estimate). `CARRIES` (0.60) is laxer than MD-2's own stop.
 
@@ -255,6 +294,10 @@ MD-2 keeps MD-1's measurements and decisions. It differs in four places:
 - **`T₁₆₀` comes from a procedure written after 160M's data,** so H3 replicates a post hoc finding on fresh frames; it is
   not a blind discovery. H3 tests the 3-head set, not the four-head set of the diagnostic.
 - **No negative-control checkpoint,** which 102 §11 proposed.
+- **The half-coverage rule can leave part of a drop behind.** A stage covered 0.5–0.7 by its heads leaves a third to a
+  half of its drop, and consumption spread below the 0.05 floor is not staged. The second pass and the robustness map
+  expose this but do not remove it (S-D).
+- **"Read" is correlational.** It rests on attention from the target to the cue, with no position test (N-f).
 - **One template, one behavior, one model family.**
 
 ## 10. Decisions taken under the user's delegation
@@ -271,7 +314,7 @@ These are design choices made under "do your thing"; the user may change any bef
 | review finding | change |
 |---|---|
 | B1: the answer label | §6.7's outcome table: a single-stage outcome; not-evaluable outcomes; the positive-control suffix |
-| B2: B-1L | size-matched (top |T| of the first stage layer, sharing T's first head); COINCIDES only for a single stage |
+| B2: B-1L | size-matched (top \|T\| of a stage layer); COINCIDES only for a single stage |
 | S1: determinism | ties, skipped stages, `s_h ≤ 0`, caps, undefined profile; joint rounds on all of D; MD-1's D1/D2 logic (`NOT_REPLICATED`) |
 | S2: one head per stage | up to 3 heads per stage by half-coverage; retrodictions unchanged |
 | S3: necessity | both shares reported; `CARRIES` needs both ≥ 0.50 |
@@ -282,3 +325,21 @@ These are design choices made under "do your thing"; the user may change any bef
 | S8: run policy | §5's policy: H3/H4 after a 410M stop, no re-run of `discover`, defect vs revision, a 160M mismatch as an incident, MD-2 committed before `discover` |
 | S9: reporting | the discovery record's tables, the greedy curve, the robustness map; leave-one-stage-out on C₃; predictions |
 | N1–N8 | the reserve frames in the check; widened verb exclusions and D's adjectives; G7 sources; the archives bound by sha256; "keeps MD-1's measurements" restated; 70M's second stage; the authorship mitigations; intersections and no negative control as limits |
+
+## 12. Changes in revision 3
+
+| re-check finding | change |
+|---|---|
+| S-A: the outcome table | ordered rows (the first match applies); incidents (`NOT_EVALUABLE_INCIDENT`); a found read with a failed precondition; H3 and H4 labels; "what it answers"; voiding by model; the retrodiction-failure end |
+| S-B: the suffix | rows 5–9 and H3 only; `_POSITIVE_CONTROL_NOT_EVALUABLE` |
+| S-C: B-1L's layer | T's stage layer with the largest summed top-\|T\| singletons, ties to the larger drop |
+| S-D: superset of MD-1 within a stage | a second pass filling stages to 3 positive heads when the first finds no `j*`; MD-1's prefixes measured for context; the limit stated |
+| S-E: C₃'s fill rule | reserve frames kept in both checks and fresh, then new candidates in number order; per-row decisions; the closed verb list and advisory reciprocal flags |
+| S-F: the code's choices | `s_h > 0` for added heads; all stages skipped → `NO_STAGE`; non-skipped stages counted; the R fallback; canonical ties in the fill; both shares short → `NOT_CARRIES` |
+| N-a | B-1L cited correctly in §7; Holm counts; a separate no-force baseline family |
+| N-b | H4's predicted shares sourced to the archived 70M file |
+| N-c | robustness map: coverage 0.3/0.7 and an unambiguous cap |
+| N-d | re-measured joints must match the committed ones within 1e-9 |
+| N-e | single-stage outcomes noted as resting on CARRIES and R; MD-1's rule on that layer reported |
+| N-f | "read" stated as correlational |
+| N-g | table pipes escaped |

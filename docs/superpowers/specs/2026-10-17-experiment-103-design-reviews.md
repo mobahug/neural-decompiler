@@ -108,3 +108,109 @@ Every review here is an AI review (Claude), not human validation.
 - **7 or more stages, or 2 heads in a stage:** MD-2 stops with `NO_COMPACT_CHAIN`, or loses to B-1L. S2 and S9 expose the cause.
 - **One concentrated layer:** MD-2 does not reduce to MD-1. If one head suffices, the label is `SINGLE_STAGE` (B1). If 2–3 heads are needed, B-1L of equal size wins, which is the correct negative.
 - **§9's decisions:** (1) see S1 and S2; (2) fine, with S3 and S7; (3) fine, with N1; (4) see B2, S5 and S6; (5) fine (N3).
+
+## Re-check of revision 2 (`d69fbab`, 2026-10-17): READY WITH CHANGES, 0 BLOCKERs, 6 SHOULDs, 7 NOTEs; source sha256 `2dc4a8372d4700853fec4a3e650896a045a48c25755c6474784f7398d75a1317` (verbatim)
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+# Experiment 103 design, revision 2: focused re-check (2026-10-17)
+
+- **Reviewed:** the design at `d69fbab` (284 lines, unchanged at `HEAD`), against the review of revision 1 (verbatim in `…-103-design-reviews.md`).
+- **Read:** 102's design §4.4, §8.5–8.6, §9 and §15; `md1-record.json`, `discovery-160m.json`, `chain_diagnostic.json`, `confirmation-v1.json`, `human-linguistic-check.json`; `read_discovery.py`; `run.py` (`_md1_tables`, `_dla`). Also the MD-2 code that landed during this review (`be54ad6`, `read_chain.py` and its tests), only to see how the open points were resolved.
+- **Ran:** read-only Python on the committed JSON (`scripts/md2_rev2.py`, `scripts/b1l_layers.py`). No model was loaded, no experiment script or test ran, and nothing was written in the repository.
+
+## Verdict: READY WITH CHANGES (0 blockers, 6 SHOULDs, 7 notes)
+
+- **Fixed.** Both blockers are resolved: the outcome table has a single-stage row, not-evaluable rows and a positive-control suffix, and B-1L is size-matched. Of the 17 other findings, 13 are resolved and 4 partly.
+- **Retrodictions.** They hold under the revised steps 3–5 (below). The half-coverage rule gives one head per stage in both models.
+- **What remains is text:** the outcome table's order and the incidents it misses; the suffix's scope; B-1L's layer; C₃'s fill rule; and rules the code had to invent.
+- **The user's call:** S-D (MD-2 is still not a superset of MD-1 within a stage).
+
+## The revised MD-2 on the committed numbers
+
+- **70M.** Stages: L3 (Δ 0.844) and L5 (0.133); every other drop is ≤ 0.018.
+  - Coverage: L03.H04 has 0.829 against the 0.422 needed (0.98 of its drop); L05.H07 has 0.119 against 0.066 (0.90). j = 1 gives 0.829 on D1 and 0.825 on D2: **T₇₀ = {L03.H04}**.
+- **160M.** Stages: L3 0.420, L7 0.291, L11 0.148 and L10 0.071 (every other drop ≤ 0.026). Each has one head, covering 0.806, 0.702, 0.988 and 0.989.
+  - j1 0.339; j2 **0.6963**, missing D1 by 0.0037; j3 0.8136 on D1 and 0.8109 on D2: **T₁₆₀ = {L03.H01, L07.H07, L11.H00}**. The stage heads are unchanged at attention 0 and 0.2; a floor of 0.10 drops only L10.
+- **Families.** 160M: B-DLA and B-TOP coincide, so Holm covers R, B-1L = {L03.H01, L03.H02, L03.H06} (0.346 on D1, 0.350 on D2) and B-ATTN = {L11.H00, L11.H05, L11.H10}. 70M: R, and B-ATTN = {L05.H07}.
+  - R's pools are near-null (same-layer s₁ ≤ 0.011). At L7 the pool is L07.H03 alone, so every 160M random set contains it.
+- **Holm counts** at one-sided 0.025, n = 36: 25 (m = 1); 26/25; 26/26/25; 26/26/26/25; 27/26/26/26/25.
+- **160M on D (the diagnostic).** T₁₆₀: median 0.811, minimum 0.693, 36/36 ≥ 0.50, SD 0.053; install and block shares 0.923 and 0.697; 0.870 of all 48 heads. §2's H3 numbers check.
+
+## Status of the earlier findings
+
+| # | status | evidence in revision 2 |
+|---|---|---|
+| B1 | RESOLVED | §6.7 (l. 215–229): single-stage row, `NOT_EVALUABLE` row, suffix. Residue: S-A, S-B |
+| B2 | RESOLVED | §6.3 (l. 191–196): top \|T\| of the first stage layer, sharing T's first head; COINCIDES only for one stage; 3-head B-1L reported (l. 213). Residue: S-C |
+| S1 | PARTLY | ties (l. 96, 100); skips (l. 102–103); caps (l. 107–108); `PROFILE_UNDEFINED` (l. 94); 1-head joints on all of D (l. 109–110); MD-1's D2 logic (l. 111–112). Still open: S-F |
+| S2 | PARTLY | up to 3 heads by half-coverage (l. 101); a dominant but insufficient top head still gives one head: S-D |
+| S3 | RESOLVED | CARRIES needs both share medians ≥ 0.50; one-way labels (l. 175–182) |
+| S4 | RESOLVED | scope string (l. 11–13); "reads at several depths", no composition claim (l. 27–30, 254). See N-f |
+| S5 | RESOLVED | B-TOP; D1 medians, sign, ties, COINCIDES, partial overlaps (l. 197–203); outcomes appended (l. 228) |
+| S6 | RESOLVED | renamed; attention-floor pool; generator, draw order, repeats (l. 185–190); all-heads ratio (l. 212) |
+| S7 | RESOLVED | weak frames and ties (l. 173–174, 184); margin as a count (l. 183); Holm at 0.025 with gatekeeping (l. 204–206); seed (l. 210); §7. See N-a |
+| S8 | RESOLVED | §5's run policy (l. 152–158) |
+| S9 | RESOLVED | the record (l. 121–127); §6.6 (l. 209–214); predictions (l. 42–45). See N-b, N-c |
+| N1 | PARTLY | 60-row check (l. 71–73); exclusions and D's adjectives (l. 62–69); shortfall (l. 70). Fill rule open: S-E |
+| N2 | RESOLVED | G7 sources (l. 74–79) |
+| N3 | PARTLY | bound by sha256 and checked by `validate` (l. 129–130, 247–248), but not archived |
+| N4 | RESOLVED | the four differences (l. 83–87) |
+| N5 | RESOLVED | l. 26 |
+| N6 | RESOLVED | l. 157, 160–163 |
+| N7 | RESOLVED | l. 134–137, 255–256 |
+| N8 | RESOLVED | l. 206, 257 |
+
+## New findings
+
+**S-A (SHOULD), §6.7 and §5: the outcome table is neither ordered nor complete.**
+- **No precedence.** A gate incident can coincide with a stop or with any C₃ outcome; the code chose gate → behavior → stop → precondition → CARRIES → R → stages.
+- **Unmapped incidents.** A non-gate incident in a 410M phase (an interrupted `discover`, which §5 never re-runs; a ledger incident; a failed 410M contract): the code labels a missing discovery `NOT_EVALUABLE_BEHAVIOR`. Also incidents in the shared `lock`/`confirm`, whose effect on H3/H4 is unstated.
+- **Missing rows and labels.** `MD2_RETRODICTION_FAILED`, and a 160M mismatch that no defect explains, have no row; H3 and H4 have no labels; rows 3–7 lack 102's "what it answers". `NOT_EVALUABLE_PRECONDITION` after a found T is not "nothing about MD-2": H1 held.
+- **Fix.** The first matching row applies, in the code's order; row 1 covers any incident in a 410M phase (`NOT_EVALUABLE_INCIDENT`). Add "103 ends; no 410M answer" for a failed retrodiction or a second mismatch.
+  - H3 and H4 take rows 3–7 per model (H4 needs CARRIES only). Say which failures void which model's labels (102 §9), and add the "what it answers" column.
+
+**S-B (SHOULD), §6.7: the positive-control suffix.**
+- **Stops.** It is appended to every answer, discovery stops included. A stop is decided on D, so a C₃ control cannot impugn it; 102 §8.5 did not append it to a stop.
+- **Not evaluable.** It reads "FAILED" when H4 is not evaluable (70M's C₃ precondition or a 70M gate).
+- **Fix.** Append it to rows 3–7 and H3 only; use `_POSITIVE_CONTROL_NOT_EVALUABLE` for the second case; state 102's reading ("cannot be read as a statement about MD-2").
+
+**S-C (SHOULD), §6.3: B-1L's layer lets a passenger first stage win `BEATS_1L`.**
+- **The case.** The largest-drop stage's heads carry little: its drop is spread over more than 3 heads, or over heads below the attention floor (plausible with 16 heads per layer). A later stage carries most of the effect.
+- **The outcome.** T_1 fails and T_2 passes. B-1L, drawn from the weak layer, loses: `MULTI_STAGE_READ_TRANSFERS`, though one later layer may carry as much. Leave-one-stage-out would show this, but it has no force.
+- **An ambiguity.** "T's first stage layer (the largest drop)" names two layers when the largest-drop stage is skipped; the code uses T's first stage.
+- **Fix.** Draw B-1L from the stage layer of T whose top |T| heads have the largest Σs_h on D1, ties to the larger drop. On 160M that is still L3 (0.343, against L7 0.214 and L11 0.159), so H3 is unchanged. Or require T to beat every stage layer's size-matched set.
+
+**S-D (SHOULD, the user's decision), §4.4: MD-2 is still not a superset of MD-1 within a stage (S2's residue).**
+- **A second head needs a top head covering less than half the drop.** Take a one-layer read that MD-1 returns as a pair: Δ 0.9, s₁ 0.5, s₂ 0.25, joint 0.78. MD-2 keeps one head, and T_1 = 0.5 fails. With no other stage, it stops `NO_COMPACT_READ`, which reads as "H1 negative".
+- **Stages at 0.5–0.7 coverage** leave a third to a half of their drop behind. With 24 layers, consumption may also spread below the 0.05 floor.
+- **The threshold is pinned.** L07.H07 covers 0.702, so any threshold above 0.70 changes T₁₆₀.
+- **Fix.**
+  - At least, state the limit in §9.
+  - Give a `NO_COMPACT_READ` its context: record MD-1's own prefixes on 410M's largest stage (2- and 3-head joints on D, ≤ 144 runs, no force), and add coverage cells to the robustness map.
+  - With force: a second pass that fills each stage to 3 positive heads when the first pass stops.
+
+**S-E (SHOULD), §3: C₃'s fill rule.**
+- **The gap.** C₃ is the 7 reserve frames, then the first 29 new candidates, but 103's check re-shows the 7. A reserve frame flagged now, or failing G7 at the freeze, leaves 35 frames as the rule is written.
+- **Fix.** Take the reserve frames kept in both checks and fresh under G7, in number order; then new candidates in number order to 36; otherwise the shortfall rule applies.
+- **Also.** Record a decision per row (102's check was one answer upholding all 17 AI flags). Say whether the verb list is closed: read as a property, "reciprocal-capable" covers most verbs with animate objects (followed, comforted, scolded).
+
+**S-F (SHOULD), §4.4–4.5 and §6.2–6.3: write the code's choices into the preregistration (S1's residue).**
+- **Gaps in the text that `read_chain.py` (`be54ad6`) filled:**
+  - a later candidate is added only if s_h > 0, where the text adds it whatever its sign;
+  - when every stage is skipped, the stop is `NO_STAGE`;
+  - "min(6, stages)" counts only non-skipped stages;
+  - R falls back to all other heads per draw when the attention pool runs out within a set;
+  - ties in B-1L's fill go in canonical order;
+  - when `rec` passes but both shares are below 0.50, the label is `NOT_CARRIES`.
+- **Fix.** State each before the MD-2 record binds the code digest; otherwise the integrity review will find the text and the code apart.
+
+**Notes**
+- **N-a (§7).** "Its comparison with B-1L had T₁₆₀ − T₂…" cites the wrong set: T₂ = {L03.H01, L07.H07} is leave-last-stage-out, while B-1L is {L03.H01, L03.H02, L03.H06} (≈ 0.35), a gap of ≈ 0.46 between medians. The forced statistic is the count above 0.10 (T₁₆₀ − T₂ > 0.10 in 32/36).
+  - State the Holm counts above. The three no-force baselines in the family can raise the bar for R and B-1L from 25 frames to 27: valid but conservative; or give them their own family.
+- **N-b (§2).** H4's predicted shares (0.86/0.80, minimum 0.75) have no committed source I could find; the JSON holds only 0.829/0.825. Record the source (the archived `.pt`, by sha256) in the MD-2 record.
+- **N-c (§4.6).** "caps 4/8" is ambiguous: is it the stage cap, with heads fixed at 8? The new parameters (coverage 0.5, 3 heads per stage) are not probed. Add coverage 0.3/0.7; at 0.7, L07.H07 stays alone by 0.002.
+- **N-d (§4.7).** "Deterministic on committed data" covers rounds 0/1 only; the joints are re-measured. Require the new 160M T_1–T_4 (0.3386, 0.6963, 0.8136, 0.890 on D1), and 70M's T_1 against its singleton, to match within a stated tolerance, or it is an incident (j = 2's margin is 0.0037).
+- **N-e (§6.7).** `SINGLE_STAGE_READ_TRANSFERS` is honest, but in practice it rests on CARRIES alone: B-1L coincides, R is a floor, and B-DLA/B-TOP will likely coincide. Say so, and record whether MD-1's own rule (Δ ≥ 0.5, R_c ≥ 0.7) would have accepted that layer.
+- **N-f (§9).** "Read" in the labels implies cue reading, whose only evidence is attention ≥ 0.1 (correlational; no position test). State this as a limit.
+- **N-g (format).** §6.7's row 1 (`<BEHAVIOR|PRECONDITION|GATE>`) and §11's B2 row (`|T|`) hold unescaped `|`, which splits GitHub table cells. Escape them (`\|`).

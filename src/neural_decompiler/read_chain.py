@@ -1,4 +1,4 @@
-"""MD-2, a multi-depth read discovery, and Experiment 103's confirmation statistics (design revision 2,
+"""MD-2, a multi-depth read discovery, and Experiment 103's confirmation statistics (design revision 3,
 ``docs/superpowers/specs/2026-10-17-experiment-103-multi-stage-read-discovery-design.md``).
 
 MD-2 keeps MD-1's measurements (``read_discovery``: behavior, the cue-position profile, the attention and the singleton
@@ -6,7 +6,7 @@ recoveries) and replaces its one-layer selection with one compact read per consu
 - the stages are the layers whose drop ``Δ_l`` is at least ``STAGE_FLOOR``, largest first;
 - each stage takes its top candidates by D1 singleton, while their summed singleton recovery is below half its drop;
 - the read set is the first greedy union of stages whose joint recovery reaches MD-1's thresholds on D1, replicated on
-  D2.
+  D2; if the first pass finds none, a second pass fills each stage to its top 3 positive candidates.
 
 Everything here is pure: the runner measures, these functions decide.
 """
@@ -70,11 +70,11 @@ def _value(table: Mapping[str, float | None], label: str) -> float | None:
 
 
 def stage_heads(layer: int, delta: float, attention: Mapping[str, float | None], singleton_d1: Mapping[str, float | None], n_heads: int, *,
-                attention_min: float = ATTENTION_MIN, coverage: float = COVERAGE, per_stage: int = HEADS_PER_STAGE) -> dict[str, Any]:
+                attention_min: float = ATTENTION_MIN, coverage: float = COVERAGE, per_stage: int = HEADS_PER_STAGE, fill: bool = False) -> dict[str, Any]:
     """A stage's record: its candidates (attention ≥ ``attention_min``, ranked by D1 singleton, ties canonical) and its
-    heads: the top candidate, then the next ones while the summed singleton recovery is below ``coverage · Δ_l``, up to
-    ``per_stage``, adding only heads with a positive singleton. A stage with no candidate, or whose top candidate's
-    singleton is not positive, is skipped."""
+    heads: the top candidate, then the next ones while the summed singleton recovery is below ``coverage · Δ_l`` (or,
+    with ``fill``, the second pass, whatever the coverage), up to ``per_stage``, adding only heads with a positive
+    singleton. A stage with no candidate, or whose top candidate's singleton is not positive, is skipped."""
     pool = md1.candidates(attention, layer, n_heads, attention_min)
     ranked = md1.rank_candidates(pool, singleton_d1)
     record: dict[str, Any] = {"layer": int(layer), "delta": float(delta), "candidates": list(ranked),
@@ -89,7 +89,7 @@ def stage_heads(layer: int, delta: float, attention: Mapping[str, float | None],
         return record
     heads, total = [ranked[0]], top
     for label in ranked[1:]:
-        if len(heads) >= int(per_stage) or total >= coverage * float(delta):
+        if len(heads) >= int(per_stage) or (not fill and total >= coverage * float(delta)):
             break
         value = _value(singleton_d1, label)
         if value is None or value <= 0:
@@ -103,8 +103,9 @@ def stage_heads(layer: int, delta: float, attention: Mapping[str, float | None],
 
 def stage_records(r_c: Mapping[int, float | None], n_layers: int, attention: Mapping[str, float | None],
                   singleton_d1: Mapping[str, float | None], n_heads: int, *, floor: float = STAGE_FLOOR,
-                  attention_min: float = ATTENTION_MIN) -> list[dict[str, Any]]:
-    return [stage_heads(layer, delta, attention, singleton_d1, n_heads, attention_min=attention_min) for layer, delta in stages(r_c, n_layers, floor)]
+                  attention_min: float = ATTENTION_MIN, coverage: float = COVERAGE, fill: bool = False) -> list[dict[str, Any]]:
+    return [stage_heads(layer, delta, attention, singleton_d1, n_heads, attention_min=attention_min, coverage=coverage, fill=fill)
+            for layer, delta in stages(r_c, n_layers, floor)]
 
 
 def greedy_sets(records: Sequence[Mapping[str, Any]], *, max_stages: int = MAX_STAGES, max_heads: int = MAX_HEADS) -> list[tuple[str, ...]]:
@@ -140,12 +141,23 @@ class Chain:
                 "detail": dict(self.detail)}
 
 
+def _first_reaching(path: Sequence[tuple[str, ...]], joint_d1: Mapping[tuple[str, ...], float | None], threshold_d1: float) -> int | None:
+    for index, candidate in enumerate(path):
+        value = joint_d1.get(candidate)
+        if value is None:
+            raise KeyError(f"the joint patch of {candidate} on D1 was not measured")
+        if math.isfinite(float(value)) and float(value) >= threshold_d1:
+            return index
+    return None
+
+
 def decide(*, behavior_record: Mapping[str, Any], r_c: Mapping[int, float | None], n_layers: int, records: Sequence[Mapping[str, Any]],
            joint_d1: Mapping[tuple[str, ...], float | None], joint_d2: Mapping[tuple[str, ...], float | None],
-           threshold_d1: float = JOINT_D1, threshold_d2: float = JOINT_D2, max_stages: int = MAX_STAGES,
-           max_heads: int = MAX_HEADS) -> Chain:
-    """Design §4's steps 1–5 in order, each a possible stop: behavior, the profile, the stages, ``j*`` on D1 and its
-    replication on D2 (MD-1's logic)."""
+           filled: Sequence[Mapping[str, Any]] | None = None, threshold_d1: float = JOINT_D1, threshold_d2: float = JOINT_D2,
+           max_stages: int = MAX_STAGES, max_heads: int = MAX_HEADS) -> Chain:
+    """Design §4's steps 1–5 in order, each a possible stop: behavior, the profile, the stages, ``j*`` on D1 (the first
+    pass; then, only if it finds none, the second pass over the ``filled`` stage records) and its replication on D2
+    (MD-1's logic)."""
     if not behavior_record["passes"]:
         return Chain(STOP_BEHAVIOR, None, None, {"behavior": dict(behavior_record)})
     if drops(r_c, n_layers) is None:
@@ -153,19 +165,28 @@ def decide(*, behavior_record: Mapping[str, Any], r_c: Mapping[int, float | None
     path = greedy_sets(records, max_stages=max_stages, max_heads=max_heads)
     if not path:
         return Chain(STOP_NO_STAGE, None, None, {"stages": [dict(record) for record in records]})
-    for index, candidate in enumerate(path):
-        value = joint_d1.get(candidate)
-        if value is None:
-            raise KeyError(f"the joint patch of {candidate} on D1 was not measured")
-        if math.isfinite(float(value)) and float(value) >= threshold_d1:
-            d2 = joint_d2.get(candidate)
-            if d2 is None:
-                raise KeyError(f"the joint patch of {candidate} on D2 was not measured")
-            detail = {"j": index + 1, "joint_d1": float(value), "joint_d2": float(d2)}
-            if not (math.isfinite(float(d2)) and float(d2) >= threshold_d2):
-                return Chain(STOP_NOT_REPLICATED, candidate, index + 1, detail)
-            return Chain(None, candidate, index + 1, detail)
-    return Chain(STOP_NO_COMPACT_READ, None, None, {"path": [list(item) for item in path]})
+    passes = [(1, path)]
+    if _first_reaching(path, joint_d1, threshold_d1) is None and filled is not None:
+        passes.append((2, greedy_sets(filled, max_stages=max_stages, max_heads=max_heads)))
+    for number, candidates_path in passes:
+        index = _first_reaching(candidates_path, joint_d1, threshold_d1)
+        if index is None:
+            continue
+        candidate = candidates_path[index]
+        d2 = joint_d2.get(candidate)
+        if d2 is None:
+            raise KeyError(f"the joint patch of {candidate} on D2 was not measured")
+        detail = {"pass": number, "j": index + 1, "joint_d1": float(joint_d1[candidate]), "joint_d2": float(d2)}
+        if not (math.isfinite(float(d2)) and float(d2) >= threshold_d2):
+            return Chain(STOP_NOT_REPLICATED, candidate, index + 1, detail)
+        return Chain(None, candidate, index + 1, detail)
+    return Chain(STOP_NO_COMPACT_READ, None, None, {"paths": {str(number): [list(item) for item in item_path] for number, item_path in passes}})
+
+
+def md1_accepts(r_c: Mapping[int, float | None], n_layers: int, layer: int) -> bool:
+    """Whether MD-1's own rule (Δ ≥ 0.5 and R_c ≥ 0.7 at that layer) accepts ``layer`` (design §6.6, N-e)."""
+    deltas = drops(r_c, n_layers)
+    return deltas is not None and deltas[int(layer)] >= md1.CONCENTRATION_DELTA and float(r_c[int(layer)]) >= md1.CONCENTRATION_LEVEL
 
 
 # ---------------------------------------------------------------------------
@@ -179,14 +200,29 @@ def top_k(scores: Mapping[str, float | None], k: int) -> tuple[str, ...]:
     return tuple(sorted((label for label, _ in ranked[:int(k)]), key=md1.label_parts))
 
 
-def one_layer_baseline(read_set: Sequence[str], first_layer: int, attention: Mapping[str, float | None], singleton_d1: Mapping[str, float | None],
-                       n_heads: int, attention_min: float = ATTENTION_MIN) -> tuple[str, ...]:
-    """B-1L: the top ``|T|`` heads of ``T``'s first stage layer by D1 singleton among those with attention ≥ the floor,
-    filled from the layer's other heads by D1 singleton if there are too few (design §6.3)."""
+def layer_set(layer: int, k: int, attention: Mapping[str, float | None], singleton_d1: Mapping[str, float | None], n_heads: int,
+              attention_min: float = ATTENTION_MIN) -> tuple[str, ...]:
+    """A layer's top ``k`` heads by D1 singleton among those with attention ≥ the floor, filled from the layer's other
+    heads by D1 singleton (ties canonical) if there are too few."""
+    ranked = list(md1.rank_candidates(md1.candidates(attention, layer, n_heads, attention_min), singleton_d1))
+    rest = [label for label in md1.rank_candidates(md1.heads_of_layer(layer, n_heads), singleton_d1) if label not in ranked]
+    return tuple(sorted((ranked + rest)[:int(k)], key=md1.label_parts))
+
+
+def one_layer_baseline(read_set: Sequence[str], stage_layers: Sequence[tuple[int, float]], attention: Mapping[str, float | None],
+                       singleton_d1: Mapping[str, float | None], n_heads: int, attention_min: float = ATTENTION_MIN) -> tuple[tuple[str, ...], int]:
+    """B-1L (design revision 3, §6.3, S-C): among ``T``'s stage layers (``(layer, Δ)``), the one whose top ``|T|`` heads have
+    the largest summed D1 singleton, ties to the larger drop then the lower layer; returns its set and the layer."""
     k = len(read_set)
-    ranked = list(md1.rank_candidates(md1.candidates(attention, first_layer, n_heads, attention_min), singleton_d1))
-    rest = [label for label in md1.rank_candidates(md1.heads_of_layer(first_layer, n_heads), singleton_d1) if label not in ranked]
-    return tuple(sorted((ranked + rest)[:k], key=md1.label_parts))
+    best: tuple[float, float, int] | None = None
+    for layer, delta in stage_layers:
+        heads = layer_set(layer, k, attention, singleton_d1, n_heads, attention_min)
+        total = sum(_value(singleton_d1, label) or 0.0 for label in heads)
+        key = (total, float(delta), -int(layer))
+        if best is None or key > best:
+            best = key
+    layer = -best[2]
+    return layer_set(layer, k, attention, singleton_d1, n_heads, attention_min), layer
 
 
 def random_same_layer(read_set: Sequence[str], attention: Mapping[str, float | None], n_heads: int, *, sets: int = 10, seed: int = 20261017,
@@ -210,17 +246,19 @@ def random_same_layer(read_set: Sequence[str], attention: Mapping[str, float | N
     return out
 
 
-def comparison_sets(read_set: Sequence[str], stage_layers: Sequence[int], *, attention: Mapping[str, float | None],
+def comparison_sets(read_set: Sequence[str], stage_layers: Sequence[tuple[int, float]], *, attention: Mapping[str, float | None],
                     singleton_d1: Mapping[str, float | None], dla: Mapping[str, float | None], n_heads: int) -> dict[str, Any]:
-    """Every comparison set of §6.3 for one model, with each baseline's COINCIDES flag (a set equal to ``T``)."""
+    """Every comparison set of §6.3 for one model, with each baseline's COINCIDES flag (a set equal to ``T``).
+    ``stage_layers`` are ``T``'s stages as ``(layer, Δ)``."""
     t = tuple(sorted(read_set, key=md1.label_parts))
     k = len(t)
     baselines = {"B-DLA": top_k(dla, k), "B-ATTN": top_k(attention, k), "B-TOP": top_k(singleton_d1, k)}
-    multi = len(set(stage_layers)) >= 2
+    multi = len({layer for layer, _ in stage_layers}) >= 2
+    one_layer = None
     if multi:
-        baselines["B-1L"] = one_layer_baseline(t, stage_layers[0], attention, singleton_d1, n_heads)
+        baselines["B-1L"], one_layer = one_layer_baseline(t, stage_layers, attention, singleton_d1, n_heads)
     return {"T": list(t), "random": [list(item) for item in random_same_layer(t, attention, n_heads)],
-            "baselines": {name: list(value) for name, value in baselines.items()},
+            "baselines": {name: list(value) for name, value in baselines.items()}, "one_layer": one_layer,
             "coincides": {name: set(value) == set(t) for name, value in baselines.items()}, "multi_stage": multi}
 
 
@@ -303,18 +341,19 @@ def holm(p_values: Mapping[str, Fraction], alpha: Fraction = ALPHA) -> dict[str,
     return decisions
 
 
-def answer_410(*, chain: Chain | None, gate_incident: bool, precondition_met: bool | None, carries_label: str | None,
-               beats_random: bool | None, multi_stage: bool | None, beats_one_layer: bool | None, positive_control_carries: bool) -> str:
-    """§6.7's outcome table for the 410M answer, with the positive-control suffix."""
-    if gate_incident:
-        label = "NOT_EVALUABLE_GATE"
-    elif chain is None or chain.stop in (STOP_BEHAVIOR, STOP_PROFILE):
-        label = "NOT_EVALUABLE_BEHAVIOR"
-    elif chain.stop is not None:
-        label = f"MD2_STOPPED_{chain.stop}"
-    elif not precondition_met:
-        label = "NOT_EVALUABLE_PRECONDITION"
-    elif carries_label != "CARRIES":
+def answer_410(*, incident: bool, chain: Chain | None, precondition_met: bool | None, carries_label: str | None,
+               beats_random: bool | None, multi_stage: bool | None, beats_one_layer: bool | None, positive_control: str) -> str:
+    """§6.7's ordered outcome table for the 410M answer (design revision 3): the first matching row applies. The
+    positive-control suffix (``positive_control``: ``CARRIES``, ``NOT_CARRIES`` or ``NOT_EVALUABLE``) applies to rows 5–9 only."""
+    if incident:
+        return "NOT_EVALUABLE_INCIDENT"
+    if chain is None or chain.stop in (STOP_BEHAVIOR, STOP_PROFILE):
+        return "NOT_EVALUABLE_BEHAVIOR"
+    if chain.stop is not None:
+        return f"MD2_STOPPED_{chain.stop}"
+    if not precondition_met:
+        return "MD2_FOUND_CONFIRMATION_NOT_EVALUABLE"
+    if carries_label != "CARRIES":
         label = "MD2_READ_NOT_CONFIRMED"
     elif not beats_random:
         label = "MD2_READ_NOT_SPECIFIC"
@@ -324,4 +363,6 @@ def answer_410(*, chain: Chain | None, gate_incident: bool, precondition_met: bo
         label = "MULTI_STAGE_NOT_BETTER_THAN_SINGLE_LAYER"
     else:
         label = "MULTI_STAGE_READ_TRANSFERS"
-    return label if positive_control_carries else label + "_POSITIVE_CONTROL_FAILED"
+    if positive_control == "CARRIES":
+        return label
+    return label + ("_POSITIVE_CONTROL_NOT_EVALUABLE" if positive_control == "NOT_EVALUABLE" else "_POSITIVE_CONTROL_FAILED")
