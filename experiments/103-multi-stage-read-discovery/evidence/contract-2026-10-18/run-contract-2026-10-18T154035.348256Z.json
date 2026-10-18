@@ -1,0 +1,88 @@
+{
+ "experiment": "103",
+ "kind": "a guarded phase launch",
+ "phase": "contract",
+ "argv": [
+  "contract"
+ ],
+ "head": "13252e5136f9f8d359bd487b307da877dfec7373",
+ "started": "2026-10-18T15:40:35.348256Z",
+ "launcher_sha256": "13f7396a20794b643259f2f459974d831d534922ada86b3129297ccb9b0b4c90",
+ "run_py_sha256": "83df4d78e1f41edffc00eb600c810d96903691ac697e5e145a2a5b7431cc20d9",
+ "read_chain_sha256": "c7b89d04a4f71a474c523d74d8acac3790fde37f65698624578a9cd7f423c5a7",
+ "python": "3.12.13",
+ "torch": "2.14.0",
+ "torch_num_threads": 4,
+ "allowed_models": {
+  "EleutherAI/pythia-410m-deduped": "c4fc8d586d62df497f1f9b69d66d3ca419992d3e"
+ },
+ "finished": "2026-10-18T15:42:19.287194Z",
+ "exit_code": 0,
+ "model_loads": [
+  [
+   "EleutherAI/pythia-410m-deduped",
+   "c4fc8d586d62df497f1f9b69d66d3ca419992d3e"
+  ]
+ ],
+ "allowed_writes": [
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-103/.run.lock"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-103/.results.json.kwv3yi7_.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-103/.results.json.kwv3yi7_.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-103/results.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-103/.results.json.8mlg7ge7.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-103/.results.json.8mlg7ge7.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-103/results.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/103-multi-stage-read-discovery/.contract-410m.json.zwrmcbms.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/103-multi-stage-read-discovery/.contract-410m.json.zwrmcbms.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/103-multi-stage-read-discovery/contract-410m.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-103/.results.json.s3j4kj1r.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-103/.results.json.s3j4kj1r.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-103/results.json"
+   ]
+  ]
+ ],
+ "refused": []
+}
