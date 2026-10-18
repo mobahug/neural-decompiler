@@ -1485,15 +1485,16 @@ class Runner:
                 "md2_record_sha256": rc.file_sha256(self.file("md2")), "confirmation_sha256": rc.file_sha256(self.file("confirmation")),
                 "inputs_sha256": run102.inputs_digest(inputs), "code_sha256": code_digests(), "tolerances": tolerances, "runtime": runtime,
                 **self.provenance(), "setup": self.setup_record()}
-        run_id = self._begin(state, "discover", {"base": base})
         ids = [frame.frame_id for frame in frames]
-        saved: dict[str, Any] = {"plain": {f: {} for f in ids}, "contrasts": {f: {} for f in ids}, "joint": {}, "g3": {}, "logits_digests": {}, "accounting": {}}
+        saved: dict[str, Any] = {"plain": {f: {} for f in ids}, "contrasts": {f: {} for f in ids}, "joint": {}, "g3": {}, "logits_digests": {}, "accounting": {},
+                                 "dla_inputs": {"u_bar": nouns.dw[list(scorable)].double().mean(dim=0), "gamma": weights.ln_final_w.double().reshape(-1),
+                                                "eps": float(weights.eps)}}  # an integrity review recomputes DLA without the weights (re-check N-13)
         path = self.output_dir / "measurements" / f"discover-{config.tag}.pt"
 
         def persist() -> None:
             _save_durably(saved, path)
 
-        saved["dla_inputs"] = {"u_bar": nouns.dw[list(scorable)].double().mean(dim=0), "gamma": weights.ln_final_w.double().reshape(-1), "eps": float(weights.eps)}
+        run_id = self._begin(state, "discover", {"base": base})  # every step before the mark is a refusal that writes nothing
         try:
             self.md2_rounds(state, prefix, model=model, config=config, frames=frames, prompts=prompts, saved=saved, measure01=True, tolerances=tolerances,
                             forbidden=forbidden, nouns=nouns, scorable=scorable, weights=weights, persist=persist)
@@ -1576,13 +1577,13 @@ class Runner:
 
     @one_at_a_time
     def lock(self) -> int:
+        state = self.load_state()
+        self._recover(state)  # a killed discover is settled before its record is required (verification V-7)
         confirmation = self.committed(self.file("confirmation"), FILES["confirmation"])
         md2_record = self.committed(self.file("md2"), FILES["md2"])
         discovery = self.committed(self.file("discovery"), FILES["discovery"])
         self.require_committed_code()
         self.require_unchanged_since(md2_record, FILES["md2"])
-        state = self.load_state()
-        self._recover(state)
         self.require_frozen(state)
         if self.file("lock").exists() and self.tracked(self.file("lock")):
             raise PhaseError("the lock is committed; it is never rewritten")
@@ -1639,7 +1640,7 @@ class Runner:
         for tag, model in lock["models"].items():
             lines += [f"## {tag}", "", f"- T = {model['read_set']} (stage layers {model['stage_layers']}).",
                       f"- Arms: {sorted(model['arms'])}; manifest {len(model['manifest'])} keys (sha256 `{model['manifest_sha256']}`).", ""]
-        lines += ["Statistics: design revision 4 §6, bound by the lock's digest.", ""]
+        lines += [f"Statistics: design revision {lock['design']['revision']} §6, bound by the lock's digest.", ""]
         return "\n".join(lines)
 
     # -- confirm ----------------------------------------------------------------

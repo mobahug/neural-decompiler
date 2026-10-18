@@ -225,8 +225,8 @@ MD-2 keeps MD-1's measurements and decisions. It differs in four places:
 - Each committed record gets an independent AI integrity review before its commit, under the user's authorization.
 
 **Re-runs and recovery** (revision 4, S1–S4). Every model phase marks its run, with a fresh run id, before its first
-ledger. A process that dies leaves the mark, and the next invocation of any phase that loads the state settles it (`report`
-included; `validate` and `freeze` load none):
+ledger. A process that dies leaves the mark, and the next invocation of any later phase settles it (`report` and `lock`
+included, before they require any record; `validate` loads no state, and `freeze` refuses once any other phase exists):
 - with no ledger of that run, the run is withdrawn (nothing ran);
 - otherwise, a record that verifies and carries the run's id is restored;
 - otherwise the run is an interrupted incident, recorded under that run's own commit.
@@ -415,8 +415,7 @@ Records are written before the state that clears the mark.
 - **One template, one behavior, one model family.**
 - **C₃'s verbs differ from D's** (revisions 4 and 5).
   - D's 33 verbs keep several that the strict rule would flag (carried, painted, scrubbed, served, washed, …).
-  - C₃ excludes every verb an AI review rated likely or borderline; 5 of its 33 verbs are D's (baked, bought, packed,
-    sliced, stored). (fed, groomed and hugged occur in 102's C and reserve, not in D, as revision 4 wrongly said.)
+  - C₃ excludes every verb an AI review rated likely or borderline; 3 of its 33 verbs are D's (baked, bought, stored). (fed, groomed and hugged occur in 102's C and reserve, not in D, as revision 4 wrongly said.)
   - C₃ is the same template, but not the same distribution of verbs. A failure on C₃ could reflect that difference.
 
 ## 10. Decisions taken under the user's delegation
@@ -494,4 +493,9 @@ These are design choices made under "do your thing"; the user may change any bef
 | N-2, N-7 | §5: `report` settles a killed run; a killed retrodiction is restored only from its attempt file |
 | N-6, N-11 | §6.6: the nearest-rank convention; §6.3: `COINCIDES` regardless of gatekeeping; §6.7: row 1's wording and a G0 refusal in `report`; §4.6: what is saved |
 | memory | §4.6: round 0 keeps only the slices MD-2 reads (re-verified bit for bit against 102's 70M archive) |
+
+**Errata to revision 5** (the AI verification of `9c18253`, 2026-10-18): §9's count of D's verbs in C₃ (3, not 5);
+§5's wording on which phases settle a killed run (`lock` now settles before it requires the records). In the code:
+the bootstrap's nearest rank uses exact arithmetic (index 249, not 250); the DLA's inputs are computed before
+`discover`'s mark; `preregistration.md` names the lock's design revision.
 

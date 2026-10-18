@@ -408,9 +408,9 @@ def bootstrap_interval(values: Sequence[float], *, seed: int = BOOTSTRAP_SEED, r
     mid = n // 2
     medians = ordered[:, mid] if n % 2 else 0.5 * (ordered[:, mid - 1] + ordered[:, mid])
     medians = torch.sort(medians).values
-    tail = (1.0 - float(level)) / 2.0
-    low = max(int(math.ceil(tail * int(resamples))) - 1, 0)  # nearest rank: the ⌈pN⌉-th smallest (re-check N-6)
-    high = max(int(math.ceil((1.0 - tail) * int(resamples))) - 1, 0)
+    tail = (Fraction(1) - Fraction(str(level))) / 2  # exact: 0.025, not 0.025000000000000022 (verification V-1)
+    low = max(math.ceil(tail * int(resamples)) - 1, 0)  # nearest rank: the ⌈pN⌉-th smallest (re-check N-6)
+    high = max(math.ceil((1 - tail) * int(resamples)) - 1, 0)
     return float(medians[low]), float(medians[high])
 
 

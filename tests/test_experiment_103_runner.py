@@ -906,3 +906,35 @@ def test_discover_s_g3_and_g0_failures_are_incidents(tmp_path: Path, probed: Any
     assert runner2.discover() == 2
     assert json.loads(world2.file("discovery-410m.json").read_text())["incidents"][0]["message"].startswith("G0")
 
+
+def test_lock_and_confirm_refuse_records_whose_bindings_differ(tmp_path: Path, probed: Any) -> None:
+    """Re-check S-3: an MD-2 record or a contract edited after discover breaks the discovery record's bindings."""
+    world = passing_world(tmp_path, probed)
+    runner = through(world, "discover")
+    original = world.file("md2-record.json").read_text()
+    _rewrite(world.file("md2-record.json"), lambda payload: payload.update({"kind": "an edited MD-2 record"}))
+    with pytest.raises(run.PhaseError, match="md2_record_sha256"):
+        runner.lock()
+    world.file("md2-record.json").write_text(original)
+    _rewrite(world.file("contract-410m.json"), lambda payload: payload.update({"kind": "an edited contract"}))
+    with pytest.raises(run.PhaseError, match="contract_sha256"):
+        runner.lock()
+
+
+def test_an_l0_mismatch_in_discover_is_an_incident(tmp_path: Path, probed: Any, monkeypatch: Any) -> None:
+    world = passing_world(tmp_path, probed)
+    runner = through(world, "retrodict")
+    original = run._save_durably
+
+    def corrupting(saved: Any, path: Path) -> None:  # after round 0, one source's saved logits drift: the L0 patch no longer reproduces them
+        for frame in saved["plain"].values():
+            if "ref" in frame and "logits" in frame["ref"] and not frame["ref"].get("drifted"):
+                frame["ref"]["logits"] = frame["ref"]["logits"] + 1e-3
+                frame["ref"]["drifted"] = True
+        original(saved, path)
+
+    monkeypatch.setattr(run, "_save_durably", corrupting)
+    assert runner.discover() == 2
+    message = json.loads(world.file("discovery-410m.json").read_text())["incidents"][0]["message"]
+    assert message.startswith("G0: the L0 patch")
+
