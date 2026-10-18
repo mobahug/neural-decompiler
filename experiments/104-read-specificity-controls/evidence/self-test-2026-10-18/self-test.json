@@ -1,0 +1,51 @@
+{
+ "passed": true,
+ "results": {
+  "outputs/experiment-104/.self-test-probe": {
+   "allowed": true,
+   "expected": true,
+   "ok": true
+  },
+  "experiments/104-read-specificity-controls/.reproduction.json.abc.part": {
+   "allowed": true,
+   "expected": true,
+   "ok": true
+  },
+  "experiments/104-read-specificity-controls/confirm-result.json": {
+   "allowed": true,
+   "expected": true,
+   "ok": true
+  },
+  "experiments/103-multi-stage-read-discovery/confirm-result.json": {
+   "allowed": false,
+   "expected": false,
+   "ok": true
+  },
+  "experiments/104-read-specificity-controls/evidence/self-test-2026-10-18/probe.txt": {
+   "allowed": true,
+   "expected": true,
+   "ok": true
+  },
+  "src/neural_decompiler/self_test_probe.py": {
+   "allowed": false,
+   "expected": false,
+   "ok": true
+  },
+  "experiments/104-read-specificity-controls/stray.json": {
+   "allowed": false,
+   "expected": false,
+   "ok": true
+  },
+  "experiments/102-blind-read-discovery-transfer/probe.json": {
+   "allowed": false,
+   "expected": false,
+   "ok": true
+  },
+  "a temporary directory's dir_fd-relative cleanup": {
+   "allowed": true,
+   "expected": true,
+   "ok": true
+  }
+ },
+ "at": "2026-10-18T18:22:33.496895Z"
+}

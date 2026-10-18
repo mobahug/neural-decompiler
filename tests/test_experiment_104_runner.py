@@ -1,0 +1,310 @@
+"""Experiment 104's runner (design revision 2), tier B: the control sets on the real committed 103 records (no model), the
+pure statistics, and, on TinyPlural worlds (103's fakes, with fake 102/103 records made by 103's own round code), every
+phase's state machine: the reproduction gate, the lock, the one-shot confirm, its recovery and the report's G0."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+import torch
+
+import test_experiment_103_runner as t103
+from neural_decompiler import plural_mechanism as pm
+from neural_decompiler import read_transfer as rt
+from neural_decompiler import readout_calibration as rc
+
+ROOT = Path(__file__).parents[1]
+
+
+def _load_runner():
+    name = "experiment_104_run_test"
+    spec = importlib.util.spec_from_file_location(name, ROOT / "experiments/104-read-specificity-controls/run.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+run = _load_runner()
+md1, md2 = run.md1, run.md2
+
+
+# ---------------------------------------------------------------------------
+# The pure parts, and the plan on the real committed records.
+
+
+def test_draw_sets_enumerates_small_pools_and_samples_large_ones_deterministically():
+    pool = [md1.head_label(layer, h) for layer in range(2) for h in range(4)]
+    assert run.draw_sets(pool, 1, 50, 1) == [[label] for label in pool]  # 8 ≤ 50: every set once
+    assert run.draw_sets(pool, 2, 100, 1) == [list(c) for c in __import__("itertools").combinations(pool, 2)]  # 28 ≤ 100
+    big = [md1.head_label(layer, h) for layer in range(10) for h in range(8)]
+    a, b = run.draw_sets(big, 3, 100, run.SEED_ALL), run.draw_sets(big, 3, 100, run.SEED_ALL)
+    assert a == b and len(a) == 100 and all(len(set(s)) == 3 and s == sorted(s, key=md1.label_parts) for s in a)
+    with pytest.raises(run.PhaseError, match="fewer than"):
+        run.draw_sets(pool[:1], 2, 10, 1)
+
+
+def test_the_nearest_rank_is_exact():
+    assert run.nearest_rank(list(range(100))) == 94  # the 95th smallest
+    assert run.nearest_rank(list(range(50))) == 47  # the 48th
+    assert run.nearest_rank(list(range(47))) == 44  # the 45th
+    assert run.nearest_rank(list(range(18))) == 17  # the maximum
+
+
+def test_the_plan_on_103_s_committed_records():
+    runner = run.Runner()
+    records = {name: json.loads((ROOT / run.EXP103 / run.RECORDS_103[name]).read_text()) for name in ("md2", "discovery")}
+    reads = runner.reads(records)
+    plan = runner.plan_for("p410", reads["p410"])
+    assert plan["T"] == ["L07.H02", "L07.H10", "L17.H04"] and len(plan["pools"]["N-ALL"]) == 381 and len(plan["pools"]["N-CUE"]) == 97
+    assert plan["n_best"] == {"singleton": ["L21.H02", "L22.H11", "L23.H13"], "dla": ["L22.H11", "L23.H11", "L23.H13"]}
+    assert plan["members"] == {"L07.H02": ["L07.H10", "L17.H04"], "L07.H10": ["L07.H02", "L17.H04"], "L17.H04": ["L07.H02", "L07.H10"]}
+    assert plan["selection"] == {"B-DLA": ["L07.H02", "L17.H04", "L23.H13"], "B-TOP": ["L07.H02", "L17.H04", "L22.H11"]}
+    assert plan["selection_coincides"] == {"B-DLA": False, "B-TOP": False}
+    assert [plan["descriptive"][f"GREEDY+{i}"] for i in (1, 2, 3)][0] == ["L07.H02", "L07.H10", "L17.H04", "L23.H13"]
+    assert len(plan["nulls"]["N-ALL"]) == 100 and len(plan["nulls"]["N-CUE"]) == 50
+    p70 = runner.plan_for("p70", reads["p70"])
+    assert len(p70["nulls"]["N-ALL"]) == 47 and len(p70["nulls"]["N-CUE"]) == 18 and p70["members"] == {}  # enumerated
+    assert p70["n_best"] == {"singleton": ["L05.H07"], "dla": ["L05.H07"]} and all(p70["selection_coincides"].values())
+    p160 = runner.plan_for("p160", reads["p160"])
+    assert p160["n_best"]["singleton"] == p160["n_best"]["dla"] == ["L09.H03", "L10.H09", "L11.H07"] and all(p160["selection_coincides"].values())
+    sets, names = run.plan_arms(plan)
+    assert names["T"] == "S0" and sets["S0"] == plan["T"] and len(set(map(tuple, sets.values()))) == len(sets)
+    assert names["B-DLA"] == names["DLA-TOP3"] and names["MEMBER-L07.H10"] == names["DLA-TOP2"]  # a set measured once, under every name
+
+
+def _measured(values: dict[str, tuple[float, float]], names: dict[str, str], frames: int = 36, full: float = -3.0) -> dict:
+    out = {"full": {}, "shares": {}}
+    for index in range(frames):
+        f = f"f{index:02d}"
+        out["full"][f] = full
+        out["shares"][f] = {}
+        for name, (ins, blk) in values.items():
+            out["shares"][f][names[name]] = md2.shares(ins * full, (1 - blk) * full, full)
+    return out
+
+
+def _synthetic_lock(t_values=(0.85, 0.75), best=(0.2, 0.1), member=(0.5, 0.4), selection=(0.8, 0.7)):
+    plan = {"T": ["L01.H00", "L02.H00"], "nulls": {"N-ALL": [["L00.H00", "L00.H01"]] * 4, "N-CUE": [["L00.H02", "L00.H03"]] * 2},
+            "n_best": {"singleton": ["L03.H00", "L03.H01"], "dla": ["L03.H00", "L03.H02"]},
+            "members": {"L01.H00": ["L02.H00"], "L02.H00": ["L01.H00"]}, "selection": {"B-DLA": ["L01.H00", "L03.H00"], "B-TOP": ["L01.H00", "L02.H00"]},
+            "selection_coincides": {"B-DLA": False, "B-TOP": True}, "descriptive": {}}
+    sets, names = run.plan_arms(plan)
+    values = {"T": t_values, "N-ALL-000": (0.0, 0.0), "N-CUE-000": (0.05, 0.05), "N-BEST-SINGLETON": best, "N-BEST-DLA": best,
+              "MEMBER-L01.H00": member, "MEMBER-L02.H00": member, "B-DLA": selection}
+    return {"plan": plan, "sets": sets, "names": names}, values
+
+
+def test_the_score_and_the_answer_on_synthetic_measurements():
+    model_lock, values = _synthetic_lock()
+    measured = _measured(values, model_lock["names"])
+    score = run.Runner.score(measured, model_lock)
+    assert score["carries"]["label"] == "CARRIES" and all(score["specificity"]["holm"].values())
+    answer = run.Runner.model_answer(score, model_lock, None)
+    assert answer["label"] == "READ_SET_SPECIFIC" and answer["members"] == {"L01.H00": "NEEDED", "L02.H00": "NEEDED"}
+    assert answer["selection"] == {"B-DLA": "NOT_BEATS", "B-TOP": "COINCIDES"}  # T 0.80 vs 0.75: within the margin
+    hard_lock, hard_values = _synthetic_lock(best=(0.8, 0.7))
+    hard = run.Runner.model_answer(run.Runner.score(_measured(hard_values, hard_lock["names"]), hard_lock), hard_lock, None)
+    assert hard["label"] == "READ_NOT_SPECIFIC_VS_BEST_OTHER_HEADS" and hard["nulls"]["BEATS_RANDOM_HEADS"] == "BEATS"
+    weak_lock, weak_values = _synthetic_lock(t_values=(0.4, 0.3))
+    weak = run.Runner.model_answer(run.Runner.score(_measured(weak_values, weak_lock["names"]), weak_lock), weak_lock, None)
+    assert weak["label"] == "READ_NOT_REPLICATED" and weak["carries"] == "NOT_CARRIES" and set(weak["members"].values()) == {"NOT_TESTED"}
+
+
+def test_the_human_check_validator():
+    rows = {str(number): {"decision": "keep", "text": text} for number, text in run.CANDIDATES}
+    check = {"experiment": "104", "kind": "human linguistic check", "checker": "a test", "date": "2026-10-18", "decisions": rows}
+    assert len(run.Runner.validate_human_check(check)) == 46
+    rows["197"] = {"decision": "flag"}
+    with pytest.raises(run.PhaseError, match="a flag needs a reason"):
+        run.Runner.validate_human_check(check)
+
+
+# ---------------------------------------------------------------------------
+# The TinyPlural worlds.
+
+N_C = 6
+
+
+def c4_frames() -> list[pm.Frame]:
+    return t103.frames_named("coordinated-adjective-104", 900, N_C)
+
+
+class World(t103.World):
+    """103's world, with 104's setup and records."""
+
+    @property
+    def setup104(self) -> Any:
+        return run.Setup("test", dict(self.configs), tuple(frame.frame_id for frame in t103.d_frames()), N_C, N_C - 1)
+
+    def runner104(self, **overrides: Any) -> Any:
+        options = dict(root=self.root, setup=self.setup104, model_loader=self.load_model, tokenizer_loader=lambda spec: object(), inputs_loader=self.inputs,
+                       snapshot_verifier=lambda config: None, tracked=lambda path: True, clean=lambda path: True, head=self.head,
+                       changed_paths=self.changed_paths, uncommitted=lambda: list(self.dirty), versions=lambda: {"torch": torch.__version__},
+                       log=self.messages.append)
+        options.update(overrides)
+        return run.Runner(**options)
+
+    def file104(self, name: str) -> Path:
+        return self.root / run.EXPERIMENT_DIR / name
+
+    def state104(self) -> dict[str, Any]:
+        return json.loads((self.root / "outputs/experiment-104/results.json").read_text(encoding="utf-8"))
+
+
+def make_world(root: Path, *, perturb: float = 0.0) -> World:
+    """103's world with every model's planted agreement on D, C₃ and C₄; 103's records made by 103's own analysis."""
+    base = t103.make_world(root)
+    world = World(**{name: getattr(base, name) for name in ("root", "models", "configs", "nouns", "expected", "thresholds")})
+    for index, (tag, model) in enumerate(world.models.items()):
+        t103.plant_number_agreement(model, (*t103.d_frames(), *t103.c3_frames(), *c4_frames()), world.nouns, seed=10 + index)
+    inputs = world.inputs(root, None)
+    records = {}
+    for tag in ("p70", "p160", "p410"):
+        record = t103._measure_archive(root / "rec", tag, world.models[tag], world.configs[tag], world.nouns, world.setup, inputs)["record"]
+        if perturb:  # 103's committed joints, nudged: the reproduction gate must catch it
+            key = "+".join(run.canonical_heads(record["chain"]["read_set"]))
+            first = sorted(record["per_frame"][key])[0]
+            record["per_frame"][key][first] += perturb
+        records[tag] = record
+    exp103 = root / run.EXP103
+    t103._write_json(exp103 / "md2-record.json", {"models": {"p70": records["p70"], "p160": records["p160"]}})
+    t103._write_json(exp103 / "discovery-410m.json", {"md2": records["p410"]})
+    t103._write_json(exp103 / "confirmation-103.json", {"frames": [{**frame.to_dict(), "number": 113 + i} for i, frame in enumerate(t103.c3_frames())]})
+    t103._write_json(exp103 / "human-linguistic-check.json", {"decisions": {str(n): {"decision": "keep"} for n in (186, 187, 188)}}, digest=False)
+    state103 = {"ledgers": {}, "raw_frames": {}}
+    (root / "outputs/experiment-103").mkdir(parents=True, exist_ok=True)
+    (root / "outputs/experiment-103/results.json").write_text(pm.canonical_json({**state103, "state_sha256": pm.sha256_text(pm.canonical_json(state103))}) + "\n")
+    return world
+
+
+def freeze(world: World) -> Any:
+    runner = world.runner104()
+    state = runner.load_state()
+    written = runner.write_file("confirmation", {"kind": "a test world's C₄", "frames": [{**f.to_dict(), "number": 190 + i} for i, f in enumerate(c4_frames())],
+                                                 **runner.provenance()})
+    state["confirmation_sha256"] = rc.file_sha256(written)
+    state["phases"]["freeze"] = {"status": "complete"}
+    runner.write_state(state)
+    return runner
+
+
+def through(world: World, last: str) -> Any:
+    runner = freeze(world)
+    for phase in ("reproduce", "lock", "confirm", "report"):
+        code = getattr(runner, phase)()
+        assert code == 0, (phase, code, world.messages[-3:])
+        if phase == last:
+            return runner
+    return runner
+
+
+@pytest.fixture(scope="module")
+def world_root(tmp_path_factory: Any) -> Path:
+    return tmp_path_factory.mktemp("w104")
+
+
+def test_production_refuses_a_test_world(tmp_path: Path) -> None:
+    world = make_world(tmp_path)
+    with pytest.raises(run.PhaseError, match="real repository"):
+        run.Runner(setup=world.setup104)
+    assert run.Runner().production
+
+
+def test_every_phase_runs_once_end_to_end_with_g0(tmp_path: Path) -> None:
+    world = make_world(tmp_path)
+    runner = through(world, "report")
+    state = world.state104()
+    assert state["phases"]["reproduce"]["status"] == "passed" and state["phases"]["confirm"]["status"] == "complete"
+    reproduction = json.loads(world.file104("reproduction.json").read_text())
+    assert all(model["max_difference"] <= run.MATCH_TOLERANCE for model in reproduction["models"].values())
+    lock = json.loads(world.file104("preregistration-lock.json").read_text())
+    result = json.loads(world.file104("confirm-result.json").read_text())
+    assert set(result["results"]) == {"p70", "p160", "p410"} and not result["incidents"]
+    for tag in run.MODEL_ORDER:
+        accounting = result["results"][tag]["accounting"]
+        assert accounting["planned"] == accounting["executed"] == len(lock["models"][tag]["manifest"])
+    assert result["answer"]["p410"]["label"] and result["answer"]["p160"]["label"].startswith("T160_") and result["answer"]["p70"]["label"].startswith("T70_")
+    assert "## p410" in world.file104("report.md").read_text()
+    assert runner.report() == 0
+    with pytest.raises(run.PhaseError, match="runs once"):
+        runner.confirm()
+
+
+def test_a_reproduction_mismatch_is_counted_and_a_second_ends_104(tmp_path: Path) -> None:
+    world = make_world(tmp_path, perturb=1e-6)
+    runner = freeze(world)
+    assert runner.reproduce() == 2
+    block = world.state104()["phases"]["reproduce"]
+    assert block["status"] == "incident" and block["attempts"][-1]["outcome"] == "mismatch"
+    with pytest.raises(run.PhaseError, match="--defect-review"):
+        runner.reproduce()
+    review = world.review("r104.md")
+    with pytest.raises(run.PhaseError, match="committed fix"):
+        runner.reproduce(defect_review=review)
+    world.commit_change("src/neural_decompiler/read_chain.py")
+    assert runner.reproduce(defect_review=world.review("r104b.md")) == 2
+    assert world.state104()["phases"]["reproduce"]["status"] == "ended"
+    with pytest.raises(run.PhaseError, match="reproduction.json must be committed"):
+        runner.lock()
+
+
+def test_a_confirm_interrupted_before_its_first_ledger_is_withdrawn(tmp_path: Path) -> None:
+    world = make_world(tmp_path)
+    runner = through(world, "lock")
+    world.load_interrupt = {"p410"}  # 410M loads first
+    with pytest.raises(KeyboardInterrupt):
+        runner.confirm()
+    assert "confirm" not in world.state104()["phases"] and not world.file104("confirm-result.json").exists()
+    world.load_interrupt = set()
+    assert runner.confirm() == 0
+
+
+def test_a_killed_confirm_is_settled_by_the_report(tmp_path: Path) -> None:
+    world = make_world(tmp_path)
+    runner = through(world, "confirm")
+    complete = world.state104()["phases"]["confirm"]["models"]
+    original = json.loads(world.file104("confirm-result.json").read_text())
+    base = {key: value for key, value in original.items() if key not in ("results", "incidents", "answer", "run", "content_sha256")}
+    world.file104("confirm-result.json").unlink()
+    state = runner.load_state()
+    block = state["phases"]["confirm"]
+    block.pop("status")
+    block["models"] = {"p410": complete["p410"]}
+    block["running"] = {"run": "killed", "base": base, "commit": world.head(), "at": "t"}
+    runner.write_state(state)
+    assert runner.report() == 0
+    result = json.loads(world.file104("confirm-result.json").read_text())
+    assert set(result["results"]) == {"p410"} and set(result["incidents"]) == {"p160", "p70"} and result["run"] == "killed"
+    assert result["answer"]["p410"]["label"].endswith("_POSITIVE_CONTROL_NOT_EVALUABLE")
+
+
+def test_the_lock_needs_the_reproduction_and_confirm_re_derives_it(tmp_path: Path) -> None:
+    world = make_world(tmp_path)
+    runner = freeze(world)
+    with pytest.raises(run.PhaseError, match="reproduction.json must be committed"):
+        runner.lock()
+    assert runner.reproduce() == 0 and runner.lock() == 0
+    lock = json.loads(world.file104("preregistration-lock.json").read_text())
+    lock["models"]["p410"]["sets"]["S0"] = lock["models"]["p410"]["sets"]["S1"]
+    lock.pop("content_sha256")
+    t103._write_json(world.file104("preregistration-lock.json"), lock)
+    world.file104("preregistration.md").write_text(runner.render_preregistration(json.loads(world.file104("preregistration-lock.json").read_text())))
+    with pytest.raises(run.PhaseError, match="not the ones its records give"):
+        runner.confirm()
+
+
+def test_the_report_refuses_a_score_its_measurements_do_not_give(tmp_path: Path) -> None:
+    world = make_world(tmp_path)
+    runner = through(world, "confirm")
+    result = json.loads(world.file104("confirm-result.json").read_text())
+    result["results"]["p410"]["score"]["precondition"]["count"] -= 1
+    result.pop("content_sha256")
+    t103._write_json(world.file104("confirm-result.json"), result)
+    with pytest.raises(run.PhaseError, match="G0"):
+        runner.report()
