@@ -1,184 +1,315 @@
-# Experiment 104 design: are 103's reads specific against proper controls?
+# Experiment 104 design: are 103's reads specific, are their heads needed, and does MD-2 select better than rankings?
 
-**Design revision 1 (2026-10-18), proposed.**
-- It follows 103 (closed at `56ae875`).
-- Authorization: `experiments/104-read-specificity-controls/evidence/authorization-2026-10-18.md`. The user chose "Strong
-  controls on 410M": the same frozen reads, tested once on new fresh frames against proper controls. No download; the
-  phases run as 103's did; the human linguistic check of the new frames is the user's.
-- Every review of this design will be an AI review (Claude), not human validation.
+**Design revision 2 (2026-10-18), proposed.**
+- **Revision 1** (`eb7d30c`) had an independent AI design review: **NOT READY**, 2 BLOCKERs, 9 SHOULDs and 9 NOTEs. It is
+  verbatim in `2026-10-18-experiment-104-design-reviews.md`; revision 2 applies all of it (§12).
+- **Authorization:** `experiments/104-read-specificity-controls/evidence/authorization-2026-10-18.md`.
+  - **"Strong controls on 410M":** the same frozen reads, tested once on new fresh frames against proper controls. No
+    download; the phases run as 103's did; the human linguistic check of the new frames is the user's.
+  - **"Separate verdict"** (the user's second answer): specificity and selection are two preregistered answers. "A
+    ranking tie doesn't erase specificity, and vice versa."
+  - The authorization named "about 30 min of 410M runs". Revision 2 needs about 50 min on 410M and about 75 min in all;
+    the user was told before choosing the separate verdict.
+- Every review of this design is an AI review (Claude), not human validation.
 
-**Scope** (the string every record carries): "104 v1; the reads MD-2 v1 locked in 103 (no new discovery); coordinated
+**Scope** (the string every record carries): "104 v2; the reads MD-2 v1 locked in 103 (no new discovery); coordinated
 one/two noun-number agreement; one template; Pythia-70M/160M/410M-deduped; joint head-output patching at the target
-position; controls: random equal-size head sets from all layers and attention-matched sets from other layers; the
-reads' specificity, not the model's algorithm; no claim of composition between the heads".
+position; specificity of each read as a set against random, cue-attending and best-ranked other heads, each head's
+necessity within its read, and selection against DLA and singleton rankings; not the model's algorithm; no claim of
+composition between the heads".
 
 ## 1. Why 104
 
 - **103's answer** (`56ae875`). MD-2 v1, frozen before any 410M task prompt, found a read in 410M blind:
-  T₄₁₀ = {L07.H02, L07.H10, L17.H04}. On 36 fresh frames (C₃), the read gives:
-  - median recovery 0.850, with sufficiency 0.945 and necessity 0.755;
-  - wins over 103's same-layer control and over the best single-layer set of equal size on 36/36 frames.
-  - The label was `MULTI_STAGE_READ_TRANSFERS`; H3 (160M) and H4 (70M) held.
-- **What 103 left open** (its final report, from the AI confirmation review):
-  - **The same-layer control was weak.** In 410M, outside T, only three heads of L7 and L17 attend to the cue, so all ten
-    "random" sets were one forced set, {L07.H09, L07.H13, L17.H00}. 70M's R was in effect one set too.
-  - **No control drew from the whole model.** Every comparison set came from T's own layers or from rankings.
-  - **Rankings converge with MD-2.** The DLA and singleton rankings' top three share T's two main heads, and T's third head
-    (L07.H10, D1 singleton 0.009) is marginal.
-- **The hypothesis.** The effect is specific to the found heads. Two nulls test it:
-  - no random set of the same size, drawn from anywhere in the model, comes close;
-  - no set of other cue-attending heads comes close either (the heads MD-2's own criterion would call reads, outside T's
-    layers).
-
-  On spent data, every head outside T has a D1 singleton recovery of at most 0.059 (410M), 0.071 (160M) or 0.119
-  (70M). So the nulls are expected near 0, and a failure would be informative.
+  T₄₁₀ = {L07.H02, L07.H10, L17.H04}.
+  - On 36 fresh frames (C₃): median `rec` 0.850, with `ins` 0.945 and `blk` 0.755.
+  - It won over 103's same-layer control and over the best single-layer set of equal size on 36/36 frames.
+  - 103's label was `MULTI_STAGE_READ_TRANSFERS`; H3 (160M) and H4 (70M) held.
+- **What 103 left open** (its final report):
+  - **Q1, the control.** The same-layer control was weak: in 410M, all ten "random" sets were one forced set. No control
+    drew from the whole model.
+  - **Q2, the marginal head.** T's third head, L07.H10 (D1 singleton 0.009), may not be needed.
+  - **Q3, selection.** The DLA and singleton rankings' top three share T's two main heads, and T beat them by more than
+    0.10 in only 8 and 9 of 36 frames (no force).
+- **The hypotheses** (each preregistered, each with its own answer; §2):
+  - **Specificity (Q1).** The read, as a set, carries the effect beyond three nulls:
+    - random sets of the same size from anywhere in the model;
+    - sets of other cue-attending heads;
+    - the best-ranked other heads, which are the hardest non-T competitors.
+  - **Necessity of members (Q2).** Each head of T adds more than the margin: T beats T minus that head.
+  - **Selection (Q3).** T beats the DLA and the singleton rankings' top-|T| sets. This is a separate verdict.
+- **What is expected, stated before any outcome (§7).**
+  - The random and cue-attending nulls are expected to pass almost surely once `CARRIES` holds. They make the control
+    honest but carry little new information.
+  - The best-other-heads null is the real specificity test.
+  - The member test of L07.H10, and the selection verdict, are genuinely uncertain.
 
 ## 2. Hypotheses and predictions
 
-- **H1 (410M, primary).** On C₄, 36 fresh frames, T₄₁₀:
-  - meets 103's `CARRIES` (§6.2 of 103's design, unchanged);
-  - beats the all-layer random null N-ALL (§4);
-  - beats the attention-matched null N-ATT (§4).
-- **H2 (160M)** and **H3 (70M).** The same three tests for T₁₆₀ = {L03.H01, L07.H07, L11.H00} and T₇₀ = {L03.H04}, as
-  separate families.
-- **Predictions** (no force; from 103's C₃):
-  - T's median `rec` is about 0.85 (410M), 0.85 (160M) and 0.87 (70M).
-  - Each null's per-frame 95th percentile stays below 0.15 in most frames, on the spent singletons.
+Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specificity); **M-410** and **M-160** (members;
+70M's read has one head); **SEL-410**, **SEL-160** and **SEL-70** (selection).
+
+- **Specificity**, on C₄ (36 fresh frames), per model, gated on `CARRIES` (103 §6.2, unchanged):
+  - `BEATS_RANDOM_HEADS`: T beats N-ALL (§4);
+  - `BEATS_CUE_ATTENDING_HEADS`: T beats N-CUE (§4);
+  - `BEATS_BEST_OTHER_HEADS`: T beats N-BEST (§4).
+- **Members** (410M and 160M), gated on `CARRIES`. For each head `h` of T, T beats T − {h}: the head is `NEEDED`, or
+  `NOT_SHOWN_NEEDED`.
+- **Selection,** gated on `CARRIES`. For each of B-DLA and B-TOP (103's definitions: the top-|T| heads over all heads by
+  D1 DLA and by D1 singleton, ties canonical), the outcome is one of:
+  - `COINCIDES` (equal to T as a set: untested);
+  - `BEATS` or `NOT_BEATS`;
+  - `NOT_TESTED` (precondition or `CARRIES` failed).
+- **Predictions** (no force). The lock records each set's additive proxy, Σ D1 `s_h`, as its prediction; singletons
+  understate joints, so these are heuristics.
+  - **T's median `rec`** (from C₃): 0.85 (410M), 0.85 (160M), 0.87 (70M).
+  - **N-ALL and N-CUE:** per-frame 95th percentiles near the proxies' 95th percentiles: N-ALL 0.002 (410M), 0.011
+    (160M), 0.013 (70M); N-CUE 0.051, 0.073, 0.119 (70M enumerates its pool, so its maximum, L05.H07, is its 95th
+    percentile). Measured joints may exceed the proxies by a factor of up to about 2.
+  - **N-BEST** (proxies):
+    - 410M: {L21.H02, L22.H11, L23.H13} 0.150 and {L22.H11, L23.H11, L23.H13} 0.148;
+    - 160M: {L09.H03, L10.H09, L11.H07} 0.098 (both rankings);
+    - 70M: {L05.H07} 0.119 (both; its C₃ value as 103's B-ATTN was 0.132).
+  - **Members** (from C₃ where measured):
+    - **410M:**
+      - T − L17.H04 = {L07.H02, L07.H10} ≈ 0.35 (C₃'s LOO-L17), so `NEEDED`;
+      - T − L07.H02 = {L07.H10, L17.H04} ≈ 0.48–0.50, so `NEEDED`;
+      - **T − L07.H10 = {L07.H02, L17.H04} is uncertain:** about 0.73–0.77, a difference near the 0.10 margin.
+    - **160M** (C₃'s LOO values 0.407, 0.534, 0.729):
+      - L03.H01 and L07.H07 `NEEDED`;
+      - **L11.H00 is uncertain:** a difference of about 0.12.
+  - **Selection:** 410M `NOT_BEATS` for both rankings; 160M and 70M `COINCIDES` for both.
 - **Descriptive** (no force):
-  - **T minus its marginal head:** for 410M, {L07.H02, L17.H04}.
-  - **The greedy path beyond T** (103's discovery): 410M's {T + L23.H13}, {+ L21.H02} and {+ L22.H11}.
-  - **Rankings:** the DLA and the singleton rankings' top-k sets for k = 1, …, 6.
-  - **103's comparison arms:** B-ATTN and ALL-LAYERS.
-  - The per-frame rank of T among each null's sets, and the frames where T exceeds every set of a null.
+  - the greedy path beyond T: 410M {T + L23.H13}, {+ L21.H02}, {+ L22.H11}; 160M T + L10.H09; 70M T + L05.H07;
+  - the DLA and singleton rankings' top-k sets, for k = 1, …, 6;
+  - 103's B-ATTN and ALL-LAYERS;
+  - **U-CUE:** the whole N-CUE pool at once;
+  - **U-OUT:** every head not in T at once. These two are upper bounds on redundancy. Late heads in them may carry
+    information T has already written, which favours them.
+  - Each null's per-frame median, 95th percentile and maximum, and the per-frame rank of T.
+  - Results by C₄ frame, with each frame's verb and adjective.
 
 ## 3. Data
 
-- **Models.** Pythia-70M, -160M and -410M-deduped, pinned as in 103. 410M is already downloaded; nothing is downloaded.
-- **The reads and the tables,** from 103's committed records, bound by sha256:
+- **Models.** Pythia-70M, -160M and -410M-deduped, pinned as in 103 (snapshot sha256 in 103's runner). Nothing is
+  downloaded.
+- **The reads and their tables,** from 103's committed records, bound by file sha256:
   - `md2-record.json` gives T₇₀ and T₁₆₀;
   - `discovery-410m.json` gives T₄₁₀;
-  - the same records give each model's D1 attention, singleton and DLA tables, which the controls and rankings use.
-
-  No read, table or threshold is re-estimated.
+  - the same records give each model's D1 attention, singleton and DLA tables, and its greedy path.
+  - 103's lock binds them: C₃ `84f9908d…`, the MD-2 record `7cfc95a3…`, the discovery `f46cecb4…`.
+  - Nothing is re-estimated. No per-frame quantity from D or C₃ informs C₄'s words.
 - **C₄ (confirmation),** 36 frames, chosen in order and without any model:
-  - first, 103's checked spares 186, 187 and 188, kept in the user's 103 check and fresh under G7;
-  - then new candidates (190 onward), kept in the user's 104 check, eligible and fresh, in number order, until C₄
+  - first, 103's checked spares 186, 187 and 188: the kept rows of 103's check that C₃ did not use, fresh under G7;
+  - then the new candidates (190 onward), kept in the user's 104 check, eligible and fresh, in number order, until C₄
     holds 36;
-  - otherwise the shortfall rule applies: the freeze stops before anything is written.
-- **The new candidates.** They follow 103 revision 4 §3's rules for 166–189:
-  - the template is "A and B <verb> {cue} <adjective>";
-  - the names are new (used by no earlier frame or candidate);
-  - the verb is concrete, with a plural object, chosen to take inanimate objects (the user's strict reciprocal rule);
-  - the adjective is a single attributive token used by no earlier candidate (101–103) nor by any D frame;
-  - they pass 101's tokenizer eligibility rules, continuing the taken map through 103's candidates.
-  - AI flags are advisory, as in 103: verbs that can take "one another" as an animate object, and adjectives with a noun
-    or adverb reading.
-- **The human linguistic check** covers the new candidates. Each row is marked `keep` or `flag`, with a reason for a flag,
-  and the check is committed before the freeze. The three spares carry their 103 decisions, bound by sha256.
-- **Freshness (G7).** No C₄ token sequence may appear among the executed ledgers: 005–025, 101, 102 and 103 (103's
-  confirm on C₃ included).
+  - otherwise the freeze stops before anything is written (a shortfall), and the design is revised with a further batch.
+- **The new candidates.**
+  - **46 are written (190–235).** C₄ needs 33 of them, so up to 13 flags fit.
+  - They follow 103 revision 4 §3's rules for 166–189:
+    - the template is "A and B <verb> {cue} <adjective>";
+    - the names are new (used by no earlier frame or candidate);
+    - the verb is concrete, with a plural object, chosen to take inanimate objects (the user's strict reciprocal rule);
+    - the adjective is a single attributive token used by no earlier candidate (101–103) nor by any D frame;
+    - they pass 101's tokenizer eligibility rules, continuing the taken map through 103's candidates.
+  - **AI flags are advisory, as in 103.** They cover verbs that can take "one another" as an animate object (including
+    figurative uses, as in the user's fourth 103 answer), and adjectives with a noun or adverb reading.
+- **The human linguistic check** covers the 46 new rows, with 103's checker instructions. Each row is `keep` or `flag`, a
+  flag needs a reason, and the check is committed before the freeze. The spares carry their 103 decisions; the freeze
+  binds 103's check by sha256.
+- **Freshness (G7).** No C₄ token sequence may appear among the executed ledgers:
+  - **005–025 and 101:** through `load_production_inputs`; 005–019 are not authenticated, as in 102 and 103;
+  - **102:** D, C and the contract ledgers, authenticated against 102's committed accounting (12 of 13);
+  - **103:** contract, retrodict, discover and confirm, authenticated against 103's committed accounting digests.
 
-## 4. The controls (all frozen in the lock before any C₄ prompt)
+## 4. The specificity nulls (all frozen in the lock before any C₄ prompt)
 
-- **N-ALL, the all-layer random null.**
-  - It has 100 sets of |T| heads each.
-  - Each set is drawn uniformly, without replacement within the set, from the model's heads not in T, over all layers.
-    Sets may repeat.
-  - The generator is `torch.Generator().manual_seed(20261018)`; the sets are drawn in order, and within a set the heads
-    are drawn one after another from the canonically ordered pool.
-- **N-ATT, the attention-matched null.**
-  - It has 50 sets of |T| heads each.
-  - They are drawn the same way, with the generator seeded 20261019, from the heads whose D1 attention from the target to
-    the cue is at least 0.1 (MD-2's read criterion) and whose layer is not one of T's layers.
-  - For 70M (|T| = 1) each set is one head, so the 50 draws repeat heads of an 18-head pool.
-- **The per-frame null value.** In each frame, the null's value is the 95th percentile of its sets' `rec_f`, by nearest
-  rank: the ⌈0.95·n⌉-th smallest (the 95th of 100; the 48th of 50). A weak frame counts as a loss, as in 103.
-- **The decisive comparisons,** per model, after `CARRIES` passes (gatekeeping):
-  - **`BEATS_ALL_LAYER_NULL`:** T beats N-ALL's per-frame 95th percentile.
-  - **`BEATS_ATTENTION_MATCHED_NULL`:** T beats N-ATT's per-frame 95th percentile.
+- **Pools,** in canonical head order (`md1.label_parts`):
+  - **N-ALL:** every head not in T.
+  - **N-CUE:** every head whose D1 attention from the target to the cue is at least 0.1, in a layer that is not one of
+    T's layers. Since `p_t = p_c + 1`, this is previous-token attention to the cue; the pool is thresholded, not matched.
+    In 410M it has 97 heads, 80 of them outside every stage layer.
+  - The lock refuses a pool with fewer than |T| heads.
+- **The sets:**
+  - **Enumerated** when the pool has at most `n` distinct |T|-sets (n = 100 for N-ALL, 50 for N-CUE): every distinct set
+    once. This applies to 70M (47 and 18 single heads).
+  - **Sampled** otherwise:
+    - per model and per null, a fresh `torch.Generator().manual_seed(s)`, with s = 20261018 for N-ALL and 20261019 for
+      N-CUE;
+    - for each of the `n` sets in order, |T| sequential draws, each `int(torch.randint(0, len(remaining), (1,),
+      generator=g))` over the remaining pool (canonical order, the drawn head removed);
+    - each set stored sorted. Sets may repeat; a repeated set is measured once, and its value is used for each copy.
+  - The lock records every set, and confirm's preflight re-derives them.
+- **N-BEST:** two deterministic sets of |T| heads not in T:
+  - the top |T| by D1 singleton (`md2.top_k`, ties canonical);
+  - the top |T| by D1 DLA.
 
-  Each uses 103's margin sign test (`rec_f(T) − null_f > 0.10` counts a win; ties, zero differences and weak frames
-  lose; exact one-sided binomial). Holm at one-sided α = 0.025 applies within the model's family of these two tests.
-- **Descriptive arms** (§2). They take no part in any label.
+  N-BEST's per-frame value is the larger of the two sets' `rec_f`. These are the strongest non-T competitors by the
+  rankings 103 used. For 410M they are also the heads MD-2's own stages would add after T (L21–L23).
+- **The per-frame null value** for N-ALL and N-CUE is the nearest-rank 95th percentile of the sets' `rec_f`: the
+  ⌈0.95·n⌉-th smallest, computed in exact arithmetic (`Fraction`). That is the 95th of 100, the 48th of 50, the 45th of
+  47 and the 18th of 18. A weak frame counts as a loss.
 
 ## 5. The measure and the statistics
 
-- **The measure.** 103's measure, unchanged (103 §6.1): joint head-output install and block at `p_t`, with sources from
-  the frame's plain `one`/`two` runs. `ins` is sufficiency, `blk` necessity, `rec = ½(ins + blk)`. A weak frame
-  (`Δc_full > −1` nat) takes −∞.
+- **The measure.** 103 §6.1, unchanged:
+  - joint head-output install and block at `p_t`, with sources from the frame's plain `one`/`two` runs;
+  - `ins` is sufficiency, `blk` necessity, `rec = ½(ins + blk)`;
+  - a weak frame (`Δc_full > −1` nat) takes −∞ in every median and counts as a loss in every count and comparison.
 - **Unchanged from 103 §6:**
-  - `CARRIES`: median `rec` ≥ 0.60, `rec` ≥ 0.50 in at least 27 frames, and both shares' medians ≥ 0.50;
+  - `CARRIES`, with its sub-labels (`CARRIES_SUFFICIENCY_ONLY`, `CARRIES_NECESSITY_ONLY`, `NOT_CARRIES`);
   - the precondition: at least 30 non-weak frames;
-  - the margin and the exact binomial.
+  - the margin sign test: a win is `rec_f(T) − x_f > 0.10`; ties, zero differences and weak frames lose; exact
+    one-sided binomial at n = 36.
+- **Families and error control.** Per model, after the precondition and `CARRIES` (gatekeeping), Holm at one-sided
+  α = 0.025 within each family:
+  - **specificity:** `BEATS_RANDOM_HEADS`, `BEATS_CUE_ATTENDING_HEADS` and `BEATS_BEST_OTHER_HEADS` (m = 3, so 26, 26 and
+    25 wins);
+  - **members:** one test per head of T (m = |T|);
+  - **selection:** the non-coinciding rankings (m ≤ 2).
+  - The three models are separate.
+  - Holm is conservative here: row 7's claim is an intersection, which each test at α alone would support. A model can
+    therefore read `NOT_SPECIFIC` while every null was beaten at 25 wins. The report shows the raw counts.
 - **Reported, with no force:**
-  - frame-bootstrap 95 % intervals for every median (10,000 resamples, seed 20261017, nearest rank);
-  - for each null, the per-frame rank of T among its sets;
-  - the frames where T exceeds the null's maximum;
-  - the null's per-frame median and 95th percentile.
+  - frame-bootstrap 95 % intervals for every median (10,000 resamples, seed 20261017, nearest rank ⌈pN⌉);
+  - each null's per-frame distribution and T's rank in it;
+  - each set's measured `rec` against its preregistered proxy.
 
-## 6. Outcomes (per model; the first matching row applies)
+## 6. Outcomes
 
-| # | condition | label (410M; 160M and 70M take `T160_` and `T70_`) |
+**The specificity answer, per model** (the first matching row applies; 160M's and 70M's labels take `T160_` and
+`T70_`):
+
+| # | condition | label |
 |---|---|---|
 | 1 | an incident in that model's runs (an interrupted run included) | `NOT_EVALUABLE_INCIDENT` |
 | 2 | the precondition fails | `CONFIRMATION_NOT_EVALUABLE` |
-| 3 | not `CARRIES` | `READ_NOT_REPLICATED` |
-| 4 | `CARRIES`; not `BEATS_ALL_LAYER_NULL` | `READ_NOT_SPECIFIC_VS_RANDOM_HEADS` |
-| 5 | `CARRIES` and `BEATS_ALL_LAYER_NULL`; not `BEATS_ATTENTION_MATCHED_NULL` | `READ_NOT_SPECIFIC_VS_CUE_READERS` |
-| 6 | `CARRIES`, `BEATS_ALL_LAYER_NULL` and `BEATS_ATTENTION_MATCHED_NULL` | `READ_SPECIFIC_AGAINST_PROPER_NULLS` |
+| 3 | not `CARRIES` | `READ_NOT_REPLICATED` (with the `CARRIES` sub-label) |
+| 4 | `CARRIES`; not `BEATS_RANDOM_HEADS` | `READ_NOT_SPECIFIC_VS_RANDOM_HEADS` |
+| 5 | `CARRIES` and random beaten; not `BEATS_CUE_ATTENDING_HEADS` | `READ_NOT_SPECIFIC_VS_CUE_ATTENDING_HEADS` |
+| 6 | `CARRIES`, random and cue-attending beaten; not `BEATS_BEST_OTHER_HEADS` | `READ_NOT_SPECIFIC_VS_BEST_OTHER_HEADS` |
+| 7 | `CARRIES` and all three nulls beaten | `READ_SET_SPECIFIC` |
 
-- **104's answer** is 410M's label.
-- No label says that a head outside T has no causal role, or that T is the model's algorithm.
-- "Read" stays correlational, as in 103: attention from the target to the cue, with no position test.
+- **The positive-control suffix,** as in 103 S-B, applies to 410M's and 160M's rows 3–7:
+  - `_POSITIVE_CONTROL_FAILED` when 70M's T is evaluable and not `CARRIES`;
+  - `_POSITIVE_CONTROL_NOT_EVALUABLE` when it is not evaluable.
+- **Appended to every answer from row 3 on:**
+  - each null's outcome (`BEATS`, `NOT_BEATS` or `NOT_TESTED`);
+  - the member family's per-head outcome (`NEEDED`, `NOT_SHOWN_NEEDED` or `NOT_TESTED`);
+  - the `CARRIES` sub-label.
+- **The selection verdict,** per model and beside the specificity answer: B-DLA's and B-TOP's outcomes (`COINCIDES`,
+  `BEATS`, `NOT_BEATS` or `NOT_TESTED`). It changes no specificity label, and no specificity label changes it.
+- **104's answer** is 410M's specificity label, its member outcomes, and its selection verdict.
+- **Readings:**
+  - **`READ_SET_SPECIFIC`:** the read, as a set, carries the effect beyond random, cue-attending and best-ranked other
+    heads.
+  - **`NEEDED`:** removing the head costs more than the margin in enough frames.
+  - **Selection `NOT_BEATS`:** a simple ranking does about as well; MD-2 is not shown to select better.
+  - No label says that a head outside T has no causal role, or that T is the model's algorithm. "Read" stays
+    correlational: previous-token attention to the cue, with no position test.
 
-## 7. Power (stated before any outcome)
+## 7. Power and expectation (stated before any outcome)
 
-- **T.** On C₃, T's `rec` was ≥ 0.698 in every frame (410M), ≥ 0.701 (160M) and ≥ 0.611 (70M).
-- **The nulls.** On spent D, the strongest single head outside T recovers 0.059 (410M), 0.071 (160M) and 0.119 (70M), and
-  the mean is ≤ 0.004. So a 3-head set can reach about 0.15 only if it draws the two or three strongest outside heads,
-  which is rare under N-ALL. N-ATT's pool contains them, so its 95th percentile is the harder null.
-- **Expectation.** Both decisive tests pass in all three models (25 of 36 wins suffice at m = 2; Holm needs 26 and 25).
-  A failure of N-ATT would mean that other cue-reading heads carry the effect about as well. That would refute
-  "specific" in the sense 103 used.
+- **The random and cue-attending nulls are nearly implied by `CARRIES`.**
+  - With the margin, a win needs `null_f < rec_f(T) − 0.10`.
+  - On 103's tables the nulls' sets have proxies of at most 0.052 (410M), and on C₃ no non-T set came within 0.59 of
+    T₄₁₀ in any frame.
+  - So, given `CARRIES`, a failure needs at least 6 of N-ALL's 100 sets, or 3 of N-CUE's 50, to carry 40 % of the shift
+    in the same frames.
+  - These two tests make the control honest; they add little information.
+- **N-BEST is the substantive specificity test.** Its proxies are 0.15 (410M), 0.098 (160M) and 0.119 (70M), with
+  measured joints perhaps up to about 0.3, against T's 0.85. A pass is expected but not implied.
+- **The member tests are uncertain where predicted:** 410M's L07.H10 and 160M's L11.H00, each near the 0.10 margin.
+- **Selection:** `NOT_BEATS` is expected for 410M (on C₃ the wins were 8 and 9).
+- **Holm's counts** at n = 36: m = 1 needs 25 wins; m = 2 needs 26 and 25; m = 3 needs 26, 26 and 25. One win has
+  p = 0.0144 at 25 and p = 0.0058 at 26.
 
 ## 8. Phases and run policy
 
 | phase | runs | writes |
 |---|---|---|
-| `validate` | nothing: the inputs, pins, 103's records and archives, G7's sources, the candidates' eligibility | — |
+| `validate` | nothing: the inputs, pins, 103's records and digests, G7's sources, the candidates' eligibility, the measurement modules' digests | — |
 | `freeze` | the tokenizer only, after the committed human check | `confirmation-104.json` (C₄) |
-| `lock` | weights only (no forward pass) | the reads, the null sets, every arm, the manifests, §5–6's rules: `preregistration-lock.json`, `preregistration.md` |
-| `confirm` | every C₄ patch, once, for 70M, 160M and 410M | `confirm-result.json` |
+| `reproduce` | per model, T's install and block on the 36 spent D frames (144 runs per model), through confirm's own measure code | `reproduction.json` |
+| `lock` | no forward pass | the reads, every null set and arm, the predictions, the manifests, §5–6's rules: `preregistration-lock.json`, `preregistration.md` |
+| `confirm` | every C₄ patch, once: 410M, then 160M, then 70M | `confirm-result.json` |
 | `report` | no forward pass; every score recomputed from the saved contrasts | `report.md` |
 
-- **No contract and no discovery.** The reads are 103's, and 103's 410M contract holds for the same code paths. The lock
-  binds 103's committed records by sha256.
+- **`reproduce`** is a gate on spent data only.
+  - Confirm's measure code must reproduce 103's committed per-frame joint recovery of T on D within 1e-9: the
+    `per_frame` of T's key in `discovery-410m.json` and `md2-record.json`.
+  - A mismatch is a code defect: fixed with a reviewed re-run before `lock`; a second unexplained mismatch ends 104.
+  - D is spent for all three models, so this runs nothing new.
+- **The measurement modules.** `read_transfer.py`, `plural_mechanism.py`, `capture.py`, `interventions.py`,
+  `read_discovery.py`, `read_chain.py`, `models.py`, `cue_rotation.py`, `readout_decompilation.py`, 102's runner and 103's
+  runner must equal the sha256 values in 103's discovery record (`code_sha256`).
+  - `validate`, `reproduce`, `lock` and confirm's preflight check this.
+  - 104's own runner is new; it is bound by the reproduction gate and by its own digest in the lock.
+- **No contract and no discovery.** The reads are 103's, and 103's 410M contract holds for the same measurement modules
+  (checked above).
+- **The order.** 410M runs first in confirm, so that the primary model is the least exposed to an interruption.
 - **Run policy, as 103's:**
   - each run is marked with an id before its first ledger, and records are written before the state;
   - an interrupted run is withdrawn (no ledger), restored (a verified record with its id) or recorded as an incident;
-  - confirm runs once, detached, after a preflight that writes nothing on refusal;
+  - confirm runs once, detached and polled, after a preflight that writes nothing on refusal (it re-derives the null
+    sets, the manifests and the bindings);
   - each model's results are persisted as it completes;
-  - an interruption before the first ledger withdraws the run.
-- **Commits.** Each committed record gets an independent AI integrity review before its commit, under the user's
-  authorization.
-- **Runtime.** About 11,800 runs per model, with 163 arms on 36 frames: about 48 min on 410M, 14 min on 160M and 6 min
-  on 70M.
+  - an interruption before the first confirm ledger withdraws the run;
+  - every committed record gets an independent AI integrity review first.
+- **Runtime.** About 175 arms per model; distinct sets are measured once. That is about 12,700 runs: about 52 min on
+  410M, 15 on 160M and 5 on 70M (with its smaller pools), plus `reproduce`'s 432 runs. Memory and disk are fine: about
+  10 MB of `.pt` per model. A keep-awake (`caffeinate -i`) holds during every model phase.
 
 ## 9. Gates and integrity (as in 103)
 
-- **G0:** every number recomputes from the saved measurements (the confirm `.pt` files, by `report`).
-- **G7:** C₄'s token-sequence freshness, the guards (102's C and reserve, and 103's C₃, which are never run) and a
-  barrier in confirm's preflight.
+- **G0:** every number recomputes from the saved measurements: the confirm `.pt` files, by `report`.
+- **G7:** C₄'s freshness, the guards (102's C and reserve, and 103's C₃, never run again), and a barrier in confirm's
+  preflight.
 - **Environment:** the pinned snapshots, 020's runtime and versions, 4 threads.
+- **Code:** the measurement modules' digests and the reproduction gate (§8).
 - **Execution safety:** the run lock; atomic, durable records; the guarded launcher with its write and model
   allow-lists.
 
 ## 10. Known limits
 
-- **Specificity is among attention-head outputs only.** An MLP or the residual stream could carry the same information;
-  that is not tested.
-- **N-ATT's pool depends on the 0.1 attention criterion,** which is MD-2's own, and on D1's medians.
-- **No composition and no position test.** Joint patching does not test dependence between heads.
-- **Narrow scope:** one template, one behavior, one model family. C₄'s verbs, like C₃'s, are not D's distribution.
-- **Not a test of selection value.** If both nulls pass, the claim is that the found heads are specific, not that MD-2
-  selects better than a DLA ranking; the rankings stay descriptive.
+- **The random and cue-attending nulls are nearly implied by `CARRIES`** (§7). The specificity claim rests on N-BEST.
+- **Specificity among attention-head outputs only.** An MLP or the residual stream could carry the same information.
+- **N-CUE's criterion is previous-token attention to the cue,** thresholded at MD-2's 0.1 on D1's medians; it is not
+  matched in strength.
+- **Singletons understate joints,** so the proxies are heuristics.
+- **The redundancy arms favour non-T heads.** U-CUE and U-OUT include late heads that may carry T-mediated information,
+  so they are generous to non-T heads.
+- **No composition, no position test.** Joint patching does not test dependence between heads.
+- **Narrow scope:** one template, one behavior, one model family. C₄'s verbs, like C₃'s, are not D's distribution. The
+  forced same-layer R of 103 is replaced by N-ALL and N-CUE, not re-tested (an N-ALL draw reaches the other heads of T's
+  layers about 8 % of the time).
+
+## 11. Decisions taken under the user's delegation
+
+- The null sizes (100 and 50) and seeds; the 95th percentile; N-BEST's two rankings; the member margin (103's 0.10).
+- The order of confirm (410M first).
+- The reproduction gate, and its 1e-9 tolerance.
+
+## 12. Changes in revision 2
+
+| review finding | change |
+|---|---|
+| B1: the decisive tests nearly implied; the label overclaims | N-BEST added as a decisive null (row 6); §1 and §2 reworded to what is tested; row 7 `READ_SET_SPECIFIC`; the scope string says "as a set"; §7's power statement; §10 |
+| B2: the rankings untested | a preregistered selection verdict beside the specificity answer, by the user's choice ("Separate verdict"); the predictions; the authorization quoted |
+| S1: small pools | enumeration when the pool has at most n distinct sets (70M); the lock refuses a pool smaller than \|T\| |
+| S2: the draw | the primitive, the generators, the canonical order, sorted storage, repeats measured once, the exact nearest rank |
+| S3: the nulls' predictions | each set's proxy recorded in the lock; numeric predictions in §2; measured against predicted in the report |
+| S4: the member test | the member family, preregistered, with predictions |
+| S5: the code paths | the measurement modules' digests; the `reproduce` gate on spent D |
+| S6: the candidates | 46 written; the shortfall remedy; no per-frame quantity informs the words; results reported by verb and adjective |
+| S7: N-ATT mislabelled | renamed N-CUE; previous-token attention stated (§4, §10) |
+| S8: redundancy | U-CUE and U-OUT, descriptive |
+| S9: the answer's structure | every outcome appended; the 70M suffix kept; the final report addresses Q1–Q3 |
+| N1, N2 | Holm's counts corrected; the intersection's conservatism stated |
+| N3 | the arms listed for each model (§2), and the runtime from them |
+| N4 | the forced R's replacement stated (§10) |
+| N5 | G7's sources, and 103's file digests bound |
+| N6 | the runtime told to the user (the authorization's second answer); keep-awake |
+| N7 | 410M runs first |
+| N8 | hypothesis names S-, M- and SEL- |
+| N9 | §10's limits |
