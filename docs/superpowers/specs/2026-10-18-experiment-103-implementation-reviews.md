@@ -131,3 +131,222 @@ Every review here is an AI review (Claude), not human validation.
   - No arm is empty or equal to T, and ALL-LAYERS has 16 heads per stage on 410M.
   - Runtime: `confirm` runs about 3.4k–4.1k prompts. `discover` runs about 17.4k 410M prompts; 102's 12.4k-run 160M discovery took 15 minutes.
 - **N8.** `layer_set` fills "MD-1's 3-head prefix" with heads below the attention floor, which MD-1's own prefix does not. State which is meant.
+
+## Re-check of revision 4 (`5eefadf`) and its implementation (`723e4ea`), 2026-10-18: READY WITH CHANGES, 0 BLOCKERs, 6 SHOULDs, 15 NOTEs; source sha256 `f0ac84c34e856099068d1ae46a49666f9bce0c5f61093752686dbeb3f7f70f6d` (verbatim)
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+# Experiment 103 implementation re-review (HEAD `723e4ea`; design revision 4 at `5eefadf`), 2026-10-18
+
+## What I reviewed and ran
+- **Read:**
+  - design revision 4, and its diff from `98ee67a`;
+  - the implementation review of `50a5294`;
+  - all of `run.py` (1,949 lines), `read_chain.py`, `launch_103.py` (and its diff from `50a5294`), both test files, and the uncommitted `human-linguistic-check.json`;
+  - from 102, compared where 103 ports them: `_md1`, `_recover_interrupted`/`_restored`, `retrodict`, `discover`, `confirm`, `_phase_failure` and the post-closure `chain_diagnostic.py`.
+- **Ran** (outputs are in this folder):
+  - The tier-B tests: 51 passed, 1 skipped (63 s).
+  - The pinned-70M rehearsal: passed (119 s). R0 and R1 reproduce 102's archive bit for bit; the tables, G3 and the L0 check hold; it returns T₇₀; C₃'s measure gives the committed singleton.
+  - `run.py validate`: exit 0.
+    - Pins p70, p160 and p410 verify; 77/77 candidates are eligible; the reserve is [100…112].
+    - G7 has 48,245 sequences. 102's ledgers: 12 authenticated, `contract|p160|a1` unauthenticated.
+    - The human check is NOT committed: 44 kept, 40 flagged.
+  - Scratch scripts:
+    - `h1`: the check, row by row.
+    - `h2`: the freeze's selection, copied from `Runner.freeze`, run with the pinned tokenizer and the production G7. No model is loaded and nothing is written.
+    - `h3` and `h4`: names and verbs.
+    - `s1` and `s2`: 11 failure scenarios on TinyPlural worlds rooted in this folder.
+- **Not run:** any production phase, the launcher, Pythia-160M or Pythia-410M. Afterwards `git status` was unchanged (only the untracked check), and `outputs/experiment-103/` was still empty.
+
+## Verdict: READY WITH CHANGES (0 BLOCKERs, 6 SHOULDs, 15 NOTEs)
+- **Previous findings:** both BLOCKERs are resolved and 13 of the 16 others are too. S1 and S3 are partly resolved; their remainders are new S-2 and S-1. N5's remainder is new S-3.
+- **Sound as implemented:**
+  - MD-2 (§4); the statistics and labels (§6);
+  - G0, the L0 check and G3;
+  - the run marks and their recovery; the end of the 410M part; the per-model confirm and the report's recomputation.
+
+  I found no defect that a production run is certain to hit.
+- **The order of the fixes:**
+  - before the freeze: S-5, and the user's look at the linguistic advisory below;
+  - before `retrodict`: S-1 and S-4 (and N-1, N-9, N-10);
+  - before `lock`: S-3;
+  - for the way `discover` and `confirm` are launched: S-6;
+  - before `confirm`: S-2.
+
+## The previous review's findings
+| # | status | evidence |
+|---|---|---|
+| B1 G0 | RESOLVED | `run.py:1155–1162`: R0's slices, `ref`/`two` logits and contrasts are saved. `1171–1197`: R1, with the L0 check at `1194–1195`, then saved. `1126–1132`: each J round's contrasts go to `saved["joint"]` and are saved. `1466–1476`: discover reloads its file and re-derives the record (canonical JSON; `IncidentError` on any difference). `1292–1305`: retrodict does the same for its joint rounds. |
+| B2 MD-1 prefixes | RESOLVED | `run.py:989–995`: the 2- and 3-head prefixes on the largest stage, with no fill (`read_chain.py:188–194`). `1210–1211`: round `JM`. `1054–1061`: recorded with D1 and D2. `1104–1107`: `MD1-3`, for a single-stage T too. |
+| S1 confirm | PARTLY | (a) The preflight runs before the mark (`run.py:1605–1626`): snapshots, runtime and versions, the discovery record, C₃'s structure, the lock re-derived, the G7 barrier. But a failure or a Ctrl-C after the mark and before a model's ledger still voids models (S-2, N-8). (b) `1654–1663` and `_recover_confirm` (`562–576`). (c) `1625`. (d) The discovery record is read in the preflight (`1614`). |
+| S2 contract | RESOLVED | `run.py:915–927`: the third failure writes an incident discovery record and ends the 410M part. `1254–1255`, `1541` and `1514`: retrodict, lock and confirm go on for H3/H4 (tested; scratch `s2`). `514–527`: an interrupted attempt is counted. `881–885`: the ledger is written inside a `try` and withdrawn on failure. |
+| S3 retrodict | PARTLY | `run.py:1227–1246`: `--defect-review`; a fix is required except after an interruption; version and thresholds are fixed; the cap is 2. `1326`: `stop is None` is required. `1393–1394`: a missing diagnostic set is a mismatch. But 70M's table mismatches are never counted (S-1). |
+| S4 recovery order | RESOLVED | The record before the state (`run.py:1487–1491`, `1496–1499`); run ids (`466–471`); restoration (`551–557`); the incident record under the run's own commit (`558–559`, from `info["base"]`). A minor remainder is N-4. |
+| S5 robustness map | RESOLVED | `read_chain.py:197–229`, called at `run.py:1074–1075`: §4.6's ten cells, one rule per cell; an unmeasured cell keeps its stages and paths. |
+| S6 reporting | RESOLVED | `run.py:1825–1922`: the scores and the answer are recomputed from `confirm/*.pt` (a refusal on any difference). Bootstrap intervals per arm and share (`read_chain.py:396–414`); LOO; the ALL-LAYERS comparison; the R sets; `MD1-3`; MD-1's rule; the predictions; the discovery's stages, curve, prefixes and map. Minor remainders are N-6 and N-13. |
+| S7 tests | RESOLVED | 18 TinyPlural-world tests (`tests/test_experiment_103_runner.py:423–756`) and the `__post_init__` guard (`run.py:287–300`). Gaps are listed in N-14. |
+| S8 labels | RESOLVED | `run.py:1779–1795`: the H4 and H3 labels exactly as §6.7. `1812–1820`: baselines from row 4 on, with `NOT_TESTED`. `1584`: an incident renders as "incident (an incident)". |
+| N1 | RESOLVED | `launch_103.py:1–31` and `256`. Its self-test evidence is stale (N-10). |
+| N2 | RESOLVED | `validate` rebuilds G7 and authenticates 102's ledgers (`run.py:672–693`, `736–747`). |
+| N3 | RESOLVED | Design §3 l.75–77 is corrected (20 candidates reuse a name; I verified the count). Flags were added for 121, 124, 145 and 148 (`run.py:152`). |
+| N4 | RESOLVED | `read_chain.py:327–332` uses `ri.ratio`; a zero shift gives NaN, tested. |
+| N5 | RESOLVED | C₃'s structure (`run.py:699–706`, `1618–1619`); the lock re-derived in confirm (`1615`); `require_unchanged_since(contract)` and `inputs_sha256` in discover (`1421`, `1440`). The cross-digests are still never re-checked (S-3). |
+| N6 | RESOLVED | `saved["accounting"]` per round; the discovery record's ledger digests and `g3_max` (`run.py:1477–1480`). |
+| N7 | still holds (no action) | For example, 160M's B-1L and `MD1-3` are the same set {L03.H01, L03.H02, L03.H06}, run under separate tags. |
+| N8 | RESOLVED | `md1_prefix` has no fill, for `JM` and `MD1-3`. B-1L keeps its fill, as §6.3 states. |
+
+## Checked and sound (new or changed code)
+- **MD-2 steps 1–5:**
+  - drops with R_c(L) := 0;
+  - stages with Δ ≥ 0.05, the largest first, ties to the lower layer;
+  - candidates with attention ≥ 0.1, ranked by D1 singleton;
+  - a head is added while the coverage is below 0.5, only if its s_h > 0, up to 3 heads;
+  - skipped stages are recorded; caps of 6 stages and 8 heads;
+  - j* on D1 ≥ 0.70; the second pass only without a j*, filled to 3 positive heads; replication on D2 ≥ 0.60.
+- **`J2` measures only the second path's new sets.** `decide` and the run plan use the same medians.
+- **Comparison sets and arms:**
+  - R: per-layer pools with a fallback, without replacement within a set, one seeded generator;
+  - B-1L: the layer with the largest summed top-|T| singletons, ties to the larger drop;
+  - B-DLA, B-ATTN and B-TOP, with COINCIDES;
+  - LOO, `MD1-3` and ALL-LAYERS.
+- **§6:** CARRIES and its two partial labels; weak frames are −∞ and count as losses; the margin is strict (`> 0.10`); the binomial is exact; gatekeeping, then Holm within the decisive and the baseline families; the precondition is 30. `answer_410` applies rows 1–9 in order; the suffix goes on rows 5–9 and on H3's rows 5–9.
+- **Retrodiction:** the four 160M sets and MD-1's prefixes are compared with the diagnostic's and round 2's arithmetic, step for step (`chain_diagnostic.py:82–95` vs `run.py:1010–1014`). The 1e-9 match is attainable.
+- **Downstream of a stop:** in scratch `s2`, all of these give the right labels and render:
+  - BEHAVIOR_ABSENT on 410M, end to end;
+  - synthetic NOT_REPLICATED, NO_STAGE and NO_COMPACT_READ records through lock, confirm and report.
+
+  Also, the confirm barrier refuses before the mark (s2 I), and a RuntimeError in one model leaves the others' labels (s2 J).
+- **JSON:** every record goes through `encode_nonfinite` (idempotent) and the state through `json_safe`, so `canonical_json(allow_nan=False)` cannot raise. The report's comparison of normalized scores round-trips exactly.
+- **Memory and disk:**
+  - Logits are kept as `[vocab]` at `p_t` only (`plural_mechanism.py:753`).
+  - Discover holds about 0.35 GB of slices, 0.7 GB with the G0 reload, plus 1.6 GB for 410M in fp32.
+  - The `.pt` is rewritten about 5 times atomically, needing about 0.7 GB of transient disk. This fits 8 GB of RAM and 11 GiB of disk.
+
+## New findings
+
+### SHOULD
+**S-1. A 70M table mismatch in `retrodict` is withdrawn, not counted** (§4.7 l.179–185; §5 l.227–230).
+- **Where:** `run.py:1285–1291` match attention, singletons and DLA for 70M before its first ledger (`…|J1`, written at `1203`). `run.py:1313–1315` withdraws and re-raises any error that comes before a ledger.
+- **Scenario** (reproduced, `s1` A): a committed DLA value off by 1e-3 raises `MismatchError`.
+  - No attempt, incident or attempt file is recorded; `main` prints `INCIDENT` and returns 2.
+  - The next `retrodict` is again a "first" attempt, with no review, as often as one likes.
+  - 160M's identical check (after 70M's ledgers) is counted. So the rule "a second unexplained mismatch ends 103" can be bypassed for 70M's tables.
+- **Fix:** before a ledger, withdraw only non-`MismatchError` errors, so a table mismatch is a recorded `mismatch` attempt. Add a test.
+
+**S-2. An interruption or failure before any confirm ledger spends `confirm` with zero runs** (§5 l.213: "with no ledger of that run, the run is withdrawn (nothing ran)").
+- **Where:** `run.py:1636–1662` catches every exception per model, including `self.load` (`1637`), which runs before the model's ledger (`1645`). A `KeyboardInterrupt` marks the current and every later model as incidents, and the result is written (`1663`).
+- **Scenario** (`s1` B): Ctrl-C while 70M loads.
+  - `confirm-result.json` holds three incidents and every label is `NOT_EVALUABLE_INCIDENT`. No C₃ prompt ran, and `confirm` refuses for good.
+  - A kill at the same moment would be withdrawn by `_recover` (`507–509`), so the in-process path is worse than a kill.
+  - 102 withdrew a failure before its ledger (`_phase_failure`, 102 `run.py:2448–2455`).
+- **Fix:** in the handler, if no `confirm|` ledger exists yet, call `_withdraw(state, "confirm")` and re-raise.
+- **Optional design change:** treat a later model whose ledger was never written as not run, rather than as an incident. The current behaviour is per design (§5 l.241).
+
+**S-3. The records' cross-bindings are never re-checked after `discover`** (N5's remainder).
+- **Where:** `lock` (`run.py:1527–1545`) and confirm's preflight (`1613–1616`) build and re-derive the lock from `md2-record.json` and `discovery-410m.json`. Neither checks:
+  - the discovery's `md2_record_sha256`, `contract_sha256`, `confirmation_sha256` or `inputs_sha256` against the current files and inputs;
+  - the MD-2 record's `run` and `attempt` against the state's last retrodiction (only `discover` checks this, `1435`).
+
+  `require_unchanged_since` covers scientific paths only; these records are not scientific paths. Confirm also scores C₃ with `inputs.nouns` (`1617`, `1638`) without checking `inputs_sha256`.
+- **Scenario** (`s1` F): `md2-record.json` is edited after discover (160M's R0 set to T) and committed. `lock` returns 0 and binds the edited file; confirm re-derives the same lock and runs it.
+- **Fix:** in `lock` and in confirm's preflight, require:
+  - the discovery record's digests to equal the files (for a record written by discover; `_maybe_end_410`'s record has none);
+  - the MD-2 record's `run` to be the state's last passed attempt's;
+  - both records' `confirmation_sha256` to equal the state's;
+  - `inputs_sha256` to equal `inputs_digest(inputs)`.
+
+**S-4. The design contradicts itself on `MD2_RETRODICTION_FAILED`.**
+- **The two rules:**
+  - §4.7 l.174 ("otherwise stop `MD2_RETRODICTION_FAILED`, and 103 ends") and §6.7 l.328 end 103 at the first failure.
+  - §5 l.227–230 allows one reviewed fix after a failure and ends 103 at the second.
+- **The code follows §5** (`run.py:1220–1225`, `1240–1246`; the log at `1343` says "103 ends unless a reviewed defect fix explains it").
+- **Why it matters:** this is the positive-control precondition. The permissive reading lets a code change follow a failed 70M retrodiction.
+- **Fix:** state one rule in §4.7 and §6.7 (for example "ends 103 unless one reviewed defect fix (§5) explains it"), or make the code end 103 at the first failure.
+
+**S-5. Two of the design's statements about C₃'s verbs are factually wrong** (§9 l.386–388; §3 l.97–98).
+- **§9** says "D includes verbs with animate objects (fed, groomed, hugged, …)".
+  - D's 33 verbs are: arranged, baked, bought, brushed, bundled, carried, carved, counted, displayed, dried, folded, gathered, hauled, labeled, lifted, loaded, mixed, packed, painted, piled, rinsed, scrubbed, served, shipped, sliced, sorted, stacked, stored, tasted, tied, trimmed, washed, wrapped.
+  - fed, groomed and hugged occur in 102's C and reserve, not in D.
+  - Five of C₃'s 33 verbs are D's: baked, bought, packed, sliced, stored.
+  - The real difference: D keeps verbs the strict rule would flag (carried, painted, scrubbed, served, washed, …), and C₃ excludes them.
+- **§3**'s "Every C₃ verb then takes only inanimate objects" overstates: stirred, packed and bought can take animate objects (see the advisory).
+- **Fix:** correct both before the freeze. §9 is the limitation a C₃ failure would be read against.
+
+**S-6. `discover` and `confirm` outlast a foreground tool timeout, and a timeout kill voids 410M** (operational).
+- **Estimate:**
+  - 102's 160M discover took 14.7 min for about 12.4k runs (its launcher record). 410M costs about 3.5× more per run, and 103's discover runs about 17.4k: R0 144, R1 17,280, J1 ≤ 432, J2 ≤ 432, JM ≤ 144. That is roughly 60–90 min.
+  - Confirm runs about 1.0–1.7k runs per model: roughly 10–15 min. 102's confirm took 4.7 min.
+- **Scenario:** a foreground Bash call (10-min cap) or a closed terminal kills the process mid-run. `_recover` records an interrupted incident, and the 410M answer is `NOT_EVALUABLE_INCIDENT`; discover never re-runs and confirm runs once.
+- **Fix:**
+  - Launch both detached (`run_in_background`, or `nohup … &` under `caffeinate -i`) and poll the state.
+  - Before discover, estimate the time as the contract's `timing.forward_median` times the run count.
+  - In confirm, free the previous model before loading the next (N-8).
+
+### NOTE
+- **N-1. Two small crash windows loosen the attempt rules.**
+  - (a) `run.py:1321–1323`: `record_incident` writes the state with status `incident` (mark cleared) before status `ended` is written. A kill in between allows a third retrodiction, because `retrodict_kind` trusts `status == "ended"` (`1234`). Fix: set the status before calling `record_incident` (it keeps `ended`), and count mismatches from the attempts.
+  - (b) `896–902`: a kill after a contract stop, before its state write, is recovered as `interrupted`, which re-runs with a review only.
+- **N-2. `report`, `validate` and `freeze` never settle an interrupted run**, although §5 l.212 says any phase does.
+  - After a killed confirm, `report` writes "No confirmation result exists yet." (`s1` E), and the launcher's sentinel refuses a second `confirm` at the same HEAD.
+  - `lock` settles it (then refuses).
+  - Fix: call `self._recover(state)` at the start of `report`, or document `lock` as the call that settles.
+- **N-3. A key collision drops the setup from two records.** `run.py:1332` and `1460` write `"setup": self.setup_record()`, but `**self.provenance()` comes after it and overwrites it with `"setup": self.setup.name` (`423`). So `md2-record.json` and `discovery-410m.json` carry only the name (`s1` F shows `'test'`), not the D ids, split, thresholds, precondition or expected sets. Fix: rename one of the two keys.
+- **N-4.** `_maybe_end_410` (`923–924`) stamps HEAD's provenance on the incident discovery record. That includes when `_recover_contract` runs it at a later HEAD. Use the failed attempt's commit.
+- **N-5.** For 70M, `match_committed` checks that the expected {L03.H04} was measured (`1373–1376`), not "70M's T_1" (§4.7 l.181). A 70M output whose T_1 is another set is recorded as `mismatch`, not `MD2_RETRODICTION_FAILED` (`s2` K). Both count toward the cap; only the label differs.
+- **N-6.** `bootstrap_interval` takes indices 249 and 9750 of the 10,000 sorted medians (`read_chain.py:412–413`). Nearest rank, ⌈pN⌉, gives 249 and 9749. Negligible; state the convention or use `ceil(p·N) − 1`.
+- **N-7.** §5 l.231 says an interrupted retrodiction is "never restored". The code restores a completed attempt from its verified attempt file (`533–539`), as §5's general rule (l.214) says. Align the text.
+- **N-8. Confirm loads the next model while the previous one is still in memory.** `model` and `ex.model` keep the previous model referenced while the next loads (`1637`, `1645`): 160M plus 410M (an fp16 file, fp32 in memory) on 8 GB. A load failure after the mark voids 410M with none of its runs done (`s1` C; by design, §5). Fix: `del model, ex` and `gc.collect()` at the end of each iteration.
+- **N-9.** `retrodict` checks both runtimes before its mark (`1270`), but 160M's snapshot only inside `self.load`, after 70M's joint rounds (`1287`). An environment failure there is an `incident` attempt (`s1` D), which only a committed scientific change can clear. Fix: verify both snapshots before `_begin`.
+- **N-10. The launcher's self-test evidence is stale.**
+  - `723e4ea` added `retrodiction-a*.json` to the allow-list (`launch_103.py:50–51`; `50a5294` would have refused every attempt file) and a probe for it (`188–189`).
+  - The committed `self-test-2026-10-17/self-test.json` predates both: it has 7 probes and none for the attempt file.
+  - Re-run `--self-test` and commit it before `retrodict`.
+- **N-11. Design wording:**
+  - (a) Row 1 (l.318) counts "any incident in a 410M phase (`contract`, …)", but §5 lets the contract re-run after an incident.
+  - (b) A G0 failure in `report` (`1849–1854`) is a refusal, not an incident, although row 1 lists G0.
+  - (c) `COINCIDES` is reported even when gatekeeping fails (`1819–1820`); state which takes precedence.
+  - (d) §4.6 says the plain runs' logits are saved; only the `ref`/`two` logits are (`1156`; all runs' digests are saved).
+- **N-12.** `arms()` (`1105`) and `comparison_sets`, `random_same_layer` and `one_layer_baseline` (`read_chain.py:274–310`) use the module's `ATTENTION_MIN`, while `joint_plan` uses the setup's (`982`, `993`). They are equal in production; only a test world mixes the two.
+- **N-13. Reporting:**
+  - DLA needs 410M's weights, so an integrity review cannot recompute the discovery without loading 410M. Save `ū`, `γ` and `eps` (or the per-frame DLA) in the `.pt`.
+  - H4's predicted minimum `rec` (0.75) is printed (`1903–1904`), but no measured minimum is computed.
+- **N-14. Test gaps.** No test covers:
+  - S-1 (a table mismatch) or S-2 (an interruption before the first confirm ledger);
+  - discover's G0, G3 and L0 incidents;
+  - the contract's `rebind`;
+  - an `MD2_RETRODICTION_FAILED` attempt;
+  - `report` after a killed confirm;
+  - a stop discovery through lock, confirm and report (I ran these in scratch and they work).
+- **N-15.** The 410M contract keeps 102's `BACKWARD_FAILED` stop (`read_transfer.py:2029–2049`), although MD-2 runs no gradient. A 410M backward failure would stop the contract for a reason MD-2 does not need. Low risk.
+
+## The human check's integrity (uncommitted file): FAITHFUL
+- **Rows:** 84 (7 reserve frames and 77 candidates). Every text equals `RESERVE_TEXTS` and `CANDIDATES`.
+- **Flags:** 40 `flag` rows, which are exactly `AI_FLAGS`, which is the union of the user's three answers (12 + 4 + 22 + the 2 on 179 and 189).
+  - Each reason is "AI flag upheld by the user: <AI_FLAGS[n]>".
+  - `ai_flag` and `ai_flag_round` equal `AI_FLAGS` and `FLAG_ROUNDS`.
+- **Keeps:** 44 `keep` rows, each with an empty reason and no AI flag.
+- **Extra keys:** the reserve rows carry `source`. Row 138 carries a `review_note` (the reciprocal reading of "taught"); the validator ignores it.
+- **The method field** quotes the three answers verbatim.
+- **Not committed yet:** `freeze` refuses until it is committed.
+- **The freeze would build exactly the designed C₃.** I copied the selection from `Runner.freeze` (`790–815`) and ran it with the pinned tokenizer and the production G7 (48,245 sequences; no 103 ledgers):
+  - **C₃:** 101, 105, 110; then 113, 114, 115, 118, 120, 122, 125, 130, 133, 140, 141, 142, 143, 152, 154, 155, 158, 159, 160; then 166–178 and 180 (36 frames).
+  - **Checks:** `check_c3` passes. Of the 144 sequences, none was executed and none is in D. The only overlap with 102's guard is the three reserve frames, which only `confirm` unguards.
+  - **Rejected:** 100, 107, 109 and 112 as "not kept in both checks"; the 35 flagged candidates up to 180 as "flagged". The loop stops at 36 frames, before 189.
+  - **Spares:** 181–188 (8 kept rows) remain.
+
+## Linguistic advisory (an AI opinion; the user decides)
+Measured against the strict rule as the 22 added flags applied it (carried, pulled, removed, soaked, painted, crossed or chained one another), these kept C₃ rows are comparable:
+- **Likely:** **113 "stirred"**: "stirred one another (to action)", "stirred the sleepers". This is an ordinary animate object.
+- **Borderline:**
+  - **118 and 142 "packed"**: "packed the children into the car", like the flagged "carried" and "removed".
+  - **125 "climbed"**: "the puppies climbed one another".
+  - **158 "sliced"**: "sliced one another" in a fight, like the flagged "chained".
+- **Weak:**
+  - 105 "bought": players or slaves; "bought one another drinks" is the excluded indirect use.
+  - 159 "chopped"; 152 "opened"; 174 "printed" (fingerprinting); 101 and 133 "planted" (a spy).
+- **Adjectives:** none has an established "the + adjective" reading for people, like the flagged gifted, guilty or sad. There are rare plural-noun uses (133 tropicals, 167 metallics, 178 organics, 101 lovelies, 105 "a silly") and a nonstandard adverb use of 130 "terrible". All low risk.
+- **Consequences:**
+  - Even with no new flag, "every C₃ verb takes only inanimate objects" is not literally true (S-5).
+  - Flagged rows are replaced from the 8 spares (181–188), so up to 8 more flags fit without a shortfall. Among the spares, 186 "assembled" and 187 "shipped" take animate objects only weakly, in phrasal uses.
+  - Any change needs a new committed check before the freeze, and an update to §3 l.69–70.
+- Within C₃, packed, planted and rented each occur twice.

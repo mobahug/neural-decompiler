@@ -1,13 +1,16 @@
 # Experiment 103 design: does a multi-depth read-discovery procedure transfer blind to Pythia-410M?
 
-**Design revision 4 (2026-10-18), proposed.**
+**Design revision 5 (2026-10-18), proposed.**
 - Revision 1 (`2e1a9bb`) had an independent AI design review: **NOT READY**, 2 BLOCKERs, 9 SHOULDs and 8 NOTEs. That
   review is verbatim in `2026-10-17-experiment-103-design-reviews.md`; revision 2 applies all of it (§11).
 - Revision 2 (`d69fbab`) had a focused AI re-check: **READY WITH CHANGES**, 0 BLOCKERs, 6 SHOULDs and 7 NOTEs (verbatim in
   the same file). Revision 3 applies all of it (§12).
 - Revision 3's implementation (`50a5294`) had an independent AI implementation review: **NOT READY**, 2 BLOCKERs, 8
   SHOULDs and 8 NOTEs (verbatim in `2026-10-18-experiment-103-implementation-reviews.md`). Revision 4 writes its design
-  consequences, and the user's human linguistic check, into this text (§13). No model has run any 103 prompt.
+  consequences, and the user's human linguistic check, into this text (§13).
+- Revision 4 (`5eefadf`) and its implementation (`723e4ea`) had an independent AI re-check: **READY WITH CHANGES**, 0
+  BLOCKERs, 6 SHOULDs and 15 NOTEs (verbatim in the same file). Revision 5 applies its design consequences and the
+  user's fourth answer to the human check (§14). No model has run any 103 prompt.
 - Every review of this design is an AI review (Claude), not human validation.
 - Authorization: `experiments/103-multi-stage-read-discovery/evidence/authorization-2026-10-17.md`. It covers the download
   of Pythia-410M-deduped and autonomous phases once the design is reviewed and implemented. The human linguistic check
@@ -66,8 +69,9 @@ read-discovery recipe, not the model's algorithm; no claim of composition betwee
     later replication");
   - then the new candidates kept in 103's check, eligible and fresh, in number order (113 onward), until C₃ holds 36;
   - otherwise the shortfall rule applies: the freeze stops before anything is written.
-  - With the user's check (below), the rule gives reserve frames 101, 105 and 110, the 19 kept candidates of 113–160,
-    and the first 14 kept candidates of 166–189 (166–178 and 180). The freeze recomputes this and decides.
+  - With the user's check (below), the rule gives reserve frames 101, 105 and 110, the 14 kept candidates of 113–160
+    (114, 115, 120, 122, 130, 133, 140, 141, 143, 152, 154, 155, 159, 160), and the first 19 kept candidates of 166–189
+    (166–178 and 180–185). The freeze recomputes this and decides.
 - **The new candidates.**
   - 77 are written, to 102 §15's rules: 53 in revision 3 (113–165) and 24 in revision 4 (166–189), which replace the
     rows the check flagged (below):
@@ -75,8 +79,8 @@ read-discovery recipe, not the model's algorithm; no claim of composition betwee
     - the names of 166–189 are new: used by no earlier frame or candidate. Revision 3 said this of 113–165 too, but 20
       of them reuse a name from an earlier frame (the implementation review's N3). That text was wrong; freshness never
       rested on names, but on G7's token sequences;
-    - the verb is concrete, with a plural object. In 166–189 it takes only inanimate objects, so that the reciprocal
-      rule below cannot apply;
+    - the verb is concrete, with a plural object. For 166–189 the verbs were chosen to take inanimate objects, so that
+      the reciprocal rule below would not apply (an AI judgment);
     - the adjective is a single attributive token used by no earlier candidate nor by any D frame;
     - they pass 101's tokenizer eligibility rules (`ri.candidate_status`, continuing 102's taken map).
   - Excluded verbs (a closed list): met, hugged, chased, told, visited, greeted, kissed, groomed, hosted, and the money,
@@ -94,8 +98,13 @@ read-discovery recipe, not the model's algorithm; no claim of composition betwee
     candidates 116, 117, 128, 129, 131, 132, 134, 135, 136, 139, 146, 149, 150, 151, 153, 156, 157 and 161. Flagging
     them would leave 22 frames, a shortfall.
   - The user chose the strict rule: flag all 22, and add 166–189 (two of them, 179 and 189, carry AI flags for their
-    adjectives, which the user upheld). The check holds 40 flags and 44 kept rows. Every C₃ verb then takes only
-    inanimate objects (§9).
+    adjectives, which the user upheld).
+  - The AI re-check of revision 4 then rated five kept rows comparable to the flagged ones: 113 stirred ("likely"), and
+    118 and 142 packed, 125 climbed and 158 sliced ("borderline"). It rated six more as weak: 105 bought, 152 opened,
+    159 chopped, 174 printed, and 101 and 133 planted. The user flagged the five and kept the six (revision 5).
+  - The check holds 45 flags and 39 kept rows. No C₃ verb is one that an AI review rated likely or borderline under the
+    rule. Several kept verbs still take animate objects in other uses ("bought", "planted"), so the rule's application
+    is an AI-assisted human judgment, not a property of the verbs (§9).
 - **Freshness (G7).** No C₃ token sequence may appear among:
   - the ledgers of 005–025, 101 and 102 (102's stage 1 and confirm included);
   - 102's post-closure diagnostic (432 D runs, D sequences only);
@@ -151,8 +160,14 @@ MD-2 keeps MD-1's measurements and decisions. It differs in four places:
      singleton at `p_t` in both directions on D1.
    - Then the greedy joint rounds (`J1`, the first pass; `J2`, the second pass if it runs) and `JM`, MD-1's prefixes.
    - Every round's ledger is written first; each run is exact-once.
-   - **G0** (revision 4, B1). After every round, the measurements are saved durably: every run's contrast vector, the
-     plain runs' captured slices and logits. Once the last round has run, the whole record is computed again from the
+   - **G0** (revision 4, B1). After every round, the measurements are saved durably:
+     - every run's contrast vector, and every run's logits digest;
+     - the `one`/`two` plain runs' captured slices (every layer's input at `p_c` and `p_t`, every head's result and
+       attention at `p_t`, the last layer's output at `p_t`) and their logits at `p_t`, the L0 check's sources;
+     - the DLA's inputs (`ū`, `γ`, `ε`).
+
+     The `three`/`many` plain runs keep one site; a capture is passive and changes no logit (revision 5, memory).
+     Once the last round has run, the whole record is computed again from the
      saved file (reloaded from disk) and must equal the in-memory record bit for bit (canonical JSON); otherwise an
      incident. The cue-position patch at layer 0 must reproduce its source prompt's logits bit for bit (102's check).
      The retrodiction saves its new joint rounds in the same way, beside 102's archives.
@@ -171,7 +186,8 @@ MD-2 keeps MD-1's measurements and decisions. It differs in four places:
      `retrodict-p70-a1.pt`, `discover-p160.pt`). They are a superset of MD-2's rounds 0 and 1, since D2's singletons
      are simply not used.
    - Only the greedy joint rounds run new.
-   - **70M** must return `T₇₀ = {L03.H04}`; otherwise stop `MD2_RETRODICTION_FAILED`, and 103 ends.
+   - **70M** must return `T₇₀ = {L03.H04}`; otherwise the attempt is `MD2_RETRODICTION_FAILED`. 103 ends unless one
+     reviewed defect fix (§5) explains it; a second failure or mismatch ends 103 (revision 5, S-4: one rule, §5's).
    - **160M** must return `{L03.H01, L07.H07, L11.H00}`. This was computed by hand from the committed numbers: j = 2
      reaches 0.696 on D1, then j = 3 reaches 0.814 on D1 and 0.811 on D2.
    - **The re-measured joints must match** (revision 3, N-d). The new joint rounds repeat patches already measured:
@@ -209,7 +225,8 @@ MD-2 keeps MD-1's measurements and decisions. It differs in four places:
 - Each committed record gets an independent AI integrity review before its commit, under the user's authorization.
 
 **Re-runs and recovery** (revision 4, S1–S4). Every model phase marks its run, with a fresh run id, before its first
-ledger. A process that dies leaves the mark, and the next invocation of any phase settles it:
+ledger. A process that dies leaves the mark, and the next invocation of any phase that loads the state settles it (`report`
+included; `validate` and `freeze` load none):
 - with no ledger of that run, the run is withdrawn (nothing ran);
 - otherwise, a record that verifies and carries the run's id is restored;
 - otherwise the run is an interrupted incident, recorded under that run's own commit.
@@ -228,7 +245,10 @@ Records are written before the state that clears the mark.
     since that attempt as well. After an interruption, the review alone suffices.
   - MD-2's version and thresholds may not change (a revision).
   - A second attempt that ends in a mismatch or `MD2_RETRODICTION_FAILED` ends 103.
-  - An interrupted retrodiction is recorded as interrupted, never restored; a record it may have left is removed.
+  - A table mismatch found before the first ledger (70M's recomputed attention, singletons or DLA) is a counted
+    mismatch, not a withdrawal (revision 5, S-1).
+  - A killed retrodiction is restored only from its attempt file, which is written last (after its MD-2 record on a
+    pass). Otherwise it is recorded as interrupted, and an MD-2 record it may have left is removed (revision 5, N-7).
 - **`discover`** never re-runs. An interrupted discovery is restored from its record, or it is an incident.
 - **`confirm`**:
   - **Preflight** (before its mark, a refusal that writes nothing):
@@ -237,7 +257,14 @@ Records are written before the state that clears the mark.
     - C₃'s structure: 36 distinct frames, `p_t = p_c + 1`, cue ids 581 and 767;
     - the lock re-derived from its records;
     - a G7 barrier: C₃ against every ledger, 103's own included.
-  - **Per model.** Each model's measurements and score are persisted as it completes.
+  - **Before the first ledger.** A failure or an interruption before any confirm ledger withdraws the run; nothing
+    ran, so `confirm` is not spent (revision 5, S-2).
+  - **The bindings** (revision 5, S-3), checked in `lock` and in this preflight:
+    - the MD-2 record is the last retrodiction attempt's pass, under the frozen C₃ and the current inputs;
+    - a discovery record written by `discover` names the committed MD-2 record, contract, C₃ and inputs, and the
+      state's run.
+  - **Per model.** Each model's measurements and score are persisted as it completes, and the model is freed before the
+    next loads.
   - **An interruption or kill.** The result is written from the completed models, and every other locked model is
     `NOT_EVALUABLE_INCIDENT`. So H4 and H3 survive an interruption of 410M's runs.
 
@@ -288,7 +315,8 @@ Records are written before the state that clears the mark.
      - singleton recovery (D1).
 
      Ties go in canonical head order. A baseline equal to `T` as a set is `COINCIDES`: untested, and meaning the stage
-     logic agrees with the ranking. A partial overlap is tested as is. Each outcome is reported beside the answer.
+     logic agrees with the ranking. `COINCIDES` is a fact about the sets, so it is reported whether or not gatekeeping
+     passes (revision 5). A partial overlap is tested as is. Each outcome is reported beside the answer.
 4. **Error control.** Per model, after `CARRIES` passes (gatekeeping), Holm at one-sided α = 0.025 (102's level)
    within two families:
    - **the decisive family:** R, and B-1L when it is evaluable;
@@ -303,7 +331,7 @@ Records are written before the state that clears the mark.
    forward pass, after recomputing every score from them and requiring it to equal the recorded one).
    - Frame-bootstrap 95 % intervals for every median: 10,000 resamples of the 36 frames, with a fresh
      `torch.Generator().manual_seed(20261017)` per interval. Weak frames stay −∞, and the median is §6.1's. The
-     2.5th and 97.5th percentiles are taken by nearest rank.
+     2.5th and 97.5th percentiles are taken by nearest rank: the ⌈pN⌉-th smallest of the N = 10,000 medians.
    - For a single-stage `T`: whether MD-1's own rule (Δ ≥ 0.5 and R_c ≥ 0.7) would have accepted that layer (N-e).
    - For each multi-stage `T`, leave-one-stage-out (`T` minus each stage).
    - `rec_f(T)` against all heads of `T`'s layers: both medians, and the median per-frame difference.
@@ -315,7 +343,7 @@ Records are written before the state that clears the mark.
 
 | # | condition | the 410M answer | what it answers |
 |---|---|---|---|
-| 1 | any incident in a 410M phase (`contract`, `discover`, or 410M's runs in `lock`/`confirm`), including the gates G0/G2/G3/G7 and an interrupted run | `NOT_EVALUABLE_INCIDENT` | nothing about MD-2 |
+| 1 | an incident that ends the 410M part (the contract's third failed attempt), any incident in `discover` or in 410M's runs in `lock`/`confirm`, including the gates G0/G2/G3/G7 and an interrupted run | `NOT_EVALUABLE_INCIDENT` | nothing about MD-2 |
 | 2 | MD-2 stops `BEHAVIOR_ABSENT` or `PROFILE_UNDEFINED` | `NOT_EVALUABLE_BEHAVIOR` | nothing about MD-2 |
 | 3 | MD-2 stops `NO_STAGE`, `NO_COMPACT_READ` or `NOT_REPLICATED` | `MD2_STOPPED_<reason>` | H1 negatively, for MD-2 as frozen |
 | 4 | `T₄₁₀` found; 410M's C₃ `PRECONDITION_FAILED` | `MD2_FOUND_CONFIRMATION_NOT_EVALUABLE` | H1 positively; nothing about H2 |
@@ -325,8 +353,10 @@ Records are written before the state that clears the mark.
 | 8 | ≥ 2 stages; `CARRIES` and `BEATS_RANDOM_SAME_LAYER`; not `BEATS_1L` | `MULTI_STAGE_NOT_BETTER_THAN_SINGLE_LAYER` | H1 positively; the later stages add nothing testable |
 | 9 | ≥ 2 stages; `CARRIES`, `BEATS_RANDOM_SAME_LAYER` and `BEATS_1L` | `MULTI_STAGE_READ_TRANSFERS` | H1 and H2 positively, across depths |
 
-   - **103 ends with no 410M answer** if the retrodiction fails (`MD2_RETRODICTION_FAILED`) or a second retrodiction
-     mismatch is unexplained (§4.7).
+   - **103 ends with no 410M answer** if a second retrodiction attempt ends in a mismatch or `MD2_RETRODICTION_FAILED`
+     (§4.7, §5), or if no reviewed defect fix follows a first one.
+   - **If `report` cannot recompute a score or the answer** from the saved measurements (G0), it refuses to render. The
+     affected labels are then reported as not evaluable, with the refusal as the incident (revision 5, N-11).
    - **The positive-control suffix** (revision 3, S-B) applies only to rows 5–9 and to H3:
      - `_POSITIVE_CONTROL_FAILED` when H4 is evaluable and not `CARRIES`;
      - `_POSITIVE_CONTROL_NOT_EVALUABLE` when H4 is not evaluable (70M's C₃ precondition, or an incident in 70M's runs).
@@ -383,9 +413,11 @@ Records are written before the state that clears the mark.
   expose this but do not remove it (S-D).
 - **"Read" is correlational.** It rests on attention from the target to the cue, with no position test (N-f).
 - **One template, one behavior, one model family.**
-- **C₃'s verbs differ from D's** (revision 4). The strict reciprocal rule leaves only verbs with inanimate objects in
-  C₃, while D includes verbs with animate objects (fed, groomed, hugged, …). C₃ is the same template, but not the
-  same distribution of verbs. A failure on C₃ could reflect that difference.
+- **C₃'s verbs differ from D's** (revisions 4 and 5).
+  - D's 33 verbs keep several that the strict rule would flag (carried, painted, scrubbed, served, washed, …).
+  - C₃ excludes every verb an AI review rated likely or borderline; 5 of its 33 verbs are D's (baked, bought, packed,
+    sliced, stored). (fed, groomed and hugged occur in 102's C and reserve, not in D, as revision 4 wrongly said.)
+  - C₃ is the same template, but not the same distribution of verbs. A failure on C₃ could reflect that difference.
 
 ## 10. Decisions taken under the user's delegation
 
@@ -394,7 +426,7 @@ These are design choices made under "do your thing"; the user may change any bef
   drop; caps of 6 stages and 8 heads; MD-1's 0.70/0.60 and D1/D2 logic.
 - **The confirmation criteria:** 0.60 median, 27 of 36 frames, both shares ≥ 0.50, the 0.10 margin, α 0.025.
 - **C₃:** the reserve frames kept in both checks (3 of 7), then the kept candidates in number order (33), after the
-  user's check (revision 4; the user decided the reciprocal rule).
+  user's check (revisions 4 and 5; the user decided the reciprocal rule).
 - **The baselines and the control.**
 
 ## 11. Changes in revision 2
@@ -447,4 +479,19 @@ These are design choices made under "do your thing"; the user may change any bef
 | S6: reporting | §6.6: computed by `report` from the saved measurements after recomputing every score; the bootstrap exactly |
 | S8: labels | §6.7: H3, H4 and the baseline outcomes exactly, with `NOT_TESTED` |
 | N3 | §9: C₃'s verbs differ from D's |
+
+## 14. Changes in revision 5
+
+| source | change |
+|---|---|
+| the human check, fourth answer (2026-10-18) | §3: 113, 118, 125, 142 and 158 flagged; 181–185 enter C₃; 45 flags and 39 kept rows; the statement about C₃'s verbs corrected (S-5) |
+| S-1 | §5: a table mismatch before the first ledger is a counted mismatch |
+| S-2 | §5: a confirm failure or interruption before its first ledger is withdrawn |
+| S-3 | §5: the records' bindings checked in `lock` and confirm's preflight |
+| S-4 | §4.7 and §6.7: one rule for `MD2_RETRODICTION_FAILED` (§5's: one reviewed defect fix, then the end) |
+| S-5 | §3 and §9: D's verbs stated correctly |
+| S-6 | operational: `discover` and `confirm` are launched detached and polled (no tool timeout can kill them) |
+| N-2, N-7 | §5: `report` settles a killed run; a killed retrodiction is restored only from its attempt file |
+| N-6, N-11 | §6.6: the nearest-rank convention; §6.3: `COINCIDES` regardless of gatekeeping; §6.7: row 1's wording and a G0 refusal in `report`; §4.6: what is saved |
+| memory | §4.6: round 0 keeps only the slices MD-2 reads (re-verified bit for bit against 102's 70M archive) |
 
