@@ -150,17 +150,17 @@ def test_the_human_check_validator():
 
 
 def test_the_committed_human_check_gives_the_designed_c3():
-    """Design revision 4 §3: the committed check flags every AI-flagged row and keeps the others; the fill rule then
-    takes reserve 101, 105, 110, the 19 kept candidates of 113–160 and 166–178 and 180 (tokenizer-free: eligibility
-    and G7 are the freeze's)."""
+    """Design revision 5 §3: the committed check flags every AI-flagged row and keeps the others; the fill rule then
+    takes reserve 101, 105, 110, the 14 kept candidates of 113–160 and 166–178 and 180–185 (tokenizer-free:
+    eligibility and G7 are the freeze's)."""
     check = json.loads((ROOT / run.EXPERIMENT_DIR / run.FILES["human_check"]).read_text(encoding="utf-8"))
     decisions = run.Runner.validate_human_check(check)
-    assert {number for number, decision in decisions.items() if decision == "flag"} == set(run.AI_FLAGS)
+    assert {number for number, decision in decisions.items() if decision == "flag"} == set(run.AI_FLAGS) and len(run.AI_FLAGS) == 45
     kept = [number for number in [*run.RESERVE, *(n for n, _ in run.CANDIDATES)] if decisions[number] == "keep"]
-    assert kept[:3] == [101, 105, 110] and len(kept) == 44
+    assert kept[:3] == [101, 105, 110] and len(kept) == 39
     c3 = kept[:36]
-    assert c3[3:22] == [113, 114, 115, 118, 120, 122, 125, 130, 133, 140, 141, 142, 143, 152, 154, 155, 158, 159, 160]
-    assert c3[22:] == [166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 180]
+    assert c3[3:17] == [114, 115, 120, 122, 130, 133, 140, 141, 143, 152, 154, 155, 159, 160]
+    assert c3[17:] == [*range(166, 179), 180, 181, 182, 183, 184, 185]
 
 
 @pytest.mark.skipif(not (ROOT / run.ARCHIVES["p70"]).exists(), reason="102's 70M archive is a local, git-ignored file")
@@ -278,6 +278,7 @@ class World:
     loads: list[str] = field(default_factory=list)
     fail_after: dict[str, int] = field(default_factory=dict)
     interrupt: bool = False
+    load_interrupt: set[str] = field(default_factory=set)
     runtime_reference: dict[str, Any] | None = None
 
     @property
@@ -295,6 +296,8 @@ class World:
     def load_model(self, spec: Any) -> Any:
         tag = {PYTHIA_70M.revision: "p70", SECOND.revision: "p160", THIRD.revision: "p410"}[spec.revision]
         self.loads.append(tag)
+        if tag in self.load_interrupt:
+            raise KeyboardInterrupt(f"interrupted while {tag} loads")
         model = self.models[tag]
         if tag in self.fail_after:
             return _Failing(model, self.fail_after[tag], KeyboardInterrupt if self.interrupt else RuntimeError)
@@ -355,13 +358,15 @@ def _measure_archive(root: Path, tag: str, model: Any, config: rt.ModelConfig, n
 
 
 def make_world(root: Path, *, seeds: tuple[int, int, int] = (3, 4, 5), layers: tuple[int, int, int] = (3, 4, 3),
-               expected: dict[str, tuple[str, ...]] | None = None, thresholds: dict[str, float] | None = None) -> World:
+               expected: dict[str, tuple[str, ...]] | None = None, thresholds: dict[str, float] | None = None,
+               planted: tuple[str, ...] = ("p70", "p160", "p410")) -> World:
     configs = {"p70": rt.ModelConfig("p70", PYTHIA_70M, layers[0], 4, 16, 4), "p160": rt.ModelConfig("p160", SECOND, layers[1], 4, 16, 4),
                "p410": rt.ModelConfig("p410", THIRD, layers[2], 4, 16, 4)}
     models = {tag: make_model(seed, n_layers=n) for tag, seed, n in zip(("p70", "p160", "p410"), seeds, layers)}
     nouns = make_nouns()
-    for index, model in enumerate(models.values()):
-        plant_number_agreement(model, (*d_frames(), *c3_frames()), nouns, seed=index)
+    for index, (tag, model) in enumerate(models.items()):
+        if tag in planted:
+            plant_number_agreement(model, (*d_frames(), *c3_frames()), nouns, seed=index)
     world = World(root, models, configs, nouns, dict(expected or {"p70": ("none",), "p160": ("none",)}), dict(thresholds or PERMISSIVE))
     inputs = world.inputs(root, None)
     sections = {}
@@ -590,13 +595,16 @@ def test_a_killed_confirm_is_settled_from_its_persisted_models(tmp_path: Path, p
     world = passing_world(tmp_path, probed)
     runner = through(world, "confirm")
     complete = world.state()["phases"]["confirm"]["models"]
+    original = json.loads(world.file("confirm-result.json").read_text())
+    base = {key: value for key, value in original.items() if key not in ("results", "incidents", "answer", "run", "content_sha256")}
     world.file("confirm-result.json").unlink()
     state = runner.load_state()
     block = state["phases"]["confirm"]
     block.pop("status")
     block["models"] = {"p70": complete["p70"]}  # killed during 160M's runs: 70M persisted, the rest never completed
     runner.write_state(state)
-    _mark(world, "confirm", {"run": "the-killed-run", "base": {"kind": "a result", "protocol_commit": world.head()}})
+    _mark(world, "confirm", {"run": "the-killed-run", "base": base})
+    assert runner.report() == 0  # the report settles the interrupted run first (re-check N-2), then renders it
     with pytest.raises(run.PhaseError, match="runs once"):
         runner.confirm()
     result = json.loads(world.file("confirm-result.json").read_text())
@@ -808,3 +816,93 @@ def test_discover_s_round_code_reproduces_102_s_70m_archive_bit_for_bit(tmp_path
                                  c[md1.tag(md1.ROUND_PLAIN, "PLAIN", "two", md1.NO_DIRECTION)] - c[ref])
         shares = md2.shares(measured["shifts"][f]["T"]["ins"], measured["shifts"][f]["T"]["blk"], measured["full"][f])
         assert abs(shares["rec"] - singleton) <= run.MATCH_TOLERANCE, f
+
+
+def _rewrite(path: Path, change: Any) -> None:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload.pop("content_sha256", None)
+    change(payload)
+    _write_json(path, payload)
+
+
+def test_a_table_mismatch_before_the_first_ledger_is_a_counted_mismatch(tmp_path: Path, probed: Any) -> None:
+    world = passing_world(tmp_path, probed)
+    runner = freeze(world)
+    assert runner.contract() == 0
+
+    def perturb(payload: dict[str, Any]) -> None:
+        label = sorted(payload["retrodiction"]["md1"]["dla"])[0]
+        payload["retrodiction"]["md1"]["dla"][label] = float(payload["retrodiction"]["md1"]["dla"][label]) + 1e-3
+
+    _rewrite(world.root / run.EXP102 / "md1-record.json", perturb)
+    assert runner.retrodict() == 2
+    assert json.loads(world.file("retrodiction-a1.json").read_text())["outcome"] == "mismatch"
+    assert not [name for name in world.state()["ledgers"] if name.startswith("retrodict|")]  # counted although nothing ran
+    with pytest.raises(run.PhaseError, match="--defect-review"):
+        runner.retrodict()
+
+
+def test_a_confirm_interrupted_before_its_first_ledger_is_withdrawn(tmp_path: Path, probed: Any) -> None:
+    world = passing_world(tmp_path, probed)
+    runner = through(world, "lock")
+    world.load_interrupt = {"p70"}
+    with pytest.raises(KeyboardInterrupt):
+        runner.confirm()
+    state = world.state()
+    assert "confirm" not in state["phases"] and not world.file("confirm-result.json").exists()
+    world.load_interrupt = set()
+    assert runner.confirm() == 0  # nothing ran, so confirm was never spent
+
+
+def test_a_committed_contract_rebinds_after_a_scientific_change(tmp_path: Path, probed: Any) -> None:
+    world = passing_world(tmp_path, probed)
+    runner = freeze(world)
+    assert runner.contract() == 0
+    world.commit_change("src/neural_decompiler/read_chain.py")
+    assert runner.contract() == 0
+    assert [(attempt["kind"], attempt["outcome"]) for attempt in world.state()["phases"]["contract"]["attempts"]] == [("first", "held"), ("rebind", "held")]
+
+
+def test_md2_retrodiction_failed_twice_ends_103(tmp_path: Path, probed: Any) -> None:
+    world = make_world(tmp_path, expected={"p70": ("L00.H00", "L00.H01"), "p160": probed["p160"]})  # 70M cannot give that
+    runner = freeze(world)
+    assert runner.contract() == 0 and runner.retrodict() == 3
+    attempt = json.loads(world.file("retrodiction-a1.json").read_text())
+    assert attempt["outcome"] == "MD2_RETRODICTION_FAILED" and not world.file("md2-record.json").exists()
+    assert world.state()["phases"]["retrodict"]["status"] == "failed"
+    world.commit_change("src/neural_decompiler/read_chain.py")
+    assert runner.retrodict(defect_review=world.review()) == 3
+    assert world.state()["phases"]["retrodict"]["status"] == "ended"
+
+
+def test_a_stopped_discovery_goes_through_lock_confirm_and_report(tmp_path: Path, probed: Any) -> None:
+    world = passing_world(tmp_path, probed, planted=("p70", "p160"))  # 410M has no planted agreement: its behavior is absent
+    through(world, "report")
+    discovery = json.loads(world.file("discovery-410m.json").read_text())
+    assert discovery["status"] == "stop" and discovery["stop"] == md2.STOP_BEHAVIOR
+    result = json.loads(world.file("confirm-result.json").read_text())
+    assert set(result["results"]) == {"p70", "p160"} and result["answer"]["p410"] == "NOT_EVALUABLE_BEHAVIOR"
+    assert "BEHAVIOR_ABSENT" in world.file("report.md").read_text()
+
+
+def test_discover_s_g3_and_g0_failures_are_incidents(tmp_path: Path, probed: Any, monkeypatch: Any) -> None:
+    world = passing_world(tmp_path, probed)
+    runner = through(world, "retrodict")
+    _rewrite(world.file("contract-410m.json"), lambda payload: payload["record"]["tolerances"].update({"G3": 0.0}))
+    assert runner.discover() == 2
+    discovery = json.loads(world.file("discovery-410m.json").read_text())
+    assert discovery["status"] == "incident" and discovery["incidents"][0]["message"].startswith("G3")
+    world2 = passing_world(tmp_path / "g0", probed)
+    runner2 = through(world2, "retrodict")
+    calls = {"n": 0}
+    original = run.Runner.analyse
+
+    def drifting(self: Any, saved: Any, **kwargs: Any) -> Any:
+        calls["n"] += 1
+        record = original(self, saved, **kwargs)
+        return {**record, "drift": calls["n"]}  # the reloaded file's analysis differs
+
+    monkeypatch.setattr(run.Runner, "analyse", drifting)
+    assert runner2.discover() == 2
+    assert json.loads(world2.file("discovery-410m.json").read_text())["incidents"][0]["message"].startswith("G0")
+

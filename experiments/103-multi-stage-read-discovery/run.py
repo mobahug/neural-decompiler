@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Experiment 103 through isolated phases (design revision 4:
+"""Run Experiment 103 through isolated phases (design revision 5:
 ``docs/superpowers/specs/2026-10-17-experiment-103-multi-stage-read-discovery-design.md``).
 
 - **``validate``** checks the pins (70M, 160M, 410M), 102's committed records and the archived measurements 103
@@ -28,6 +28,7 @@ records an interrupted incident under the run's own commit. Records are written 
 from __future__ import annotations
 
 import argparse
+import gc
 import importlib.util
 import json
 import math
@@ -83,7 +84,7 @@ class MismatchError(IncidentError):
     (design §4.7), counted toward the end of 103."""
 
 
-DESIGN = {"path": "docs/superpowers/specs/2026-10-17-experiment-103-multi-stage-read-discovery-design.md", "revision": 4, "commit": "5eefadf"}
+DESIGN = {"path": "docs/superpowers/specs/2026-10-17-experiment-103-multi-stage-read-discovery-design.md", "revision": 5, "commit": "5a313d9"}
 P410 = rt.ModelConfig("p410", ModelSpec("EleutherAI/pythia-410m-deduped", "c4fc8d586d62df497f1f9b69d66d3ca419992d3e", "cpu", "float32", False),
                       24, 16, 1024, 64)
 MODELS = {"p70": rt.P70, "p160": rt.P160, "p410": P410}
@@ -156,6 +157,8 @@ AI_FLAGS = {
     149: _reciprocal("wrote"), 150: _reciprocal("chained"), 151: _reciprocal("soaked"), 153: _reciprocal("toasted"), 156: _reciprocal("served"),
     157: _reciprocal("sold"), 161: _reciprocal("took"),
     179: "arguable: 'sheer' reads mostly as an intensifier ('sheer luck')", 189: "arguable: 'pure' mostly modifies mass nouns ('pure gold')",
+    113: "reciprocal-capable verb ('stirred one another' to action)", 118: "reciprocal-capable verb ('packed one another' into a car)",
+    125: _reciprocal("climbed"), 142: "reciprocal-capable verb ('packed one another' into a car)", 158: _reciprocal("sliced"),
 }
 FLAG_ROUNDS = {
     "revision 3's list, shown 2026-10-17": (119, 123, 126, 127, 137, 138, 144, 147, 162, 163, 164, 165),
@@ -163,6 +166,7 @@ FLAG_ROUNDS = {
     "the reciprocal rule applied to every row, shown 2026-10-18": (100, 107, 109, 112, 116, 117, 128, 129, 131, 132, 134, 135, 136, 139, 146,
                                                                    149, 150, 151, 153, 156, 157, 161),
     "revision 4's new candidates, shown 2026-10-18": (179, 189),
+    "the AI re-check's advisory (likely and borderline), shown 2026-10-18": (113, 118, 125, 142, 158),
 }
 FRAME_ID_FORMAT = "coordinated-adjective-103-{number}"
 N_FRAMES = 36
@@ -183,7 +187,6 @@ jsonable = run102.jsonable
 normalized = run102.normalized
 one_at_a_time = run102.one_at_a_time
 Executor = run102.Executor
-round0_sites = run102.round0_sites
 
 
 def scientific_changes(paths: Sequence[str]) -> list[str]:
@@ -420,7 +423,7 @@ class Runner:
 
     def provenance(self) -> dict[str, Any]:
         return {"experiment": EXPERIMENT, "protocol_commit": self.head(), "versions": dict(self.versions()), "design": dict(DESIGN),
-                "scope": md2.SCOPE, "setup": self.setup.name, "at": pm.utc_now()}
+                "scope": md2.SCOPE, "setup_name": self.setup.name, "at": pm.utc_now()}
 
     def inputs(self) -> Any:
         loader = self.inputs_loader or run102.load_production_inputs
@@ -551,13 +554,13 @@ class Runner:
     def _recover_discover(self, state: dict[str, Any], block: dict[str, Any], info: Mapping[str, Any]) -> None:
         record = self._verified(self.file("discovery"))
         if record is not None and record.get("run") == info.get("run"):
-            block.update({"status": record["status"], "stop": record.get("stop")})
+            block.update({"status": record["status"], "stop": record.get("stop"), "run": info["run"]})
             if record["status"] == "incident":
                 block["incidents"] = list(record.get("incidents", []))
             return
         entry = self._interrupted("discover", info)
         self._write_discovery_incident(state, dict(info.get("base", {})), [entry], info["run"])
-        block.update({"status": "incident", "incidents": [entry]})
+        block.update({"status": "incident", "incidents": [entry], "run": info["run"]})
 
     def _recover_confirm(self, state: dict[str, Any], block: dict[str, Any], info: Mapping[str, Any]) -> None:
         record = self._verified(self.file("confirm"))
@@ -770,6 +773,34 @@ class Runner:
             out[int(key)] = entry["decision"]
         return out
 
+    @staticmethod
+    def select_c3(decisions: Mapping[int, str], kept102: set[int], candidates: Mapping[int, pm.Frame], reserve: Mapping[int, pm.Frame],
+                  executed: set[tuple[int, ...]], n_frames: int) -> tuple[list[tuple[int, pm.Frame]], dict[int, str]]:
+        """Design §3's fill rule: the reserve frames kept in both checks and fresh under G7, in number order; then the
+        kept, eligible, fresh candidates in number order, until C₃ holds ``n_frames``."""
+        chosen: list[tuple[int, pm.Frame]] = []
+        rejected: dict[int, str] = {}
+        for number in RESERVE:
+            fresh = not (set(rt.prompt_sequences([reserve[number]])) & executed)
+            if number in kept102 and decisions[number] == "keep" and fresh:
+                chosen.append((number, reserve[number]))
+            else:
+                rejected[number] = "not kept in both checks" if fresh else "not fresh (G7)"
+        for number, _ in CANDIDATES:
+            if len(chosen) == n_frames:
+                break
+            if number not in candidates:
+                rejected[number] = "not eligible"
+                continue
+            if decisions[number] != "keep":
+                rejected[number] = "flagged in the human check"
+                continue
+            if set(rt.prompt_sequences([candidates[number]])) & executed:
+                rejected[number] = "not fresh (G7)"
+                continue
+            chosen.append((number, candidates[number]))
+        return chosen, rejected
+
     @one_at_a_time
     def freeze(self) -> int:
         if self.file("confirmation").exists():
@@ -787,27 +818,7 @@ class Runner:
         reserve = self.reserve_frames()
         executed = self.g7_sequences(inputs, state)
         authentication = self.ledgers_102_authentication()
-        chosen: list[tuple[int, pm.Frame]] = []
-        rejected: dict[int, str] = {}
-        for number in RESERVE:
-            fresh = not (set(rt.prompt_sequences([reserve[number]])) & executed)
-            if number in kept102 and decisions[number] == "keep" and fresh:
-                chosen.append((number, reserve[number]))
-            else:
-                rejected[number] = "not kept in both checks" if fresh else "not fresh (G7)"
-        for number, _ in CANDIDATES:
-            if len(chosen) == self.setup.n_frames:
-                break
-            if number not in candidates:
-                rejected[number] = "not eligible"
-                continue
-            if decisions[number] != "keep":
-                rejected[number] = "flagged in the human check"
-                continue
-            if set(rt.prompt_sequences([candidates[number]])) & executed:
-                rejected[number] = "not fresh (G7)"
-                continue
-            chosen.append((number, candidates[number]))
+        chosen, rejected = self.select_c3(decisions, kept102, candidates, reserve, executed, self.setup.n_frames)
         if len(chosen) < self.setup.n_frames:
             self.log(f"freeze shortfall: {len(chosen)} selectable frames of the {self.setup.n_frames} C₃ needs; nothing was written")
             return 3
@@ -921,7 +932,7 @@ class Runner:
         entry = {"phase": "contract", "type": "IncidentError", "message": f"the 410M contract did not hold in {CONTRACT_CAP} attempts", "at": pm.utc_now(),
                  "attempts": failed}
         self.write_file("discovery", {"kind": "the 410M discovery record: the 410M part ended before discover", "status": "incident", "stop": None,
-                                      "incidents": [entry], **self.provenance()})
+                                      "incidents": [entry], **self.provenance(), "protocol_commit": failed[-1].get("commit") or self.head()})
         block["status"] = "ended"
         block["ended"] = entry["message"]
         self.log(f"the 410M part has ended ({entry['message']}); the 410M answer is NOT_EVALUABLE_INCIDENT; H3 and H4 go on")
@@ -1151,7 +1162,12 @@ class Runner:
                                forbidden=forbidden, nouns=nouns, scorable=scorable)
             for spec in specs0:
                 prompt = prompts[spec.frame_id][spec.prompt]
-                run = ex.patch(prompt, spec, capture_sites=round0_sites(frame_of[spec.frame_id], n_layers, n_heads))
+                frame = frame_of[spec.frame_id]
+                # the patches' sources capture what MD-2 reads; three and many (for the report) one site, so that every plain run takes the
+                # same hooked forward as 102's round 0 (a capture is passive: it never changes a logit)
+                sites = (rt.plain_capture_sites(frame, n_layers=n_layers, n_heads=n_heads, layer=None, all_patterns=True)
+                         if spec.prompt in ("ref", "two") else [(f"RESID_POST.L{n_layers - 1}", frame.p_t)])
+                run = ex.patch(prompt, spec, capture_sites=sites)
                 entry = {"slices": {key: value.clone() for key, value in run.slices.items()}}
                 if spec.prompt in ("ref", "two"):  # the L0 check's sources (the other prompts' logits are not needed)
                     entry["logits"] = run.logits.clone()
@@ -1231,8 +1247,8 @@ class Runner:
         attempts = list(block.get("attempts", []))
         if not attempts:
             return "first"
-        if block.get("status") == "ended":
-            raise PhaseError("103 has ended: a second retrodiction mismatch (design §4.7); no 410M answer")
+        if block.get("status") == "ended" or self._retrodict_status(attempts) == "ended":  # counted from the attempts (re-check N-1)
+            raise PhaseError("103 has ended: a second retrodiction mismatch or failure (design §4.7); no 410M answer")
         last = attempts[-1]
         if defect_review is None:
             raise PhaseError("a retrodiction re-run names --defect-review (a committed review written after the last attempt)")
@@ -1268,6 +1284,10 @@ class Runner:
         diagnostic = self.committed(self.file102("diagnostic"), "102's post-closure diagnostic")["results"]
         sections = {"p70": md1_record["retrodiction"]["md1"], "p160": discovery102["md1"]}
         runtimes = {tag: self.check_runtime(inputs, self.setup.models[tag]) for tag in ("p70", "p160")}
+        for tag in ("p70", "p160"):  # refusals before the mark (re-check N-9)
+            self.snapshot_verifier(self.setup.models[tag])
+            if rc.file_sha256(Path(self.root) / ARCHIVES[tag]) != sections[tag]["measurements"]["sha256"]:
+                raise PhaseError(f"{tag}: the archive is not the committed record's")
         attempt = len(attempts) + 1
         entry = {"attempt": attempt, "kind": kind, "version": md2.VERSION, "thresholds": dict(self.setup.thresholds), "review": defect_review}
         run_id = self._begin(state, "retrodict", entry)
@@ -1309,19 +1329,19 @@ class Runner:
                 record["accounting"] = dict(saved["accounting"])
                 record["runtime"] = runtimes[tag]
                 results[tag] = record
+                model = weights = archive = saved = reloaded = None  # free 70M's model and archive before 160M's (re-check N-8)
+                gc.collect()
         except BaseException as error:  # noqa: BLE001 - after a ledger, an incident (an interruption included)
-            if not self._ran(state, "retrodict", entry):
-                self._withdraw(state, "retrodict")
+            if not self._ran(state, "retrodict", entry) and not isinstance(error, MismatchError):
+                self._withdraw(state, "retrodict")  # nothing ran; a table mismatch before a ledger is still counted (re-check S-1)
                 raise
             outcome = "mismatch" if isinstance(error, MismatchError) else "interrupted" if isinstance(error, (KeyboardInterrupt, SystemExit)) else "incident"
             self.write_file(None, {"experiment": EXPERIMENT, "kind": "a retrodiction attempt", **entry, "outcome": outcome,
                                    "error": f"{type(error).__name__}: {error}", **provenance, "run": run_id}, path=self.attempt_file(attempt))
             block = state["phases"]["retrodict"]
             block["attempts"] = attempts + [{**entry, "outcome": outcome, "run": run_id}]
-            code = self.record_incident(state, "retrodict", error, attempt=attempt)
-            block["status"] = self._retrodict_status(block["attempts"])
-            self.write_state(state)
-            return code
+            block["status"] = self._retrodict_status(block["attempts"])  # before the state that clears the mark (re-check N-1)
+            return self.record_incident(state, "retrodict", error, attempt=attempt)
         p70 = results["p70"]["chain"]
         passed = p70["stop"] is None and tuple(p70["read_set"] or ()) == tuple(self.setup.expected_t["p70"])
         outcome = "passed" if passed else "MD2_RETRODICTION_FAILED"
@@ -1329,10 +1349,11 @@ class Runner:
         block["attempts"] = attempts + [{**entry, "outcome": outcome, "run": run_id}]
         if passed:  # the MD-2 record first, then the attempt file, then the state (a kill in between is settled by _recover)
             self.write_file("md2", {"kind": "the MD-2 record: MD-2's code and its retrodictions on 70M and 160M (committed before discover)",
-                                    "version": md2.VERSION, "thresholds": dict(self.setup.thresholds), "setup": self.setup_record(), "code_sha256": code_digests(),
+                                    "version": md2.VERSION, "thresholds": dict(self.setup.thresholds), "code_sha256": code_digests(),
                                     "archives": {tag: {"path": ARCHIVES[tag], "sha256": sections[tag]["measurements"]["sha256"]} for tag in ARCHIVES},
                                     "inputs_sha256": run102.inputs_digest(inputs), "confirmation_sha256": rc.file_sha256(self.file("confirmation")),
-                                    "models": results, "status": "passed", "attempt": attempt, "attempts": block["attempts"], **provenance, "run": run_id})
+                                    "models": results, "status": "passed", "attempt": attempt, "attempts": block["attempts"], **provenance,
+                                    "setup": self.setup_record(), "run": run_id})
         self.write_file(None, {"experiment": EXPERIMENT, "kind": "a retrodiction attempt", **entry, "outcome": outcome,
                                "summary": {tag: {"chain": results[tag]["chain"], "checks": results[tag]["checks"]} for tag in results}, **provenance,
                                "run": run_id}, path=self.attempt_file(attempt))
@@ -1370,10 +1391,16 @@ class Runner:
         checks: dict[str, Any] = {"joints": {}, "md1_prefixes": {}}
         ref_tag = md1.tag(md1.ROUND_PLAIN, "PLAIN", "ref", md1.NO_DIRECTION)
         if tag == "p70":
-            for heads in [tuple(self.setup.expected_t["p70"])]:
+            first = [tuple(heads) for heads in record.get("first_pass", [])]
+            if not first:
+                raise MismatchError("p70: MD-2 measured no greedy set")
+            for heads in first[:1]:  # 70M's T_1 (design §4.7)
                 key = "+".join(heads)
                 if key not in per_frame:
-                    raise MismatchError(f"p70: the set {key} was not measured")
+                    raise MismatchError(f"p70: T_1 = {key} was not measured")
+                if len(heads) > 1:
+                    checks["joints"][key] = "no committed counterpart (T_1 has more than one head)"
+                    continue
                 if len(heads) == 1:
                     label = heads[0]
                     tags = {direction: md1.tag(md1.ROUND_SCAN, "HEAD", label, direction) for direction in (md1.INSTALL, md1.BLOCK)}
@@ -1457,7 +1484,7 @@ class Runner:
         base = {"kind": "the 410M discovery record (blind)", "contract_sha256": rc.file_sha256(self.file("contract")),
                 "md2_record_sha256": rc.file_sha256(self.file("md2")), "confirmation_sha256": rc.file_sha256(self.file("confirmation")),
                 "inputs_sha256": run102.inputs_digest(inputs), "code_sha256": code_digests(), "tolerances": tolerances, "runtime": runtime,
-                "setup": self.setup_record(), **self.provenance()}
+                **self.provenance(), "setup": self.setup_record()}
         run_id = self._begin(state, "discover", {"base": base})
         ids = [frame.frame_id for frame in frames]
         saved: dict[str, Any] = {"plain": {f: {} for f in ids}, "contrasts": {f: {} for f in ids}, "joint": {}, "g3": {}, "logits_digests": {}, "accounting": {}}
@@ -1466,6 +1493,7 @@ class Runner:
         def persist() -> None:
             _save_durably(saved, path)
 
+        saved["dla_inputs"] = {"u_bar": nouns.dw[list(scorable)].double().mean(dim=0), "gamma": weights.ln_final_w.double().reshape(-1), "eps": float(weights.eps)}
         try:
             self.md2_rounds(state, prefix, model=model, config=config, frames=frames, prompts=prompts, saved=saved, measure01=True, tolerances=tolerances,
                             forbidden=forbidden, nouns=nouns, scorable=scorable, weights=weights, persist=persist)
@@ -1486,7 +1514,7 @@ class Runner:
                      "commit": base["protocol_commit"], "run": run_id}
             self._write_discovery_incident(state, base, [entry], run_id)  # the record first, then the state
             block = state["phases"]["discover"]
-            block.update({"status": "incident", "incidents": [entry]})
+            block.update({"status": "incident", "incidents": [entry], "run": run_id})
             block.pop("running", None)
             self.write_state(state)
             self.log(f"INCIDENT (discover): {entry['message']}; the 410M answer is NOT_EVALUABLE_INCIDENT")
@@ -1494,7 +1522,7 @@ class Runner:
         chain = record["chain"]
         status = "result" if chain["stop"] is None else "stop"
         written = self.write_file("discovery", {**base, "status": status, "stop": chain["stop"], "md2": record, "run": run_id})  # the record first
-        state["phases"]["discover"].update({"status": status, "stop": chain["stop"]})
+        state["phases"]["discover"].update({"status": status, "stop": chain["stop"], "run": run_id})
         self._end(state, "discover")
         self.write_state(state)
         self.log(f"the 410M discovery: {status} ({chain['stop'] or chain['read_set']}); wrote {written.name}; an integrity review follows")
@@ -1503,6 +1531,28 @@ class Runner:
     def _write_discovery_incident(self, state: Mapping[str, Any], base: Mapping[str, Any], incidents: Sequence[Mapping[str, Any]], run: str | None) -> None:
         ledgers = {name: ledger_digest(keys) for name, keys in state["ledgers"].items() if name.startswith("discover|")}
         self.write_file("discovery", {**dict(base), "status": "incident", "stop": None, "incidents": list(incidents), "ledgers": ledgers, "run": run})
+
+    def check_bindings(self, state: Mapping[str, Any], inputs: Any, md2_record: Mapping[str, Any], discovery: Mapping[str, Any]) -> None:
+        """The records' cross-bindings (re-check S-3), in ``lock`` and in confirm's preflight: the MD-2 record is the last
+        retrodiction attempt's pass, under the frozen C₃ and the current inputs; a discovery record that ``discover``
+        wrote names the committed MD-2 record, contract, C₃ and inputs, and the state's run (the end of the 410M part writes
+        none of these)."""
+        frozen = state.get("confirmation_sha256")
+        retro = state["phases"].get("retrodict", {})
+        attempts = retro.get("attempts", [])
+        if retro.get("status") != "passed" or not attempts or md2_record.get("attempt") != attempts[-1]["attempt"] or md2_record.get("run") != attempts[-1].get("run"):
+            raise PhaseError("the MD-2 record is not the last retrodiction attempt's pass")
+        digest = run102.inputs_digest(inputs)
+        if md2_record.get("confirmation_sha256") != frozen or md2_record.get("inputs_sha256") != digest:
+            raise PhaseError("the MD-2 record names another C₃ or other inputs")
+        if "md2_record_sha256" in discovery:
+            expected = {"md2_record_sha256": rc.file_sha256(self.file("md2")), "contract_sha256": rc.file_sha256(self.file("contract")),
+                        "confirmation_sha256": frozen, "inputs_sha256": digest}
+            differing = sorted(key for key, value in expected.items() if discovery.get(key) != value)
+            if differing:
+                raise PhaseError(f"the discovery record's bindings differ from the files: {differing}")
+            if discovery.get("run") != state["phases"].get("discover", {}).get("run"):
+                raise PhaseError("the discovery record is not the state's discover run")
 
     # -- lock -------------------------------------------------------------------
 
@@ -1540,6 +1590,7 @@ class Runner:
             raise PhaseError("the lock needs a passed retrodiction")
         if discovery["status"] not in ("result", "stop", "incident"):
             raise PhaseError("the discovery record has no status")
+        self.check_bindings(state, self.inputs(), md2_record, discovery)
         frames = [frame_from_entry(entry) for entry in confirmation["frames"]]
         self.check_c3(frames)
         models = self.lock_models(confirmation, md2_record, discovery)
@@ -1615,6 +1666,7 @@ class Runner:
         if canonical(lock["models"]) != canonical(self.lock_models(confirmation, md2_record, discovery)):
             raise PhaseError("the lock's models are not the ones its records give")
         inputs = self.inputs()
+        self.check_bindings(state, inputs, md2_record, discovery)
         frames = self.c3_frames()
         self.check_c3(frames)
         order = [tag for tag in MODEL_ORDER if tag in lock["models"]]
@@ -1633,6 +1685,7 @@ class Runner:
         for index, tag in enumerate(order):
             model_lock = lock["models"][tag]
             config = self.setup.models[tag]
+            model = ex = None
             try:
                 model = self.load(config)
                 nouns, scorable = self.nouns_for(model, inputs)
@@ -1652,6 +1705,9 @@ class Runner:
                                         "accounting": accounting, "score": normalized(score)}
                 self.write_state(state)  # each model persisted as it completes
             except BaseException as error:  # noqa: BLE001 - an incident voids this model's labels (design §5)
+                if not any(name.startswith("confirm|") for name in state["ledgers"]):
+                    self._withdraw(state, "confirm")  # nothing ran yet: withdrawn, never spent (re-check S-2)
+                    raise
                 block["models"][tag] = {"status": "incident", "message": f"{type(error).__name__}: {error}", "at": pm.utc_now()}
                 if isinstance(error, (KeyboardInterrupt, SystemExit)):
                     for later in order[index + 1:]:
@@ -1660,6 +1716,9 @@ class Runner:
                 self.write_state(state)
                 if interrupted is not None:
                     break
+            finally:
+                model = ex = None  # free this model before the next loads (re-check N-8)
+                gc.collect()
         written = self._write_confirm_result(lock, discovery, block["models"], base, run_id)  # the record first, then the state
         block["status"] = "complete"
         self._end(state, "confirm")
@@ -1826,6 +1885,8 @@ class Runner:
     def report(self) -> int:
         """Recompute every score from the saved confirmation measurements (G0; a mismatch is a refusal) and render
         ``report.md`` with §6.6's descriptive quantities; no forward pass."""
+        state = self.load_state()
+        self._recover(state)  # an interrupted run is settled first (re-check N-2)
         result = self._verified(self.file("confirm")) if self.file("confirm").exists() else None
         if self.file("confirm").exists() and result is None:
             raise PhaseError(f"{FILES['confirm']}'s content digest does not verify")
@@ -1901,7 +1962,8 @@ class Runner:
                           f"- Baselines (no force): {({name: {'wins': value['wins'], 'p': value['p']} for name, value in score['baseline'].items()})}; "
                           f"Holm: {score['baseline_holm']}; coincides: {score['coincides']}.", ""]
             if tag in PREDICTIONS:
-                lines.append(f"- Predictions (no force): {PREDICTIONS[tag]}.")
+                kept = [score["per_frame"]["T"]["rec"][f] for f in frames if not weak[f]]
+                lines.append(f"- Predictions (no force): {PREDICTIONS[tag]}; measured minimum rec over the non-weak frames {num(min(kept) if kept else None)}.")
             if model_lock.get("md1_accepts_layer") is not None:
                 lines.append(f"- MD-1's own rule on T's layer: {'accepts' if model_lock['md1_accepts_layer'] else 'does not accept'} it.")
             lines += ["", "| arm | heads | median rec [95 % CI] | median ins [95 % CI] | median blk [95 % CI] |", "|---|---|---|---|---|"]

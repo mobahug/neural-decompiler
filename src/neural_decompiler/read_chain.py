@@ -397,7 +397,7 @@ def bootstrap_interval(values: Sequence[float], *, seed: int = BOOTSTRAP_SEED, r
                        level: float = 0.95) -> tuple[float, float]:
     """§6.6 (revision 4): a frame-bootstrap interval for §6.1's median — ``resamples`` resamples of the frames with a fresh
     ``torch.Generator().manual_seed(seed)``, each resample's median (the mean of the two middle values for an even count;
-    weak frames stay −∞), and the percentiles by nearest rank."""
+    weak frames stay −∞), and the percentiles by nearest rank (the ⌈pN⌉-th smallest of the N medians)."""
     data = torch.tensor([float(value) for value in values], dtype=torch.float64)
     n = int(data.numel())
     if n == 0:
@@ -409,8 +409,8 @@ def bootstrap_interval(values: Sequence[float], *, seed: int = BOOTSTRAP_SEED, r
     medians = ordered[:, mid] if n % 2 else 0.5 * (ordered[:, mid - 1] + ordered[:, mid])
     medians = torch.sort(medians).values
     tail = (1.0 - float(level)) / 2.0
-    low = int(math.floor(tail * (int(resamples) - 1)))
-    high = int(math.ceil((1.0 - tail) * (int(resamples) - 1)))
+    low = max(int(math.ceil(tail * int(resamples))) - 1, 0)  # nearest rank: the ⌈pN⌉-th smallest (re-check N-6)
+    high = max(int(math.ceil((1.0 - tail) * int(resamples))) - 1, 0)
     return float(medians[low]), float(medians[high])
 
 

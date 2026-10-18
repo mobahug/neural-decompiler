@@ -1,4 +1,4 @@
-"""Guarded launcher for Experiment 103's phases (design revision 4 §5 and §8; adapted from 102's ``launch_102.py``).
+"""Guarded launcher for Experiment 103's phases (design revision 5 §5 and §8; adapted from 102's ``launch_102.py``).
 
 101's pattern, reduced to what the runner does not already enforce. The runner already holds the phase rules, the ledgers
 written before any prompt, exact-once accounting, the token-sequence guards (C₃, 102's C and reserve), the snapshot
