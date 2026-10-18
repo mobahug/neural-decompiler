@@ -1,4 +1,4 @@
-"""MD-2, a multi-depth read discovery, and Experiment 103's confirmation statistics (design revision 3,
+"""MD-2, a multi-depth read discovery, and Experiment 103's confirmation statistics (design revision 4,
 ``docs/superpowers/specs/2026-10-17-experiment-103-multi-stage-read-discovery-design.md``).
 
 MD-2 keeps MD-1's measurements (``read_discovery``: behavior, the cue-position profile, the attention and the singleton
@@ -20,6 +20,7 @@ from typing import Any, Mapping, Sequence
 import torch
 
 from neural_decompiler import read_discovery as md1
+from neural_decompiler import read_intervention as ri
 
 VERSION = "MD-2 v1"
 STAGE_FLOOR = 0.05
@@ -103,9 +104,10 @@ def stage_heads(layer: int, delta: float, attention: Mapping[str, float | None],
 
 def stage_records(r_c: Mapping[int, float | None], n_layers: int, attention: Mapping[str, float | None],
                   singleton_d1: Mapping[str, float | None], n_heads: int, *, floor: float = STAGE_FLOOR,
-                  attention_min: float = ATTENTION_MIN, coverage: float = COVERAGE, fill: bool = False) -> list[dict[str, Any]]:
-    return [stage_heads(layer, delta, attention, singleton_d1, n_heads, attention_min=attention_min, coverage=coverage, fill=fill)
-            for layer, delta in stages(r_c, n_layers, floor)]
+                  attention_min: float = ATTENTION_MIN, coverage: float = COVERAGE, per_stage: int = HEADS_PER_STAGE,
+                  fill: bool = False) -> list[dict[str, Any]]:
+    return [stage_heads(layer, delta, attention, singleton_d1, n_heads, attention_min=attention_min, coverage=coverage, per_stage=per_stage,
+                        fill=fill) for layer, delta in stages(r_c, n_layers, floor)]
 
 
 def greedy_sets(records: Sequence[Mapping[str, Any]], *, max_stages: int = MAX_STAGES, max_heads: int = MAX_HEADS) -> list[tuple[str, ...]]:
@@ -183,6 +185,50 @@ def decide(*, behavior_record: Mapping[str, Any], r_c: Mapping[int, float | None
     return Chain(STOP_NO_COMPACT_READ, None, None, {"paths": {str(number): [list(item) for item in item_path] for number, item_path in passes}})
 
 
+def md1_prefix(layer: int, k: int, attention: Mapping[str, float | None], singleton_d1: Mapping[str, float | None], n_heads: int,
+               attention_min: float = ATTENTION_MIN) -> tuple[str, ...] | None:
+    """MD-1's own ``k``-head prefix on ``layer`` (design revision 4, §4.5, N8): the first ``k`` of the layer's candidates
+    (attention ≥ the floor) ranked by D1 singleton, in that rank order; ``None`` when the layer has fewer than ``k``
+    candidates (MD-1 never fills from heads below the floor)."""
+    ranked = md1.rank_candidates(md1.candidates(attention, layer, n_heads, attention_min), singleton_d1)
+    return tuple(ranked[:int(k)]) if len(ranked) >= int(k) else None
+
+
+ROBUSTNESS = (("stage_floor", 0.03), ("stage_floor", 0.10), ("attention_min", 0.0), ("attention_min", 0.2), ("coverage", 0.3),
+              ("coverage", 0.7), ("joint", -0.1), ("joint", 0.1), ("max_stages", 4), ("max_stages", 8))
+
+
+def robustness_map(*, behavior_record: Mapping[str, Any], r_c: Mapping[int, float | None], n_layers: int, attention: Mapping[str, float | None],
+                   singleton_d1: Mapping[str, float | None], n_heads: int, joint_d1: Mapping[tuple[str, ...], float | None],
+                   joint_d2: Mapping[tuple[str, ...], float | None]) -> list[dict[str, Any]]:
+    """§4.6's robustness map (revision 4, S5): one rule changed per cell — the stage floor 0.03/0.10, the attention floor
+    0/0.2, the coverage 0.3/0.7, both joint thresholds ±0.1, the stage cap 4/8 (the head cap stays 8). A cell whose
+    decision needs a joint that was not measured reports its stage sets and paths only."""
+    cells = []
+    for rule, value in ROBUSTNESS:
+        floor = value if rule == "stage_floor" else STAGE_FLOOR
+        attention_min = value if rule == "attention_min" else ATTENTION_MIN
+        coverage = value if rule == "coverage" else COVERAGE
+        shift = value if rule == "joint" else 0.0
+        max_stages = int(value) if rule == "max_stages" else MAX_STAGES
+        records = stage_records(r_c, n_layers, attention, singleton_d1, n_heads, floor=floor, attention_min=attention_min, coverage=coverage)
+        filled = stage_records(r_c, n_layers, attention, singleton_d1, n_heads, floor=floor, attention_min=attention_min, coverage=coverage,
+                               fill=True)
+        cell: dict[str, Any] = {"rule": rule, "value": value,
+                                "stages": [{"layer": r["layer"], "heads": list(r["heads"]), "skipped": r["skipped"]} for r in records],
+                                "path": [list(item) for item in greedy_sets(records, max_stages=max_stages)],
+                                "second_path": [list(item) for item in greedy_sets(filled, max_stages=max_stages)]}
+        try:
+            chain = decide(behavior_record=behavior_record, r_c=r_c, n_layers=n_layers, records=records, joint_d1=joint_d1, joint_d2=joint_d2,
+                           filled=filled, threshold_d1=JOINT_D1 + shift, threshold_d2=JOINT_D2 + shift, max_stages=max_stages)
+        except KeyError as missing:
+            cell.update({"decision": None, "unmeasured": str(missing)})
+        else:
+            cell["decision"] = {"stop": chain.stop, "read_set": None if chain.read_set is None else list(chain.read_set), "stages": chain.stages}
+        cells.append(cell)
+    return cells
+
+
 def md1_accepts(r_c: Mapping[int, float | None], n_layers: int, layer: int) -> bool:
     """Whether MD-1's own rule (Δ ≥ 0.5 and R_c ≥ 0.7 at that layer) accepts ``layer`` (design §6.6, N-e)."""
     deltas = drops(r_c, n_layers)
@@ -240,6 +286,8 @@ def random_same_layer(read_set: Sequence[str], attention: Mapping[str, float | N
             pool = [h for h in md1.candidates(attention, layer, n_heads, attention_min) if h not in members and h not in chosen]
             if not pool:
                 pool = [h for h in md1.heads_of_layer(layer, n_heads) if h not in members and h not in chosen]
+            if not pool:  # T holds at most 3 heads of a layer, so this needs a layer of fewer than 6 heads (none in 103's models)
+                raise ValueError(f"layer {layer} has too few heads outside T for a layer-matched random set")
             index = int(torch.randint(0, len(pool), (1,), generator=generator))
             chosen.append(pool[index])
         out.append(tuple(sorted(chosen, key=md1.label_parts)))
@@ -277,9 +325,10 @@ BOOTSTRAP_SEED = 20261017
 
 
 def shares(install_dc: float, block_dc: float, full_dc: float) -> dict[str, float]:
-    """``ins = Δc(install)/Δc_full``, ``blk = 1 − Δc(block)/Δc_full``, ``rec = ½(ins + blk)`` (MD-1's recovery)."""
-    ins = float(install_dc) / float(full_dc)
-    blk = 1.0 - float(block_dc) / float(full_dc)
+    """``ins = Δc(install)/Δc_full``, ``blk = 1 − Δc(block)/Δc_full``, ``rec = ½(ins + blk)`` (MD-1's recovery), with IEEE
+    semantics at a zero shift (``ri.ratio``; such a frame is weak, so its values never enter a median or a count)."""
+    ins = ri.ratio(float(install_dc), float(full_dc))
+    blk = 1.0 - ri.ratio(float(block_dc), float(full_dc))
     return {"ins": ins, "blk": blk, "rec": md1.recovery(install_dc, block_dc, full_dc)}
 
 
@@ -339,6 +388,30 @@ def holm(p_values: Mapping[str, Fraction], alpha: Fraction = ALPHA) -> dict[str,
         alive = alive and value <= alpha / (m - index)
         decisions[name] = alive
     return decisions
+
+
+BOOTSTRAP_RESAMPLES = 10_000
+
+
+def bootstrap_interval(values: Sequence[float], *, seed: int = BOOTSTRAP_SEED, resamples: int = BOOTSTRAP_RESAMPLES,
+                       level: float = 0.95) -> tuple[float, float]:
+    """§6.6 (revision 4): a frame-bootstrap interval for §6.1's median — ``resamples`` resamples of the frames with a fresh
+    ``torch.Generator().manual_seed(seed)``, each resample's median (the mean of the two middle values for an even count;
+    weak frames stay −∞), and the percentiles by nearest rank."""
+    data = torch.tensor([float(value) for value in values], dtype=torch.float64)
+    n = int(data.numel())
+    if n == 0:
+        raise ValueError("no values")
+    generator = torch.Generator().manual_seed(int(seed))
+    index = torch.randint(0, n, (int(resamples), n), generator=generator)
+    ordered = torch.sort(data[index], dim=1).values
+    mid = n // 2
+    medians = ordered[:, mid] if n % 2 else 0.5 * (ordered[:, mid - 1] + ordered[:, mid])
+    medians = torch.sort(medians).values
+    tail = (1.0 - float(level)) / 2.0
+    low = int(math.floor(tail * (int(resamples) - 1)))
+    high = int(math.ceil((1.0 - tail) * (int(resamples) - 1)))
+    return float(medians[low]), float(medians[high])
 
 
 def answer_410(*, incident: bool, chain: Chain | None, precondition_met: bool | None, carries_label: str | None,

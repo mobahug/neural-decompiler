@@ -1,34 +1,34 @@
-"""Guarded launcher for Experiment 103's phases (design revision 3 §8; adapted from 102's ``launch_102.py``).
+"""Guarded launcher for Experiment 103's phases (design revision 4 §5 and §8; adapted from 102's ``launch_102.py``).
 
 101's pattern, reduced to what the runner does not already enforce. The runner already holds the phase rules, the ledgers
-written before any prompt, exact-once accounting, the token-sequence guards (C, the reserve, 160M's D before discover),
-the snapshot digests, the scientific-path and commit checks, the run lock (taken by every phase method; re-check of
-`5d3ba13`, NOTE-A) and the interrupted-run recovery. This launcher adds:
+written before any prompt, exact-once accounting, the token-sequence guards (C₃, 102's C and reserve), the snapshot
+digests, the scientific-path and commit checks, the run lock (taken by every phase method) and the interrupted-run
+recovery. This launcher adds:
 
 - **The environment:** `HF_HUB_OFFLINE=1`, `PYTHONDONTWRITEBYTECODE=1` and the repository's `.venv` interpreter are
   required; torch runs on 4 threads (020's runtime, which `check_runtime` compares).
 - **A write allow-list** (an audit hook installed before the runner is imported). It refuses every open for writing,
   rename, replace, delete, mkdir, truncate, chmod or link inside the repository, except:
-  - `outputs/experiment-102/` and everything under it (the results state, measurements, the run lock and their
+  - `outputs/experiment-103/` and everything under it (the results state, measurements, the run lock and their
     temporary `.part` files);
-  - the runner's own records in the experiment folder (the phase files, `retrodiction-a<n>.json`, `calibration-*.json`,
-    `incident-*.json`, and their temporary `.part` files);
+  - the runner's own records in the experiment folder (`confirmation-103.json`, `contract-410m.json`,
+    `retrodiction-a<n>.json`, `md2-record.json`, `discovery-410m.json`, `preregistration-lock.json`, `preregistration.md`,
+    `confirm-result.json`, `report.md`, and their temporary `.part` files);
   - this run's evidence folder.
-  Plan § One-shot protections; the re-check of `e2b8d12`, NOTE-E, names the run lock's folder and file.
-- **A model allow-list per phase:** `TransformerBridge.boot_transformers` accepts only the models the phase may load,
-  and counts the loads. The freeze, the lock and `report` load none; `retrodict` only 70M; `contract` and `discover` only
-  160M; `calibrate`, `stage1` and `confirm` both; `verify` the record's model.
-- **A sentinel per (model phase, HEAD)**, created with `O_EXCL` in this run's evidence folder before the runner is
-  imported: a second launch of the same model phase at the same commit is refused.
+- **A model allow-list per phase:** `TransformerBridge.boot_transformers` accepts only the models the phase may load, at
+  their pinned revisions, and counts the loads. The freeze, the lock and `report` load none; `contract` and `discover`
+  only 410M; `retrodict` 70M and 160M; `confirm` the three.
+- **A sentinel per (model phase or freeze, HEAD)**, created with `O_EXCL` in this run's evidence folder before the runner
+  is imported: a second launch of the same phase at the same commit is refused.
 - **A run record** (`run-<phase>-<utc>.json` in the evidence folder): the phase, its arguments, HEAD, the sha256 of this
-  launcher, `run.py` and `read_transfer.py`, the versions, the start and end, the exit code, the model loads and every
+  launcher, `run.py` and `read_chain.py`, the versions, the start and end, the exit code, the model loads and every
   allowed repository write.
 
 Usage, from the repository root (the long phases under `caffeinate -i`):
 
     HF_HUB_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 caffeinate -i .venv/bin/python \\
-        experiments/102-blind-read-discovery-transfer/evidence/launch_102.py <phase> [runner arguments]
-    ... launch_102.py --self-test     # the hook's own check; no phase runs
+        experiments/103-multi-stage-read-discovery/evidence/launch_103.py <phase> [runner arguments]
+    ... launch_103.py --self-test     # the hook's own check; no phase runs
 """
 from __future__ import annotations
 
@@ -47,11 +47,11 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 EXPERIMENT_DIR = ROOT / "experiments/103-multi-stage-read-discovery"
 OUTPUTS = ROOT / "outputs/experiment-103"
-RECORD_PATTERNS = ("confirmation-103.json", "contract-410m.json", "md2-record.json", "discovery-410m.json", "preregistration-lock.json",
-                   "preregistration.md", "confirm-result.json", "report.md")
+RECORD_PATTERNS = ("confirmation-103.json", "contract-410m.json", "retrodiction-a*.json", "md2-record.json", "discovery-410m.json",
+                   "preregistration-lock.json", "preregistration.md", "confirm-result.json", "report.md")
 MODEL_PHASES = ("contract", "retrodict", "discover", "confirm")
-# The models each phase may load, by tag; the ids and revisions come from the pinned configurations (rt.P70, rt.P160)
-# once the hook is installed (a first launch with hand-written ids refused the pinned 160M, fail-closed).
+# The models each phase may load, by tag; the ids and revisions come from the runner's pinned configurations once the
+# hook is installed (102's first launch with hand-written ids refused the pinned 160M, fail-closed).
 MODELS = {"validate": (), "freeze": (), "contract": ("p410",), "retrodict": ("p70", "p160"), "discover": ("p410",), "lock": (),
           "confirm": ("p70", "p160", "p410"), "report": ()}
 THREADS = 4
@@ -186,6 +186,7 @@ def self_test(run_dir: Path) -> int:
     sys.addaudithook(guard.hook)
     results = {}
     probes = {"outputs/experiment-103/.self-test-probe": True, "experiments/103-multi-stage-read-discovery/.md2-record.json.abc.part": True,
+              "experiments/103-multi-stage-read-discovery/retrodiction-a1.json": True,
               str(run_dir.relative_to(ROOT) / "probe.txt"): True, "src/neural_decompiler/self_test_probe.py": False,
               "experiments/103-multi-stage-read-discovery/stray.json": False, "experiments/102-blind-read-discovery-transfer/probe.json": False}
     for relative, expected in probes.items():
@@ -217,7 +218,7 @@ def self_test(run_dir: Path) -> int:
 def main(argv: list[str]) -> int:
     _environment()
     if not argv:
-        raise SystemExit("usage: launch_102.py <phase> [runner arguments] | --self-test")
+        raise SystemExit("usage: launch_103.py <phase> [runner arguments] | --self-test")
     started = _utc()
     if argv[0] == "--self-test":
         return self_test(HERE / f"self-test-{started[:10]}")
@@ -252,7 +253,7 @@ def main(argv: list[str]) -> int:
     allowed_models = {pinned[tag].model_id: pinned[tag].revision for tag in allowed_tags}
     guard.guard_models(allowed_models)
 
-    record = {"experiment": "102", "kind": "a guarded phase launch", "phase": phase, "argv": argv, "head": head, "started": started,
+    record = {"experiment": "103", "kind": "a guarded phase launch", "phase": phase, "argv": argv, "head": head, "started": started,
               "launcher_sha256": _sha256(Path(__file__)), "run_py_sha256": _sha256(EXPERIMENT_DIR / "run.py"),
               "read_chain_sha256": _sha256(ROOT / "src/neural_decompiler/read_chain.py"),
               "python": platform.python_version(), "torch": torch.__version__, "torch_num_threads": torch.get_num_threads(),

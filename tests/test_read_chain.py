@@ -1,4 +1,4 @@
-"""MD-2 and Experiment 103's statistics (design revision 3), tier A: the retrodictions on the committed 70M and 160M
+"""MD-2 and Experiment 103's statistics (design revision 4), tier A: the retrodictions on the committed 70M and 160M
 numbers, the stage rules, the comparison sets and the outcome table."""
 from __future__ import annotations
 
@@ -180,3 +180,45 @@ def test_md1_would_accept_70m_layer_3_but_no_160m_layer():
 
 def test_the_median_treats_weak_frames_as_worst():
     assert md2.median([md2.WORST, 1.0, 2.0]) == 1.0 and math.isinf(md2.median([md2.WORST, md2.WORST, 1.0]))
+
+
+def test_md1_s_own_prefixes_never_fill_below_the_attention_floor():
+    """Revision 4, N8: MD-1's k-head prefix is the first k ranked candidates, or none (the 70M and 160M prefixes are the
+    ones 102's round 2 measured)."""
+    section = _section("md1-record.json")
+    assert md2.md1_prefix(3, 2, section["attention"], section["singleton_d1"], 8) == ("L03.H04", "L03.H07")
+    assert md2.md1_prefix(3, 3, section["attention"], section["singleton_d1"], 8) == ("L03.H04", "L03.H07", "L03.H02")
+    big = _section("discovery-160m.json")
+    assert md2.md1_prefix(3, 3, big["attention"], big["singleton_d1"], 12) == ("L03.H01", "L03.H06", "L03.H02")
+    attention = {md1.head_label(1, 0): 0.5, md1.head_label(1, 1): 0.05}
+    assert md2.md1_prefix(1, 2, attention, {md1.head_label(1, 0): 0.3, md1.head_label(1, 1): 0.2}, 2) is None
+
+
+def test_the_robustness_map_on_the_committed_160m_numbers():
+    section = _section("discovery-160m.json")
+    r_c = _r_c(section)
+    records = md2.stage_records(r_c, 12, section["attention"], section["singleton_d1"], 12)
+    path = md2.greedy_sets(records)
+    diagnostic = json.loads((EXP102 / "post-closure-2026-10-17/chain_diagnostic.json").read_text(encoding="utf-8"))["results"]
+    names = ("L3", "L3+L7", "L3+L7+L11", "chain4")
+    joint_d1 = {heads: diagnostic[name]["D1"] for heads, name in zip(path, names)}
+    joint_d2 = {heads: diagnostic[name]["D2"] for heads, name in zip(path, names)}
+    cells = {(cell["rule"], cell["value"]): cell for cell in md2.robustness_map(
+        behavior_record=section["behavior"], r_c=r_c, n_layers=12, attention=section["attention"], singleton_d1=section["singleton_d1"],
+        n_heads=12, joint_d1=joint_d1, joint_d2=joint_d2)}
+    assert len(cells) == len(md2.ROBUSTNESS) == 10
+    assert cells[("joint", -0.1)]["decision"]["read_set"] == ["L03.H01", "L07.H07"]  # j = 2 (0.696) passes 0.60 on D1, 0.657 ≥ 0.50 on D2
+    assert cells[("joint", 0.1)]["decision"]["read_set"] == ["L03.H01", "L07.H07", "L11.H00"]  # j = 3 (0.814 / 0.811) passes 0.80 / 0.70
+    for key in (("max_stages", 4), ("max_stages", 8), ("stage_floor", 0.1), ("coverage", 0.7)):
+        assert cells[key]["decision"]["read_set"] == ["L03.H01", "L07.H07", "L11.H00"], key
+    assert all(cell["decision"] is not None or cell["unmeasured"] for cell in cells.values())
+
+
+def test_the_bootstrap_interval_and_a_zero_shift():
+    assert md2.bootstrap_interval([0.7] * 36) == (0.7, 0.7)
+    low, high = md2.bootstrap_interval([index / 35 for index in range(36)])
+    assert 0.3 < low < 0.5 < high < 0.7 and md2.bootstrap_interval([index / 35 for index in range(36)]) == (low, high)  # seeded
+    low, high = md2.bootstrap_interval([0.9] * 30 + [md2.WORST] * 6)
+    assert low == high == 0.9
+    assert all(math.isnan(value) for value in md2.shares(0.0, 0.0, 0.0).values())  # a weak frame's values: never an exception
+
