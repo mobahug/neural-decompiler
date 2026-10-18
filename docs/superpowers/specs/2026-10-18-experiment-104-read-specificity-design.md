@@ -221,8 +221,8 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
   measured joints perhaps up to about 0.3, against T's 0.85. A pass is expected but not implied.
 - **The member tests are uncertain where predicted:** 410M's L07.H10 and 160M's L11.H00, each near the 0.10 margin.
 - **Selection:** `NOT_BEATS` is expected for 410M (on C₃ the wins were 8 and 9).
-- **Holm's counts** at n = 36: m = 1 needs 25 wins; m = 2 needs 26 and 25; m = 3 needs 26, 26 and 25. One win has
-  p = 0.0144 at 25 and p = 0.0058 at 26.
+- **Holm's counts** at n = 36: m = 1 needs 25 wins; m = 2 needs 26 and 25; m = 3 needs 26, 26 and 25. The one-sided
+  p is 0.0144 at 25 wins, 0.0057 at 26 and 0.0020 at 27.
 
 ## 8. Phases and run policy
 
