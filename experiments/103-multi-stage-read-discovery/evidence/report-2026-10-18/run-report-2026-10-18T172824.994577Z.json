@@ -1,0 +1,42 @@
+{
+ "experiment": "103",
+ "kind": "a guarded phase launch",
+ "phase": "report",
+ "argv": [
+  "report"
+ ],
+ "head": "1a19d0c20b95545b789e62fdcc93c9ec810ab3c8",
+ "started": "2026-10-18T17:28:24.994577Z",
+ "launcher_sha256": "13f7396a20794b643259f2f459974d831d534922ada86b3129297ccb9b0b4c90",
+ "run_py_sha256": "83df4d78e1f41edffc00eb600c810d96903691ac697e5e145a2a5b7431cc20d9",
+ "read_chain_sha256": "c7b89d04a4f71a474c523d74d8acac3790fde37f65698624578a9cd7f423c5a7",
+ "python": "3.12.13",
+ "torch": "2.14.0",
+ "torch_num_threads": 4,
+ "allowed_models": {},
+ "finished": "2026-10-18T17:28:31.032792Z",
+ "exit_code": 0,
+ "model_loads": [],
+ "allowed_writes": [
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-103/.run.lock"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/103-multi-stage-read-discovery/.report.md.iz18iv4c.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/103-multi-stage-read-discovery/.report.md.iz18iv4c.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/103-multi-stage-read-discovery/report.md"
+   ]
+  ]
+ ],
+ "refused": []
+}

@@ -350,3 +350,111 @@ Measured against the strict rule as the 22 added flags applied it (carried, pull
   - Flagged rows are replaced from the 8 spares (181–188), so up to 8 more flags fit without a shortfall. Among the spares, 186 "assembled" and 187 "shipped" take animate objects only weakly, in phrasal uses.
   - Any change needs a new committed check before the freeze, and an update to §3 l.69–70.
 - Within C₃, packed, planted and rented each occur twice.
+
+## Focused verification of `9c18253` (design revision 5 at `5a313d9`), 2026-10-18: GO (5 SHOULDs resolved, S-5 partly, S-6 deferred as operational; 7 NOTEs V-1 to V-7); source sha256 `11744d6c584f7b4921bc11d84b455774722fbd606b94da78eb8f3186b4fb3a7c` (verbatim)
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+# Experiment 103: verification of `9c18253` (design revision 5 at `5a313d9`) against the re-check of `723e4ea`, 2026-10-18
+
+## What I verified and ran
+- **Read:**
+  - the design diff from `723e4ea` to `5a313d9`;
+  - the code diff from `5a313d9` to `9c18253` (`run.py`, `read_chain.py`, the tests, the launcher and its new self-test);
+  - the reviews file;
+  - the uncommitted `human-linguistic-check.json`.
+- **The recorded re-check is verbatim:** the text in `2026-10-18-experiment-103-implementation-reviews.md` (from l.137) is byte-identical to my `REVIEW.md` (sha256 `f0ac84c3…`, as cited).
+- **Ran** (outputs are in the scratch folder `exp103-recheck/`):
+  - **The tier-B tests:** 57 passed, 1 skipped (128 s).
+  - **The pinned-70M rehearsal:** passed (165 s). It compares 2,736 contrasts bit for bit with 102's archive (R0 144, R1 profile patches 864, R1 head patches 1,728), not 3,888 as the message says. G3, the L0 check, T₇₀ and C₃'s measure also hold.
+  - **`run.py validate`:** exit 0. The human check is NOT committed: 39 kept, 45 flagged.
+  - **Scratch scripts:**
+    - `v1`: the check, row by row.
+    - `v2`: `Runner.select_c3` with the pinned tokenizer, the production inputs and G7.
+    - `s3`/`s4`: my re-check's failure scenarios replayed at `9c18253`, plus new edge cases, on TinyPlural worlds in scratch.
+- **Not run:** any production phase, the launcher, 160M or 410M. `git status` is unchanged (only the untracked check) and `outputs/experiment-103/` is empty.
+
+## Verdict
+- **(a)** 5 SHOULDs are resolved; S-5 is partly resolved (one stale count); S-6 is deferred as stated (operational).
+  - Of the 15 NOTEs: 11 are resolved and 2 partly (N-6, N-14). N-1 is resolved in part (a); N-1(b), N-12 and N-15 are deferred as stated.
+- **(b)** I found no new defect on the single-shot paths: discover, confirm, their recovery and their bindings. There are 7 minor NOTEs (V-1 to V-7).
+- **(c)** The human check is faithful to all four answers, and `select_c3` gives exactly the stated C₃.
+- **(d)** All tests pass.
+- **Go / no-go:** **GO** for committing the human check (fix one word first, V-3), then `freeze`, `contract` and `retrodict`. Before `retrodict`, I recommend landing the small code NOTEs V-1, V-4 and V-5 in one commit, because any change to `src/` or `run.py` after the MD-2 record would force a reviewed defect re-run of `retrodict` and a contract rebind (V-7).
+
+## (a) The re-check's findings
+| # | status | evidence |
+|---|---|---|
+| S-1 | RESOLVED | `run.py:1335`: a `MismatchError` before a ledger is recorded as a counted `mismatch` attempt; other errors are still withdrawn. Design §5 l.248–249. Test `tests/…:828`. Replay (scratch) as expected. |
+| S-2 | RESOLVED | `run.py:1708–1710`: with no `confirm|` ledger, the run is withdrawn and the error re-raised. Design §5 l.260–261. Test `:845`. Replay `s3` B′: a Ctrl-C while 70M loads leaves no `confirm` phase and no result, and confirm then runs. An interruption while 160M loads, after 70M completed, still voids 160M and 410M, as §5 l.268–269 states (by design). |
+| S-3 | RESOLVED | `check_bindings` (`run.py:1535–1555`) runs in `lock` (`1593`) and in confirm's preflight (`1669`). Discover's block now carries `run` (`1517`, `1525`, `557–563`). Replays: an MD-2 record edited after discover is refused ("bindings differ … md2_record_sha256", `s3` F′), and so is an edited contract (`contract_sha256`, `s3` F2). The incident record of a killed discover passes, then lock and confirm run (`s4`). No repository test covers the refusals (V-6). |
+| S-4 | RESOLVED | §4.7 l.189–190, §6.7 l.356–357 and §5 now state one rule. The code is unchanged (it already followed §5). Test `:866`. |
+| S-5 | PARTLY | §3 l.103–107 and §9 l.416–419 are corrected, but §9 l.418 still says "5 of its 33 verbs are D's (baked, bought, packed, sliced, stored)". After the fourth answer, C₃'s 33 verbs include neither packed nor sliced; only 3 are D's (baked, bought, stored; script `v2`). See V-2. |
+| S-6 | DEFERRED, as stated | Design §14 l.493: discover and confirm are launched detached and polled. Discover is still about 60–90 min (R1 runs 17,280 410M runs); confirm is about 10–15 min. Retrodict took 3.5 min in 102; detaching it too is cheap. |
+| N-1 | (a) RESOLVED; (b) DEFERRED, as stated | (a) `run.py:1343`: the status is set before `record_incident`. `1250`: the cap is counted from the attempts. Replay `s3` K: a lost `ended` status still refuses a third attempt. (b) Unchanged. A stop masked as an interruption re-runs with a review only; it recurs and is counted. |
+| N-2 | RESOLVED | `run.py:1888–1889`: `report` settles first (test `:607`). Replays: `s3` E′ (a killed confirm) and `s4` (a killed discover with no record) are both settled by `report`. |
+| N-3 | RESOLVED | Provenance now carries `setup_name` (`run.py:426`). The full `setup` is in the MD-2 record (`1356`) and in the discovery record (`1487`), verified in scratch records. |
+| N-4 | RESOLVED | `run.py:935` uses the failed attempt's commit. |
+| N-5 | RESOLVED | `run.py:1394–1400` checks 70M's T₁ (the first greedy set). Test `:866` now ends in `MD2_RETRODICTION_FAILED`. |
+| N-6 | PARTLY | `read_chain.py:412`: `tail = (1−0.95)/2 = 0.025000000000000022`, so `ceil(tail·N) − 1` = 250. Nearest rank (⌈pN⌉ = 250) is index 249: the lower bound is now one rank high. The upper bound is right (9749). See V-1. |
+| N-7 | RESOLVED | §5 l.250–251. |
+| N-8 | RESOLVED | Confirm frees each model and collects (`run.py:1719–1721`). Retrodict frees 70M's model and archive before 160M's (`1332–1333`). R0 now keeps only what MD-2 reads, about 0.13 GB for 410M. The capture path is unchanged (`capture_prompt` always forces `use_attn_result`), and the rehearsal confirms it bit for bit. |
+| N-9 | RESOLVED | `run.py:1287–1290`: both snapshots and archives are checked before the mark. |
+| N-10 | RESOLVED | `evidence/self-test-2026-10-18/self-test.json`: 8/8 probes, including `retrodiction-a1.json`. |
+| N-11 | RESOLVED | (a) Row 1, l.346. (b) l.358–359; the code still refuses, which is the stated policy. (c) l.318. (d) l.163–169. |
+| N-12 | DEFERRED, as stated | Equal in production. |
+| N-13 | RESOLVED | The DLA inputs are saved (`run.py:1496`; seen in a scratch `.pt`). The report gives the measured minimum `rec` (`1965–1966`). |
+| N-14 | PARTLY | Added tests: S-1, S-2, a rebind, two `MD2_RETRODICTION_FAILED` attempts, a stopped discovery end to end, discover's G3 and G0 incidents, and `report` settling a killed confirm. Still missing: the `check_bindings` refusals and an L0-check incident (V-6). |
+| N-15 | DEFERRED, as stated | Low risk. |
+
+## (b) New defects on the single-shot paths: none; minor NOTEs
+**Checked and sound:**
+- **R0's reduced captures.**
+  - `tables` and `dla` read the attention at `p_t`, the heads and the last `RESID_POST` at `p_t`.
+  - R1 reads `RESID_PRE` at `p_c` and `p_t` and the heads; the J rounds read the heads.
+  - All of these are still captured, and nothing reads other positions.
+  - `capture_prompt` forces `use_attn_result`, so `three` and `many` take the same forward. The L0 check compares two runs that both use it.
+- **`check_bindings`** cannot refuse a normal flow:
+  - a discover result or a discover incident (in process or recovered): bindings and `run` present;
+  - the 410M part ended by the contract: no `md2_record_sha256`, so the check is skipped.
+- **S-2's withdrawal can happen only before any `confirm|` ledger,** so the loop never continues past it, and it matches `_recover`'s withdrawal of a killed run.
+- **`select_c3`** keeps the freeze's logic unchanged.
+
+**NOTEs:**
+- **V-1 (N-6).** `read_chain.py:412` gives index 250 for the lower bound, where nearest rank gives 249. Use exact arithmetic, for example `tail = (Fraction(1) - Fraction(str(level))) / 2`, then `ceil(tail*N) - 1`. It has no force; fix it before `retrodict` (see V-7).
+- **V-2 (S-5).** §9 l.418 should read "3 of its 33 verbs are D's (baked, bought, stored)". This is a documentation fix, and the freeze does not depend on it. Within C₃, mapped (122, 184), planted (101, 133) and rented (143, 160) each occur twice.
+- **V-3.** The check's `method` begins "decided in three answers" but records four. Change it to "four" before committing; the freeze binds the file by sha256.
+- **V-4.** `render_preregistration` (`run.py:1642`) writes "design revision 4 §6" into `preregistration.md`. Use `DESIGN["revision"]`.
+- **V-5.** `saved["dla_inputs"]` is computed after `_begin` and outside the `try` (`run.py:1496`). A failure there would leave a mark with no ledger, which the next phase withdraws, so it is harmless. Move it before `_begin`.
+- **V-6.** No test covers the `check_bindings` refusals; `s3` F′/F2 show they work. No test covers an L0-check incident.
+- **V-7. Sequencing and wording.**
+  - `lock` cannot settle a killed discover that left no record: it requires the committed discovery (`run.py:1581`) before `_recover` (`1585`). `report`, `contract` and `retrodict` can settle it.
+  - §5 l.228–229 says "`freeze` loads none"; `freeze` does load the state (`run.py:808`), but it refuses whenever another phase exists.
+  - Every code change after the MD-2 record forces a reviewed defect re-run of `retrodict` and a contract rebind. So bundle V-1, V-4 and V-5 before `retrodict`, ideally before `contract`.
+
+## (c) The human check (four answers) and C₃: FAITHFUL
+- **Rows:** 84. Every text equals `RESERVE_TEXTS` and `CANDIDATES`.
+- **Flags:** 45 `flag` rows, exactly `AI_FLAGS`, which is the union of the four answers (12 + 4 + 22 + 2 + the five new: 113, 118, 125, 142, 158).
+  - Each reason is "AI flag upheld by the user: <AI_FLAGS[n]>".
+  - `ai_flag` and `ai_flag_round` equal `AI_FLAGS` and `FLAG_ROUNDS`. The five carry the new round "the AI re-check's advisory (likely and borderline), shown 2026-10-18".
+- **Keeps:** 39 `keep` rows, each with an empty reason and no flag fields.
+- **Extra key:** only 138's harmless `review_note`.
+- **Method:** it quotes all four answers verbatim, including "Flag the 5 likely/borderline (Recommended)" and its description. Only the "three answers" wording is off (V-3).
+- **`Runner.select_c3`** with the pinned tokenizer and the production G7 (48,245 sequences; 77/77 eligible):
+  - **C₃** = 101, 105, 110, 114, 115, 120, 122, 130, 133, 140, 141, 143, 152, 154, 155, 159, 160, 166–178, 180–185. This is exactly the stated set.
+  - **Checks:** `check_c3` passes. Of the 144 sequences, none was executed and none is in D. The only overlap with 102's guard is reserve 101, 105 and 110, as before.
+  - **Spares:** 186, 187 and 188.
+- **Advisory (an AI opinion):** the new rows 181 sipped, 183 wrung and 184 mapped take inanimate objects. 182 scraped and 185 docked are at most weak, like the kept weak rows. I recommend no further flags.
+
+## (d) Tests
+- `tests/test_experiment_103_runner.py` and `tests/test_read_chain.py`: 57 passed, 1 skipped (the rehearsal, which needs its switch).
+- The rehearsal, run with `NEURAL_DECOMPILER_RUN_PYTHIA_SMOKE=1`, passed.
+
+## Go / no-go
+- **Commit the human check: GO,** after changing "three answers" to "four answers" (V-3).
+- **`freeze`: GO** once the check is committed. It will build the C₃ above and refuses otherwise. V-2 is a documentation erratum to fix before `lock`.
+- **`contract`: GO.** It runs neutral prompts and can be re-run.
+- **`retrodict`: GO.** S-1, S-4, N-1(a), N-9 and N-10 are in place.
+  - Recommended first: one commit with V-1, V-4 and V-5 (and V-6's tests if wanted). After the MD-2 record, every code change costs a reviewed defect re-run and a rebind.
+  - Retrodict is short but can be run detached as well.
+- **Before `discover` and `confirm`:** S-6 (a detached launch, polled).
