@@ -1,0 +1,57 @@
+{
+ "experiment": "105",
+ "kind": "a guarded phase launch",
+ "phase": "freeze",
+ "argv": [
+  "freeze"
+ ],
+ "head": "09f9413fff3c4848eb0cbc8a66bd3a61f47f5a44",
+ "started": "2026-10-19T19:18:51.263654Z",
+ "launcher_sha256": "b471385e5c4688d5459be5b87ac7245cb4044324b0acb3cf9908d59c39edc26b",
+ "run_py_sha256": "6d65ba0e79a3ed6675a052ff659cd02f4ed357e35a7d85d76471a5e9fad7416d",
+ "run_104_sha256": "d203b15014c6aa4cfd8a73e18c13004e15227ee06412d836c9dccef9dc87c64d",
+ "run_103_sha256": "83df4d78e1f41edffc00eb600c810d96903691ac697e5e145a2a5b7431cc20d9",
+ "preflight": null,
+ "python": "3.12.13",
+ "torch": "2.14.0",
+ "torch_num_threads": 4,
+ "allowed_models": {},
+ "finished": "2026-10-19T19:19:19.334977Z",
+ "exit_code": 0,
+ "model_loads": [],
+ "allowed_writes": [
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-105/.run.lock"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/105-cross-template-read/.frames-105.json.r21dt1_w.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/105-cross-template-read/.frames-105.json.r21dt1_w.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/105-cross-template-read/frames-105.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-105/.results.json.9ny4zfpv.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-105/.results.json.9ny4zfpv.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-105/results.json"
+   ]
+  ]
+ ],
+ "refused": []
+}
