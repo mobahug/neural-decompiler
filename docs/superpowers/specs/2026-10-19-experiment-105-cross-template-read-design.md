@@ -1,4 +1,4 @@
-# Experiment 105: does the blindly found read survive a different sentence frame? (design, revision 3)
+# Experiment 105: does the blindly found read survive a different sentence frame? (design, revision 4)
 
 - **Date:** 2026-10-19.
 - **Authorization:** `experiments/105-cross-template-read/evidence/authorization-2026-10-19.md`. The user made two
@@ -10,7 +10,9 @@
   - 104 tested it on fresh frames (closed `999c84f`). As a set it was specific against disjoint head sets. L07.H02 and
     L17.H04 were each `NEEDED`, and L07.H10 `NOT_SHOWN_NEEDED`. MD-2 was not shown to select better than D1 rankings.
 - **Reviews.** Every review of this design is an AI review unless a human is named. The review of revision 1 and the
-  re-check of revision 2 are verbatim in `2026-10-19-experiment-105-design-reviews.md`. §15 and §16 list what changed.
+  re-check of revision 2 are verbatim in `2026-10-19-experiment-105-design-reviews.md`. The review of revision 3 with its
+  implementation (`151a7a2`) is verbatim in `2026-10-19-experiment-105-implementation-reviews.md`. §15, §16 and §17 list
+  what changed.
 
 ## 1. Why 105
 
@@ -33,8 +35,9 @@ when the frame changes?
 - the cue words;
 - the adjective token.
 
-**Not held fixed:** the cue's absolute position. Over the 72 pairs, `p_c` on template 2 minus `p_c` on template 1 is −3 in 1
-pair, −2 in 15, −1 in 23, 0 in 24, +1 in 7 and +2 in 2. The paired analysis reports results by this difference.
+**Not held fixed:** the cue's absolute position. Over the 72 pairs, `p_c` on template 2 minus `p_c` on template 1 is −2 in
+17 pairs, −1 in 23, 0 in 23, +1 in 7 and +2 in 2 (revision 4's rows). The paired analysis reports results by this
+difference.
 
 **What 105 cannot test (stated to the user before the check; §12).** In every template the frozen code allows, the cue
 is the token directly before the adjective. So 105 cannot tell a head that reads number from a head that copies the
@@ -161,7 +164,18 @@ For each adjective of C₂, each read's `rec` on template 2 is shown against its
 - also T₂ against T₄₁₀ on C₂, if they differ (both directions: frames where T₂ − T₄₁₀ > 0.10, and where
   T₄₁₀ − T₂ > 0.10).
 
-The report gives the Spearman correlation and the median paired difference.
+The report gives the Spearman correlation and the median paired difference (revision 4 makes this exact):
+- **The C₄ values** are recomputed in `report` from 104's saved confirm contrasts, verified against the sha256 digests in
+  104's committed `confirm-result.json`, with 104's `recoveries` and 104's lock names (its `T` set, equal to the read 105
+  measures). If 104's measurements are missing or do not verify, the model's comparison is reported as unavailable.
+- **The pairs** come from `frames-105.json` (each C₂ frame's `paired` number) and 104's `confirmation-104.json`. A
+  spare-filled C₂ frame is unpaired. A pair with either frame weak in that model is excluded and listed.
+- **Per read:** the number of pairs used, Spearman's correlation of `rec` on C₂ against `rec` on C₄ (average ranks for
+  ties), the medians on each template, and the median paired difference (C₂ − C₄); the same, minus the correlation, by
+  the shift `p_c(C₂) − p_c(C₄)` and by preposition; and every pair's row.
+- **T₂ against T₄₁₀ on C₂,** whenever T₂ is found and differs from T₄₁₀ (whatever the precondition and `CARRIES`): over
+  the non-weak frames, the frames where T₂ − T₄₁₀ > 0.10, the frames where T₄₁₀ − T₂ > 0.10, and the median difference.
+  These are descriptive. The T2_VS_T410 test (§7) stays gated on the precondition and on T₂'s `CARRIES`.
 
 ## 4. Data
 
@@ -197,7 +211,10 @@ Across the 84:
 - The preposition is one of the six above.
 - The text is new.
 
-All 84 pass: `p_c` is 4 (14 rows), 5 (41), 6 (24) or 7 (5). The assistant checked this before this revision.
+- **The text is exactly six words:** "The", one occupation word, the verb, the preposition, `{cue}` and the adjective (the
+  implementation review's N5: a two-word occupation such as "tour guide" is not admitted).
+
+All 84 pass: `p_c` is 4 (13 rows), 5 (44), 6 (23) or 7 (4). `validate` checked this for revision 4's rows.
 
 ### The prompts
 
@@ -206,8 +223,8 @@ Each frame has the prompts `ref` (the cue `one`, id 581), `two` (767), `three` a
 
 ### The human linguistic check
 
-The user checks all 84 rows, each as `keep` or `flag`; a flag needs a reason. The question asked is recorded as the
-check's instructions. Flag a row if:
+The user checks all 84 rows, each as `keep` or `flag`; a flag needs a reason, and each row carries its checked text,
+which must equal the runner's. The question asked is recorded as the check's instructions. Flag a row if:
 - the verb phrase does not naturally take a plural inanimate object described by the adjective;
 - the occupation does not fit;
 - the adjective reads as a noun or an adverb here (the user's strict rule from 103);
@@ -221,7 +238,7 @@ The checker is asked not to consult the paired template-1 per-frame results.
 
 1. **A paired alternate.** For each flagged paired row, the assistant writes an alternate after the check: the same
    adjective, with another occupation and verb phrase (with the same preposition, where possible). The user checks the
-   alternates in a short second round.
+   alternates in a short second round, whose question is recorded as its own instructions.
    - Row n's alternate is numbered n + 100 and named `np-prep-105-<n + 100>`.
    - The D1/D2 split is fixed by the frame ids, so a replaced row can move between D1 and D2. The freeze record reports
      this.
@@ -232,6 +249,9 @@ The checker is asked not to consult the paired template-1 per-frame results.
 ### The freeze (tokenizer only, from the committed check)
 
 The freeze writes `frames-105.json`, holding:
+- the split of D₂ into D1 and D2 (`md1.split_d` over the frozen ids), the prepositions per half and in C₂, and every
+  row that a replacement moved between D1 and D2 against the split of the rows as written (the implementation review's
+  N3; the balance of §2 holds exactly only when no D₂ row is replaced);
 - D₂ and C₂;
 - each frame's pairing and family;
 - the rejected rows with their reasons.
@@ -310,7 +330,8 @@ own `reproduce` and `discover` ledgers. The `reproduce` ledgers carry D's frame 
   2. the Spearman correlation over the 384 heads between D₂'s and D's singleton tables, and between their DLA tables,
      with the top-10 overlaps;
   3. D₂'s R_c beside D's, with the drops at layers 7 and 17;
-  4. H2's outcome in each cell of MD-2's robustness map (unmeasured cells reported as such);
+  4. H2's outcome in each cell of MD-2's robustness map. A cell whose decision needed a joint that was not measured is
+     reported as `UNMEASURED`, with the map's message (on 103's record, the coverage-0.3 cell);
   5. L07.H02's coverage of Δ₇ on D₂.
 - **The calibration's definitions (the re-check's N7):**
   - **A rank** is 1 for the largest value. A tied head takes the smallest rank of its tie, and a head without a finite
@@ -382,7 +403,12 @@ own `reproduce` and `discover` ledgers. The `reproduce` ledgers carry D's frame 
   - the saved dictionary;
   - the profile and singleton rounds, and the joint rounds.
 - **What a difference means:**
-  - A difference in the rounds or their G3 values is an environment mismatch (as in (b)).
+  - A difference in the rounds or their G3 values is an environment mismatch (as in (b)). So is a failure inside 103's
+    round code on spent data: a G3 value above the tolerance, or an L0 patch that does not reproduce the plain logits
+    (103's code raises these as incidents; the gate re-raises them as environment mismatches).
+  - In production the gate also asserts the counts: 2,736 round contrasts and 288 joint contrasts compared. Another
+    count, with every compared contrast equal, is a wiring defect.
+  - The record stores (e)'s own tolerance (`rt.TOLERANCES_70M`) beside the 410M contract's, which (b) uses.
   - A difference in the joints, or in the record, with the rounds equal, is a wiring defect (as in (a)). It is fixed by a
     reviewed re-run, and a second ends 105.
 
@@ -527,6 +553,9 @@ T2_VS_T410's readings:
 - **T₂'s own label** answers Q4: whether MD-2's blind read on template 2 is a set-specific read on fresh template-2
   frames.
 
+`report` renders the matching row of the readings table, T2_VS_T410's reading and the `CORE_SAME` qualification
+mechanically, from the answer and the discovery record (the implementation review's N7).
+
 The final report states Q4 and Q5, and what remains open.
 
 ## 9. Power and expectation (before any outcome)
@@ -567,7 +596,8 @@ The final report states Q4 and Q5, and what remains open.
 - no runner change runs before it is reviewed (104's process lesson).
 
 **Memory (the re-check's SF).** Before `reproduce`, `discover` and `confirm`, the launcher refuses unless both hold:
-- macOS's free, inactive, speculative and purgeable pages add up to at least 3 GiB. Free swap is not counted: macOS
+- macOS's free, inactive and speculative pages add up to at least 3 GiB. Purgeable pages overlap these counts, so
+  they are recorded and not counted (revision 4). Free swap is not counted: macOS
   grows swap on demand, so the swap left in its files bounds nothing;
 - at least 10 GB of disk is free, since dynamic swap grows into it.
 
@@ -576,12 +606,22 @@ save of its measurements. If the launcher refuses, the user is asked to close he
 
 ## 11. Gates and integrity
 
-- **G0:** every number recomputes from the saved measurements (the reproduction's, the discovery's and confirm's).
+- **G0:** every number recomputes from the saved measurements:
+  - **the discovery's:** `discover` recomputes its record from the saved file before writing it; `lock` and `report`
+    check the file's sha256 and re-derive the record from it with the adapter's `analyse` and the DLA shim (gate (a)'s
+    mechanism; no model);
+  - **the reproduction's:** its comparisons are made against the archives when it runs; `lock` checks its saved
+    measurements' sha256;
+  - **confirm's:** `report` recomputes every score and the answer from the saved contrasts.
+- **The discovery's descriptive summary** (H1's stage check, H2 and the calibration) runs after the once-only runs. A
+  failure there is recorded in the record's `summary` and is never an incident; H2 is then recomputed from the chain
+  (the implementation review's S4).
 - **G3:** as in 103's discovery, with the contract's tolerance.
 - **G7:** freshness against every executed ledger, 105's own included, and a barrier in confirm's preflight.
 - **Ledger authentication:** 102's and 103's ledgers, pinned by name; 104's six against 104's committed accounting.
 - **The inputs:**
-  - D's frames, labels and nouns: their digest equals 103's MD-2 record's;
+  - D's frames, labels and nouns: their digest equals 103's MD-2 record's, checked by `reproduce`, `discover` and
+    `lock`, and stored in the reproduction record, the discovery record and the lock (the implementation review's S3);
   - D₂ and C₂: bound by `frames-105.json`, which `discover` and the lock bind.
 - **The code:** the 39 files bound by 103's discovery record must be unchanged, and the reproduction gate must pass. The
   discovery record and the lock bind 105's runner digest.
@@ -597,7 +637,7 @@ save of its measurements. If the launcher refuses, the user is asked to close he
   - A template with a gap needs a code change, which would be a new protocol.
 - **The adjective is paired.** Template 2 changes the frame before the cue, not the adjective. A sameness result
   generalizes across frames, not across target tokens.
-- **The absolute position is not held fixed.** The cue moves by −3 to +2 tokens between pairs (§1). The paired
+- **The absolute position is not held fixed.** The cue moves by −2 to +2 tokens between pairs (§1). The paired
   analysis reports results by this shift.
 - **Six prepositions.** These were chosen so that no particle or numeral idiom arises. The result does not generalize to
   prepositions outside them.
@@ -683,6 +723,28 @@ frame (the authorization's second answer). 105's claim is about invariance to th
 | N12 | gate (b)'s own loop, with G3 values and logits digests compared (§6) |
 | N13 | head verbs may repeat; the frames' family field (§2, §4) |
 
+## 17. Changes in revision 4 (the implementation review of `151a7a2`: READY WITH CHANGES, 0 BLOCKERs, 5 SHOULDs, 9 NOTEs)
+
+Every change lands before `reproduce`, from which point the runner is frozen.
+
+| finding | change |
+|---|---|
+| S1: unmeasured robustness cells | reported as `UNMEASURED` with the map's message (§5); the known-answer test asserts the coverage-0.3 cell |
+| S2: the paired analysis | implemented in `report` as §3 now states: 104's saved C₄ contrasts verified by digest, per read and by shift and preposition, every pair's row; T₂ against T₄₁₀ in both directions whenever they differ |
+| S3: the inputs binding | checked by `reproduce`, `discover` and `lock`, and stored in their records (§11) |
+| S4: the summary after the runs | guarded: a failure is recorded, never an incident; H2 recomputed from the chain (§11) |
+| S5: test coverage | tier-B tests of the lock, the scores, the answer and the renders on production-shaped plans (103's record standing in for D₂'s, six cases), and of the real eligibility rules on adversarial alternates |
+| N1: gate (e) | in-round G3 and L0 failures are environment mismatches; the counts asserted; (e)'s tolerance recorded (§6) |
+| N2: the rehearsal | the executor's forbidden maps spied in every phase; every file snapshotted |
+| N3: the freeze record | D₂'s halves, the prepositions per half and in C₂, and the moved rows (§4) |
+| N4: the human check | the instructions and every row's text are required; the alternates' round records its own instructions |
+| N5: the template | exactly six words (§4) |
+| N6: G0 | `lock` and `report` re-derive the discovery from its saved file; `lock` checks the reproduction's file (§11) |
+| N7: the readings | rendered mechanically, with the `CORE_SAME` qualification and T2_VS_T410's reading (§8) |
+| N8: recovery | a restored discovery incident keeps its incidents in the state |
+| N9: memory | purgeable pages recorded, not counted (§10) |
+| the advisory's likely flags | 338 "The appraiser dealt with {cue} genuine" and 380 "The deckhand pressed against {cue} fixed" replace the rows the advisory found likely to be flagged; 349 "struggled against" and 371 "sewed with" keep the balance of prepositions (C₂: 6 each). All 84 remain eligible; §1's shifts and §4's `p_c` counts are recomputed |
+
 ## Appendix: the 84 candidates
 
 | # | set | template-2 text | paired template-1 frame |
@@ -724,7 +786,7 @@ frame (the authorization's second answer). 105's claim is about invariance to th
 | 335 | D₂ | The photographer hiked toward {cue} scenic | 184: Adrian and Joan mapped {cue} scenic |
 | 336 | D₂ | The courier raced against {cue} speedy | 185: Albert and Howard docked {cue} speedy |
 | 337 | C₂ | The engineer focused on {cue} robust | 186: Lloyd and Roland assembled {cue} robust |
-| 338 | C₂ | The appraiser compared against {cue} genuine | 187: Duncan and Byron shipped {cue} genuine |
+| 338 | C₂ | The appraiser dealt with {cue} genuine | 187: Duncan and Byron shipped {cue} genuine |
 | 339 | C₂ | The curator bid on {cue} expensive | 190: Barnaby and Cornelia unpacked {cue} expensive |
 | 340 | C₂ | The cashier flicked through {cue} unused | 191: Desmond and Eloise sealed {cue} unused |
 | 341 | C₂ | The mailman went through {cue} damaged | 192: Ferdinand and Henrietta stacked {cue} damaged |
@@ -735,7 +797,7 @@ frame (the authorization's second answer). 105's claim is about invariance to th
 | 346 | C₂ | The upholsterer hurried toward {cue} ripped | 198: Cassius and Valentina mended {cue} ripped |
 | 347 | C₂ | The collector dug through {cue} discarded | 199: Felicity and Gilbert recycled {cue} discarded |
 | 348 | C₂ | The sculptor labored on {cue} unfinished | 200: Juliet and Kenneth sanded {cue} unfinished |
-| 349 | C₂ | The fisherman fiddled with {cue} tangled | 202: Nicola and Oswald untangled {cue} tangled |
+| 349 | C₂ | The fisherman struggled against {cue} tangled | 202: Nicola and Oswald untangled {cue} tangled |
 | 350 | C₂ | The porter stumbled against {cue} filled | 204: Solomon and Veronica emptied {cue} filled |
 | 351 | C₂ | The confectioner competed with {cue} layered | 205: Yvette and Augustus baked {cue} layered |
 | 352 | C₂ | The builder braced against {cue} reinforced | 206: Clarence and Edmund welded {cue} reinforced |
@@ -757,7 +819,7 @@ frame (the authorization's second answer). 105's claim is about invariance to th
 | 368 | C₂ | The roofer climbed across {cue} seamless | 224: Eleanor and Beverly installed {cue} seamless |
 | 369 | C₂ | The secretary sifted through {cue} shredded | 225: Georgina and Mildred melted {cue} shredded |
 | 370 | C₂ | The trapper waded across {cue} swollen | 226: Isabella and Pamela dammed {cue} swollen |
-| 371 | C₂ | The manufacturer dealt with {cue} synthetic | 227: Jeffrey and Sylvia knotted {cue} synthetic |
+| 371 | C₂ | The manufacturer sewed with {cue} synthetic | 227: Jeffrey and Sylvia knotted {cue} synthetic |
 | 372 | C₂ | The landscaper strode toward {cue} trimmed | 229: Ralph and Norma repotted {cue} trimmed |
 | 373 | spare | The tinsmith toiled with {cue} heated | — (a new adjective) |
 | 374 | spare | The physicist played with {cue} magnetic | — (a new adjective) |
@@ -766,7 +828,7 @@ frame (the authorization's second answer). 105's claim is about invariance to th
 | 377 | spare | The postmaster leafed through {cue} stamped | — (a new adjective) |
 | 378 | spare | The recycler waded through {cue} crushed | — (a new adjective) |
 | 379 | spare | The machinist knocked against {cue} molded | — (a new adjective) |
-| 380 | spare | The kayaker bumped against {cue} shallow | — (a new adjective) |
+| 380 | spare | The deckhand pressed against {cue} fixed | — (a new adjective) |
 | 381 | spare | The architect paced across {cue} spacious | — (a new adjective) |
 | 382 | spare | The waitress hurried across {cue} slick | — (a new adjective) |
 | 383 | spare | The optician squinted toward {cue} concave | — (a new adjective) |
