@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Experiment 105 through isolated phases (design revision 3:
+"""Run Experiment 105 through isolated phases (design revision 4:
 ``docs/superpowers/specs/2026-10-19-experiment-105-cross-template-read-design.md``).
 
 - **``validate``** checks the pins, 103's and 104's committed records and their digests, the code binding (every file
@@ -73,7 +73,7 @@ from neural_decompiler.provenance import collect_versions  # noqa: E402
 
 PhaseError = rt.PhaseError
 IncidentError = rt.IncidentError
-DESIGN = {"path": "docs/superpowers/specs/2026-10-19-experiment-105-cross-template-read-design.md", "revision": 3, "commit": "bbf2ac5"}
+DESIGN = {"path": "docs/superpowers/specs/2026-10-19-experiment-105-cross-template-read-design.md", "revision": 4, "commit": "ab4165b"}
 SCOPE = ("105 v1; MD-2 v1 (frozen) blind on Pythia-410M-deduped over a second sentence frame (a prepositional object); 103's reads "
          "(T410, T160, T70) across frames; the cue directly before the adjective (held fixed by the frozen code); coordinated one/two "
          "noun-number agreement; joint head-output patching at the target position; invariance of the localization to the sentence "
@@ -120,6 +120,7 @@ GATE_HEADS = ("L07.H02", "L17.H04")
 EXCLUDED_410 = ("measurements", "ledgers", "accounting", "g3_max")  # what 103's discover added after analyse
 EXCLUDED_70 = ("measurements", "accounting", "runtime", "checks")  # what 103's retrodict added after analyse
 REPRODUCE_CAP = 2
+GATE_E_COUNTS = {"rounds": 2736, "joints": 288}  # design §6(e): 144 + 864 + 1,728 round contrasts and 288 joint contrasts on 70M
 
 # (number, paired frame (C₃ or C₄) or None, occupation, verb phrase with its preposition, adjective); design §4 and its appendix.
 D2_ROWS = (
@@ -137,23 +138,23 @@ D2_ROWS = (
     (334, 183, "janitor", "stepped across", "soaked"), (335, 184, "photographer", "hiked toward", "scenic"), (336, 185, "courier", "raced against", "speedy"),
 )
 C2_ROWS = (
-    (337, 186, "engineer", "focused on", "robust"), (338, 187, "appraiser", "compared against", "genuine"), (339, 190, "curator", "bid on", "expensive"),
+    (337, 186, "engineer", "focused on", "robust"), (338, 187, "appraiser", "dealt with", "genuine"), (339, 190, "curator", "bid on", "expensive"),
     (340, 191, "cashier", "flicked through", "unused"), (341, 192, "mailman", "went through", "damaged"), (342, 193, "merchant", "competed against", "imported"),
     (343, 194, "shopkeeper", "glanced toward", "woven"), (344, 195, "innkeeper", "feasted on", "homemade"), (345, 196, "technician", "tinkered with", "electric"),
     (346, 198, "upholsterer", "hurried toward", "ripped"), (347, 199, "collector", "dug through", "discarded"), (348, 200, "sculptor", "labored on", "unfinished"),
-    (349, 202, "fisherman", "fiddled with", "tangled"), (350, 204, "porter", "stumbled against", "filled"), (351, 205, "confectioner", "competed with", "layered"),
+    (349, 202, "fisherman", "struggled against", "tangled"), (350, 204, "porter", "stumbled against", "filled"), (351, 205, "confectioner", "competed with", "layered"),
     (352, 206, "builder", "braced against", "reinforced"), (353, 207, "inspector", "cautioned against", "flawed"), (354, 208, "decorator", "walked across", "painted"),
     (355, 210, "dentist", "motioned toward", "coated"), (356, 211, "illustrator", "gestured toward", "colorful"), (357, 212, "seamstress", "cut across", "dotted"),
     (358, 213, "cobbler", "tapped on", "durable"), (359, 214, "farmhand", "chewed on", "fibrous"), (360, 215, "installer", "struggled with", "flexible"),
     (361, 216, "welder", "cut through", "hardened"), (362, 217, "trucker", "backed against", "loaded"), (363, 218, "hotelier", "strolled through", "luxurious"),
     (364, 220, "skater", "glided across", "polished"), (365, 221, "potter", "turned toward", "porous"), (366, 222, "ranger", "trekked across", "pristine"),
     (367, 223, "caterer", "fried with", "refined"), (368, 224, "roofer", "climbed across", "seamless"), (369, 225, "secretary", "sifted through", "shredded"),
-    (370, 226, "trapper", "waded across", "swollen"), (371, 227, "manufacturer", "dealt with", "synthetic"), (372, 229, "landscaper", "strode toward", "trimmed"),
+    (370, 226, "trapper", "waded across", "swollen"), (371, 227, "manufacturer", "sewed with", "synthetic"), (372, 229, "landscaper", "strode toward", "trimmed"),
 )
 SPARE_ROWS = (
     (373, None, "tinsmith", "toiled with", "heated"), (374, None, "physicist", "played with", "magnetic"), (375, None, "historian", "lectured on", "medieval"),
     (376, None, "woodcarver", "remarked on", "carved"), (377, None, "postmaster", "leafed through", "stamped"), (378, None, "recycler", "waded through", "crushed"),
-    (379, None, "machinist", "knocked against", "molded"), (380, None, "kayaker", "bumped against", "shallow"), (381, None, "architect", "paced across", "spacious"),
+    (379, None, "machinist", "knocked against", "molded"), (380, None, "deckhand", "pressed against", "fixed"), (381, None, "architect", "paced across", "spacious"),
     (382, None, "waitress", "hurried across", "slick"), (383, None, "optician", "squinted toward", "concave"), (384, None, "mountaineer", "climbed toward", "conical"),
 )
 ROWS = {row[0]: row for row in (*D2_ROWS, *C2_ROWS, *SPARE_ROWS)}
@@ -186,14 +187,14 @@ class EnvironmentMismatch(IncidentError):
 
 
 def memory_note() -> dict[str, Any]:
-    """macOS's free, inactive, speculative and purgeable pages and its swap use (design §10); empty where unavailable."""
+    """macOS's free, inactive and speculative pages and its swap use (design §10); empty where unavailable."""
     import re
     import subprocess
 
     try:
         vm = subprocess.run(["vm_stat"], capture_output=True, text=True, check=True, timeout=10).stdout
         page = int(re.search(r"page size of (\d+) bytes", vm).group(1))
-        pages = sum(int(re.search(rf"Pages {name}:\s+(\d+)", vm).group(1)) for name in ("free", "inactive", "speculative", "purgeable"))
+        pages = sum(int(re.search(rf"Pages {name}:\s+(\d+)", vm).group(1)) for name in ("free", "inactive", "speculative"))
         swap = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True, check=True, timeout=10).stdout.strip()
         return {"pages_gib": round(page * pages / 1024 ** 3, 2), "swap": swap}
     except Exception:  # noqa: BLE001 - a note, never a failure
@@ -219,6 +220,130 @@ def core_outcome(read_set: Sequence[str] | None, core: Sequence[str] = CORE) -> 
         return "NO_READ"
     found = sum(1 for head in core if head in set(read_set))
     return {2: "CORE_SAME", 1: "CORE_PARTIAL", 0: "CORE_NEITHER"}[found]
+
+
+def h2_of(chain: Mapping[str, Any], t410: Sequence[str] = T410, core: Sequence[str] = CORE) -> dict[str, Any]:
+    """H2 from MD-2's chain (design §3): computed only for a read (no stop); a NOT_REPLICATED candidate's overlap with
+    T₄₁₀ is reported, with no force."""
+    read_set = list(chain["read_set"]) if chain.get("stop") is None and chain.get("read_set") else None
+    return {"outcome": core_outcome(read_set, core), "exact": read_set is not None and set(read_set) == set(t410),
+            "size": len(read_set) if read_set else None, "shared_with_t410": sorted(set(read_set or ()) & set(t410)),
+            "candidate_overlap": (sorted(set(chain.get("read_set") or ()) & set(t410)) if read_set is None and chain.get("read_set") else None)}
+
+
+def robustness_h2(cell: Mapping[str, Any], core: Sequence[str] = CORE) -> dict[str, Any]:
+    """H2 in one cell of MD-2's robustness map; a cell whose decision needed a joint that was not measured is
+    ``UNMEASURED``, with its message (design §5, calibration item 4)."""
+    decision = cell.get("decision")
+    if decision is None:
+        return {"rule": cell.get("rule"), "value": cell.get("value"), "h2": "UNMEASURED", "unmeasured": cell.get("unmeasured"), "decision": None}
+    read_set = decision["read_set"] if decision.get("stop") is None and decision.get("read_set") else None
+    return {"rule": cell.get("rule"), "value": cell.get("value"), "h2": core_outcome(read_set, core), "decision": decision}
+
+
+def average_ranks(values: Sequence[float]) -> list[float]:
+    """Ranks from 1 for the smallest value, a tie taking its average rank."""
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    out = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            out[order[k]] = (i + j) / 2.0 + 1.0
+        i = j + 1
+    return out
+
+
+def spearman(a: Sequence[float], b: Sequence[float]) -> float | None:
+    """Spearman's correlation of paired values (average ranks for ties); None below 3 pairs or without variance."""
+    if len(a) != len(b):
+        raise ValueError("Spearman's correlation needs paired values")
+    if len(a) < 3:
+        return None
+    ra, rb = average_ranks(a), average_ranks(b)
+    ma, mb = sum(ra) / len(ra), sum(rb) / len(rb)
+    num = sum((x - ma) * (y - mb) for x, y in zip(ra, rb))
+    den = math.sqrt(sum((x - ma) ** 2 for x in ra) * sum((y - mb) ** 2 for y in rb))
+    return num / den if den else None
+
+
+def plain_median(values: Sequence[float]) -> float | None:
+    return md2.median(values) if values else None
+
+
+def paired_analysis(pairs: Sequence[Mapping[str, Any]], c2_rec: Mapping[str, float], c4_rec: Mapping[str, float], c2_weak: Sequence[str],
+                    c4_weak: Sequence[str]) -> dict[str, Any]:
+    """One read's paired comparison (design §3; descriptive, no force): over the pairs with neither frame weak, Spearman's
+    correlation of ``rec`` on C₂ against ``rec`` on C₄ and the median paired difference (C₂ − C₄), overall, by the cue's
+    shift ``p_c(C₂) − p_c(C₄)`` and by preposition; and every pair's row."""
+    rows, used = [], []
+    for pair in pairs:
+        weak = pair["c2"] in set(c2_weak) or pair["c4"] in set(c4_weak)
+        row = {"number": pair["number"], "paired": pair["paired"], "shift": pair["shift"], "preposition": pair["preposition"],
+               "c2": float(c2_rec[pair["c2"]]), "c4": float(c4_rec[pair["c4"]]), "weak": weak}
+        rows.append(row)
+        if not weak and math.isfinite(row["c2"]) and math.isfinite(row["c4"]):
+            used.append(row)
+
+    def summary(group: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+        return {"n": len(group), "median_difference": plain_median([row["c2"] - row["c4"] for row in group]),
+                "median_c2": plain_median([row["c2"] for row in group]), "median_c4": plain_median([row["c4"] for row in group])}
+
+    return {"pairs": len(rows), **summary(used), "excluded": [row["number"] for row in rows if row not in used],
+            "spearman": spearman([row["c2"] for row in used], [row["c4"] for row in used]),
+            "by_shift": {str(shift): summary([row for row in used if row["shift"] == shift]) for shift in sorted({row["shift"] for row in used})},
+            "by_preposition": {prep: summary([row for row in used if row["preposition"] == prep]) for prep in sorted({row["preposition"] for row in used})},
+            "rows": rows}
+
+
+# §8's preregistered readings (rendered mechanically; the review's N7).
+READINGS = {
+    ("X_READ_TRANSFERS", "CORE_SAME"): "The read found on template 1 carries the effect on template 2, beyond the best other heads; and MD-2, blind, "
+                                       "picks its two needed heads again. The localization is invariant to the frame (the subject, the verb, and the noun "
+                                       "phrase's role, which is a prepositional object in every row), with adjacency, cue and adjective held fixed.",
+    ("X_READ_TRANSFERS", "CORE_PARTIAL"): "The read transfers. MD-2's choice differs in one core head; read it with the calibration (ranks, coverage, "
+                                          "robustness cells). The difference may come from MD-2's thresholds, not the model.",
+    ("X_READ_TRANSFERS", "CORE_NEITHER"): "The read transfers, but MD-2 picks different heads on template 2. Its output depends on the frame, while the "
+                                          "old read still carries the effect.",
+    ("X_READ_TRANSFERS", "NO_READ"): "The read transfers, while the recipe stops on template 2: the recipe is fragile across frames.",
+    ("X_READ_TRANSFERS_NOT_SPECIFIC", "any"): "T₄₁₀ carries the effect on template 2, and other heads carry a comparable share there: it is not "
+                                              "beyond the best other heads.",
+    ("X_READ_NOT_TRANSFERRED", "T2_CARRIES"): "The localization shifted with the frame: MD-2's template-2 read carries the effect on fresh template-2 "
+                                              "frames, and T₄₁₀ does not. With CORE_SAME, the shift is in T₄₁₀'s other heads or in T₂'s added ones.",
+    ("X_READ_NOT_TRANSFERRED", "T2_NOT_CARRIES"): "No compact set of heads tested carries the template-2 effect at p_t.",
+    ("NOT_EVALUABLE", "any"): "Not evaluable.",
+}
+VERSUS_READINGS = {"BEATS": "MD-2's template-2 read carries more than the transferred read, by more than the margin in enough frames. "
+                            "Re-discovery on the new frame adds value.",
+                   "NOT_BEATS": "The transferred read is not shown to do worse than MD-2's template-2 read.",
+                   "COINCIDES": "MD-2 found exactly T₄₁₀ again.",
+                   "NOT_TESTED": "Not tested (no T₂, the precondition failed, or T₂ does not carry)."}
+T2_CARRIES = ("T2_READ_NOT_SPECIFIC_VS_RANDOM_HEADS", "T2_READ_NOT_SPECIFIC_VS_CUE_ATTENDING_HEADS", "T2_READ_NOT_SPECIFIC_VS_BEST_OTHER_HEADS",
+              "T2_READ_SET_SPECIFIC")  # T2_ rows 4–7
+QUALIFICATION = "the two heads are in T₂, among other stages or heads"
+
+
+def reading(p410: Mapping[str, Any], stage_layers: Sequence[int] | None) -> dict[str, Any]:
+    """§8's reading row for 410M's answer, the first that matches, with the CORE_SAME qualification (|T₂| > 3, or stage
+    layers other than {7, 17}) and T2_VS_T410's reading."""
+    label = p410["x_label"]["label"]
+    h2 = p410.get("h2") or {}
+    outcome = h2.get("outcome")
+    if label in ("X_NOT_EVALUABLE_INCIDENT", "X_CONFIRMATION_NOT_EVALUABLE"):
+        key = ("NOT_EVALUABLE", "any")
+    elif label == "X_READ_TRANSFERS":
+        key = (label, outcome if outcome in ("CORE_SAME", "CORE_PARTIAL", "CORE_NEITHER") else "NO_READ")
+    elif label == "X_READ_TRANSFERS_NOT_SPECIFIC":
+        key = (label, "any")
+    else:
+        key = (label, "T2_CARRIES" if p410.get("t2_label") in T2_CARRIES else "T2_NOT_CARRIES")
+    qualified = outcome == "CORE_SAME" and ((h2.get("size") or 0) > 3 or stage_layers is None or sorted(stage_layers) != [7, 17])
+    versus = p410.get("t2_vs_t410")
+    return {"row": list(key), "reading": READINGS[key], "qualification": QUALIFICATION if qualified else None,
+            "stage_layers": None if stage_layers is None else sorted(stage_layers), "t2_vs_t410": versus,
+            "t2_vs_t410_reading": VERSUS_READINGS.get(versus) if versus else None}
 
 
 # ---------------------------------------------------------------------------
@@ -601,6 +726,13 @@ class Runner:
                 raise PhaseError("the core heads are not the ones 104 found NEEDED")
         return out
 
+    def require_inputs(self, inputs: Any, records: Mapping[str, Any]) -> str:
+        """D's frames, labels and nouns: their digest equals 103's MD-2 record's (design §11; the review's S3)."""
+        digest = run102.inputs_digest(inputs)
+        if digest != records["md2"].get("inputs_sha256"):
+            raise PhaseError("D's frames, labels or nouns differ from 103's MD-2 record (inputs_sha256)")
+        return digest
+
     def code_binding(self, records: Mapping[str, Any]) -> dict[str, str]:
         return module_digests(list(records["discovery"].get("code_sha256", {}))) if self.production else {}
 
@@ -691,11 +823,11 @@ class Runner:
             entry, frame = ri.candidate_status(tokenizer, number, text, exclusions, ri.PRODUCTION, ids025, {k: v for k, v in taken.items() if v != row})
             reasons = list(entry["reasons"])
             parts = text.split(" ")
-            if len(parts) < 5 or parts[0] != "The" or "{cue}" not in parts or parts.index("{cue}") != len(parts) - 2:
-                reasons.append("not the template 'The <occupation> <verb> <preposition> {cue} <adjective>'")
+            if len(parts) != 6 or parts[0] != "The" or parts[4] != "{cue}" or parts.count("{cue}") != 1:
+                reasons.append("not the template 'The <occupation> <verb> <preposition> {cue} <adjective>' (six words)")
                 occupation, phrase = "", ""
             else:
-                occupation, phrase = parts[1].lower(), " ".join(parts[2:parts.index("{cue}")])
+                occupation, phrase = parts[1].lower(), " ".join(parts[2:4])
             if occupation in words["cue_words"] or occupation in words["words_025"] or occupation in words["nouns"]:
                 reasons.append("the occupation is an earlier cue word, a word of 025's lists or a scored noun")
             if phrase and phrase.split(" ")[-1] not in PREPOSITIONS:
@@ -846,6 +978,8 @@ class Runner:
             raise PhaseError("not Experiment 105's human linguistic check")
         if not str(record.get("checker", "")).strip() or not str(record.get("date", "")).strip():
             raise PhaseError("the human check names no checker or no date")
+        if not str(record.get("instructions", "")).strip():
+            raise PhaseError("the human check records no instructions (design §4: the question asked)")
         decisions = record.get("decisions", {})
         if {int(key) for key in decisions} != set(ROWS):
             raise PhaseError(f"the human check must cover exactly the {len(ROWS)} rows")
@@ -855,9 +989,11 @@ class Runner:
                 raise PhaseError(f"row {key}: the decision must be keep or flag")
             if entry["decision"] == "flag" and not str(entry.get("reason", "")).strip():
                 raise PhaseError(f"row {key}: a flag needs a reason")
-            if "text" in entry and entry["text"] != text_of(ROWS[int(key)]):
-                raise PhaseError(f"row {key}: the checked text is not the runner's")
+            if entry.get("text") != text_of(ROWS[int(key)]):
+                raise PhaseError(f"row {key}: the checked text is missing or is not the runner's")
             out[int(key)] = entry["decision"]
+        if record.get("alternates") and not str(record.get("alternates_instructions", "")).strip():
+            raise PhaseError("the alternates' round records no instructions (the question asked)")
         alternates = {}
         for key, entry in (record.get("alternates") or {}).items():
             number = int(key)
@@ -924,6 +1060,7 @@ class Runner:
         payload = {"kind": "Experiment 105's frames D₂ and C₂, frozen from the tokenizer, the text rules and the committed human check alone; no model output",
                    "d2": [{**frame.to_dict(), **item, "family": FAMILY} for frame, item in zip(d2, chosen["d2"])],
                    "c2": [{**frame.to_dict(), **item, "family": FAMILY} for frame, item in zip(c2, chosen["c2"])],
+                   "split": self.split_record(d2, c2, chosen, n),
                    "candidates": statuses, "rejected": rejected, "human_check_sha256": rc.file_sha256(self.file("human_check")),
                    "g7_executed_sequences": len(executed), "ledgers": authentication, "labels": dict(LABELS), **self.provenance()}
         written = self.write_file("frames", payload)
@@ -932,6 +1069,26 @@ class Runner:
         self.write_state(state)
         self.log(f"froze D₂ {[item['number'] for item in chosen['d2']]} and C₂ {[item['number'] for item in chosen['c2']]}; wrote {written.name} for review and commit")
         return 0
+
+    def split_record(self, d2: Sequence[pm.Frame], c2: Sequence[pm.Frame], chosen: Mapping[str, Sequence[Mapping[str, Any]]], n: int) -> dict[str, Any]:
+        """D₂'s halves (``md1.split_d`` over the frozen ids), the prepositions per half and in C₂, and the rows a replacement
+        moved between D1 and D2 against the split of the rows as written (design §4; the review's N3)."""
+        size = int(self.setup.md2.d_split)
+        d1_ids, d2_ids = md1.split_d([frame.frame_id for frame in d2], size)
+        planned_d1 = set(md1.split_d([FRAME_ID_FORMAT.format(number=row[0]) for row in D2_ROWS[:n]], size)[0])
+        prepositions: dict[str, dict[str, int]] = {"d1": {}, "d2": {}, "c2": {}}
+        moved = []
+        for frame, item in zip(d2, chosen["d2"]):
+            half = "d1" if frame.frame_id in set(d1_ids) else "d2"
+            word = frame.text_template.split(" ")[-3]
+            prepositions[half][word] = prepositions[half].get(word, 0) + 1
+            planned = "d1" if FRAME_ID_FORMAT.format(number=item["row"]) in planned_d1 else "d2"
+            if planned != half:
+                moved.append({"row": item["row"], "number": item["number"], "kind": item["kind"], "planned": planned, "frozen": half})
+        for frame in c2:
+            word = frame.text_template.split(" ")[-3]
+            prepositions["c2"][word] = prepositions["c2"].get(word, 0) + 1
+        return {"d1": list(d1_ids), "d2": list(d2_ids), "prepositions": prepositions, "moved": moved}
 
     def require_frozen(self, state: Mapping[str, Any]) -> dict[str, list[pm.Frame]]:
         frames = self.frames_105()
@@ -1041,6 +1198,8 @@ class Runner:
                     block.update({"status": "incident", "incidents": [entry], "run": info.get("run")})
                 else:
                     block.update({"status": record["status"], "stop": record.get("stop"), "run": record["run"]})
+                    if record.get("incidents"):
+                        block["incidents"] = record["incidents"]
             else:
                 record = self._verified(self.file("confirm"))
                 if record is None or record.get("run") != info.get("run"):
@@ -1084,6 +1243,7 @@ class Runner:
         records = self.records_103()
         self.records_104()
         inputs = self.inputs()
+        inputs_sha256 = self.require_inputs(inputs, records)
         d_frames = list(inputs.d_frames)
         frame_of = {frame.frame_id: frame for frame in d_frames}
         if not set(self.setup.gate_frames) <= set(frame_of):
@@ -1151,7 +1311,7 @@ class Runner:
         path = self.output_dir / "measurements" / f"reproduce-a{attempt}.pt"
         _save_durably(saved_all, path)
         self.write_file("reproduction", {"kind": "the reproduction gate on spent data (design §6): (a) the analysis, (b) 410M, (e) the discovery path on 70M",
-                                         "results": results, "attempt": attempt, "tolerances": tolerances,
+                                         "results": results, "attempt": attempt, "tolerances": tolerances, "inputs_sha256": inputs_sha256,
                                          "archives": {name: {"path": ARCHIVES[name], "sha256": rc.file_sha256(paths[name])} for name in ARCHIVES},
                                          "frames_sha256": rc.file_sha256(self.file("frames")),
                                          "measurements": {"file": str(path.relative_to(Path(self.root))), "sha256": rc.file_sha256(path)},
@@ -1254,8 +1414,13 @@ class Runner:
         saved: dict[str, Any] = {"plain": {f: {} for f in ids}, "contrasts": {f: {} for f in ids}, "joint": {}, "g3": {}, "logits_digests": {}, "accounting": {},
                                  "dla_inputs": {"u_bar": nouns.dw[list(scorable)].double().mean(dim=0), "gamma": weights.ln_final_w.double().reshape(-1),
                                                 "eps": float(weights.eps)}}
-        adapter.md2_rounds(state, f"reproduce|p70|a{attempt}", model=model, config=config, frames=frames, prompts=prompts, saved=saved, measure01=True,
-                           tolerances=dict(rt.TOLERANCES_70M), forbidden=forbidden, nouns=nouns, scorable=scorable, weights=weights, persist=lambda: None)
+        try:
+            adapter.md2_rounds(state, f"reproduce|p70|a{attempt}", model=model, config=config, frames=frames, prompts=prompts, saved=saved, measure01=True,
+                               tolerances=dict(rt.TOLERANCES_70M), forbidden=forbidden, nouns=nouns, scorable=scorable, weights=weights, persist=lambda: None)
+        except IncidentError as error:  # an in-round G3 or L0 failure on spent data is the environment's, as in (b) (the review's N1)
+            if str(error).startswith(("G3:", "G0: the L0")):
+                raise EnvironmentMismatch(f"(e) {error}") from error
+            raise
         saved_all["e"] = {"contrasts": saved["contrasts"], "joint": saved["joint"], "g3": saved["g3"], "accounting": saved["accounting"]}
         rounds = torch.load(paths["p70_rounds"], weights_only=False)
         compared, differing = 0, []
@@ -1288,6 +1453,8 @@ class Runner:
         joints = None
         if joint_differing:
             raise MismatchError(f"(e) 70M's joints differ from 103's in {len(joint_differing)} contrasts, e.g. {joint_differing[:3]}")
+        if self.production and (compared, joints_compared) != (GATE_E_COUNTS["rounds"], GATE_E_COUNTS["joints"]):
+            raise MismatchError(f"(e) {compared} round and {joints_compared} joint contrasts were compared; the design states {GATE_E_COUNTS}")
         record = adapter.analyse(saved, config=config, frames=frames, weights=weights, nouns=nouns, scorable=scorable)
         committed = {key: value for key, value in records["md2"]["models"]["p70"].items() if key not in EXCLUDED_70}
         if canonical(encoded(record)) != canonical(committed):
@@ -1295,7 +1462,8 @@ class Runner:
             raise MismatchError(f"(e) 70M's MD-2 record differs from 103's in {differing_keys}")
         g3_values = [value for value in saved["g3"].values() if value is not None]
         out = {"rounds_compared": compared, "joints_compared": joints_compared, "read_set": record["chain"]["read_set"], "record_equal": True,
-               "g3_max": max(g3_values) if g3_values else None, "accounting": dict(saved["accounting"]), "excluded": list(EXCLUDED_70)}
+               "g3_max": max(g3_values) if g3_values else None, "tolerances": dict(rt.TOLERANCES_70M), "accounting": dict(saved["accounting"]),
+               "excluded": list(EXCLUDED_70)}
         model = weights = saved = None
         gc.collect()
         return out
@@ -1320,6 +1488,9 @@ class Runner:
         records = self.records_103()
         self.records_104()
         inputs = self.inputs()
+        inputs_sha256 = self.require_inputs(inputs, records)
+        if reproduction.get("inputs_sha256") != inputs_sha256:
+            raise PhaseError("the reproduction was not run under D's inputs (inputs_sha256)")
         d2 = frames["d2"]
         prompts = {frame.frame_id: self.prompts(frame) for frame in d2}
         rt.assert_fresh(all_cue_sequences([*d2, *frames["c2"]]), self.g7_sequences(inputs, state), what="the discovery barrier")
@@ -1332,7 +1503,7 @@ class Runner:
                 "reproduction_sha256": rc.file_sha256(self.file("reproduction")), "contract_sha256": rc.file_sha256(self.file103("contract")),
                 "md2_record_sha256": rc.file_sha256(self.file103("md2")), "code_sha256": self.code_binding(records),
                 "runner_sha256": rc.file_sha256(CODE_ROOT / RUNNER_PATH), "md2_version": md2.VERSION, "md2_setup": self.setup.md2.to_json(),
-                "tolerances": tolerances, "runtime": runtime, "d2": [frame.frame_id for frame in d2], **self.provenance()}
+                "tolerances": tolerances, "runtime": runtime, "inputs_sha256": inputs_sha256, "d2": [frame.frame_id for frame in d2], **self.provenance()}
         ids = [frame.frame_id for frame in d2]
         path = self.output_dir / "measurements" / "discover-p410.pt"
         saved: dict[str, Any] = {"plain": {f: {} for f in ids}, "contrasts": {f: {} for f in ids}, "joint": {}, "g3": {}, "logits_digests": {}, "accounting": {}}
@@ -1377,13 +1548,16 @@ class Runner:
         chain = record["chain"]
         found = chain["stop"] is None
         status = "result" if found else "stop"
-        summary = self.discovery_summary(record, records["discovery"]["md2"], config, t410=self.setup.t410, core=self.setup.core)
+        try:  # descriptive and recomputable from the record: never an incident after the once-only runs (the review's S4)
+            summary = self.discovery_summary(record, records["discovery"]["md2"], config, t410=self.setup.t410, core=self.setup.core)
+        except Exception as error:  # noqa: BLE001
+            summary = {"error": f"{type(error).__name__}: {error}"}
         written = self.write_file("discovery", {**base, "status": status, "stop": chain["stop"], "md2": record, "summary": summary, "run": run_id})
         state["phases"]["discover"].update({"status": status, "stop": chain["stop"], "run": run_id})
         state["phases"]["discover"].pop("running", None)
         self.write_state(state)
-        self.log(f"the 410M discovery on D₂: {status} ({chain['stop'] or chain['read_set']}); H2 {summary['h2']['outcome']}; wrote {written.name}; an integrity "
-                 "review follows")
+        self.log(f"the 410M discovery on D₂: {status} ({chain['stop'] or chain['read_set']}); H2 {(summary.get('h2') or {}).get('outcome')}; wrote "
+                 f"{written.name}; an integrity review follows")
         return 0
 
     @staticmethod
@@ -1395,43 +1569,21 @@ class Runner:
         layers = sorted(int(layer) for layer, _ in record.get("stage_layers", [])) if read_set else []
         out: dict[str, Any] = {"read_set": read_set, "stop": chain.get("stop"),
                                "h1": {"found": read_set is not None, "stage_layers": layers, "stages_are_7_and_17": layers == [7, 17]},
-                               "h2": {"outcome": core_outcome(read_set, core), "exact": read_set is not None and set(read_set) == set(t410),
-                                      "size": len(read_set) if read_set else None, "shared_with_t410": sorted(set(read_set or ()) & set(t410)),
-                                      "candidate_overlap": (sorted(set(chain.get("read_set") or ()) & set(t410)) if read_set is None and chain.get("read_set") else None)}}
+                               "h2": h2_of(chain, t410, core)}
         heads = md1.all_heads(config.n_layers, config.n_heads)
 
         def ranks(table: Mapping[str, float | None]) -> dict[str, int | None]:
             values = {h: float(v) for h, v in table.items() if v is not None and math.isfinite(float(v))}
             return {h: (1 + sum(1 for other in values.values() if other > values[h]) if h in values else None) for h in t410}
 
-        def spearman(a: Mapping[str, float | None], b: Mapping[str, float | None]) -> float | None:
+        def spearman_tables(a: Mapping[str, float | None], b: Mapping[str, float | None]) -> float | None:
             common = [h for h in heads if a.get(h) is not None and b.get(h) is not None and math.isfinite(float(a[h])) and math.isfinite(float(b[h]))]
-            if len(common) < 3:
-                return None
-
-            def rank(values: list[float]) -> list[float]:
-                order = sorted(range(len(values)), key=lambda i: values[i])
-                out_ = [0.0] * len(values)
-                i = 0
-                while i < len(order):
-                    j = i
-                    while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
-                        j += 1
-                    for k in range(i, j + 1):
-                        out_[order[k]] = (i + j) / 2.0 + 1.0
-                    i = j + 1
-                return out_
-
-            ra, rb = rank([float(a[h]) for h in common]), rank([float(b[h]) for h in common])
-            ma, mb = sum(ra) / len(ra), sum(rb) / len(rb)
-            num = sum((x - ma) * (y - mb) for x, y in zip(ra, rb))
-            den = math.sqrt(sum((x - ma) ** 2 for x in ra) * sum((y - mb) ** 2 for y in rb))
-            return num / den if den else None
+            return spearman([float(a[h]) for h in common], [float(b[h]) for h in common])
 
         tables = ("singleton_d1", "dla", "attention")
         if all(key in record for key in tables):
             calibration: dict[str, Any] = {"ranks": {key: {"d2": ranks(record[key]), "d": ranks(record_d[key])} for key in tables}}
-            calibration["spearman"] = {key: spearman(record[key], record_d[key]) for key in ("singleton_d1", "dla")}
+            calibration["spearman"] = {key: spearman_tables(record[key], record_d[key]) for key in ("singleton_d1", "dla")}
             calibration["top10_overlap"] = {key: len(set(md2.top_k(record[key], 10)) & set(md2.top_k(record_d[key], 10))) for key in ("singleton_d1", "dla")}
             r_c = (record.get("profiles") or {}).get("r_c")
             calibration["r_c"] = {"d2": r_c, "d": (record_d.get("profiles") or {}).get("r_c"), "drops_d2": record.get("drops"), "drops_d": record_d.get("drops")}
@@ -1441,9 +1593,7 @@ class Runner:
             single = record["singleton_d1"].get(first) if first else None
             calibration["first_core_head_coverage"] = {"head": first, "layer": layer,
                                                        "coverage": (float(single) / float(stage["delta"]) if stage and single is not None and float(stage["delta"]) else None)}
-            calibration["robustness"] = [{"rule": cell.get("rule"), "value": cell.get("value"),
-                                          "h2": core_outcome(cell["decision"]["read_set"] if (cell.get("decision") or {}).get("stop") is None and (cell.get("decision") or {}).get("read_set") else None, core),
-                                          "decision": cell.get("decision")} for cell in record.get("robustness", [])]
+            calibration["robustness"] = [robustness_h2(cell, core) for cell in record.get("robustness", [])]
             out["calibration"] = calibration
         return out
 
@@ -1504,8 +1654,12 @@ class Runner:
             raise PhaseError("the lock is committed (or confirm has started); it is never rewritten")
         records = self.records_103()
         self.records_104()
+        inputs_sha256 = self.require_inputs(self.inputs(), records)
+        self.require_measurements(reproduction, "the reproduction")
+        if discovery.get("status") in ("result", "stop"):
+            self.rederive_discovery(discovery, frames["d2"])
         models = self.lock_models(frames, discovery, records)
-        payload = {"kind": "Experiment 105's preregistration lock", "inputs_sha256": run102.inputs_digest(self.inputs()),
+        payload = {"kind": "Experiment 105's preregistration lock", "inputs_sha256": inputs_sha256,
                    "files": {name: rc.file_sha256(self.file(name)) for name in ("frames", "reproduction", "discovery", "human_check")},
                    "files_103": {name: rc.file_sha256(self.file103(name)) for name in RECORDS_103},
                    "files_104": {name: rc.file_sha256(self.file104(name)) for name in RECORDS_104},
@@ -1521,6 +1675,26 @@ class Runner:
         self.write_state(state)
         self.log(f"wrote the lock ({ {tag: len(m['sets']) for tag, m in models.items()} } distinct sets); it is committed after an AI integrity review")
         return 0
+
+    def require_measurements(self, record: Mapping[str, Any], what: str) -> Path:
+        entry = record.get("measurements") or {}
+        path = Path(self.root) / str(entry.get("file", ""))
+        if not entry.get("file") or not path.is_file() or rc.file_sha256(path) != entry.get("sha256"):
+            raise PhaseError(f"{what}'s measurements are missing or are not the record's (sha256)")
+        return path
+
+    def rederive_discovery(self, discovery: Mapping[str, Any], d2: Sequence[pm.Frame]) -> None:
+        """G0 for the discovery with no model (gate (a)'s mechanism; the review's N6): the saved measurements' sha256, then the
+        adapter's ``analyse`` on them, with the DLA shim from their own ``dla_inputs``, equals the committed record."""
+        path = self.require_measurements(discovery["md2"], "the discovery")
+        saved = torch.load(path, weights_only=False)
+        weights, nouns, scorable = dla_shim(saved["dla_inputs"])
+        again = self.adapter().analyse(saved, config=self.setup.models["p410"], frames=list(d2), weights=weights, nouns=nouns, scorable=scorable)
+        saved = None
+        gc.collect()
+        stored = {key: value for key, value in discovery["md2"].items() if key not in EXCLUDED_410}
+        if canonical(encoded(again)) != canonical(stored):
+            raise PhaseError("G0: the discovery record does not re-derive from its saved measurements")
 
     @staticmethod
     def render_preregistration(lock: Mapping[str, Any]) -> str:
@@ -1664,6 +1838,12 @@ class Runner:
             t2_lock = {"plan": model_lock["plan_t2"], "sets": model_lock["sets"], "names": names}
             out["t2"] = run104.Runner.score(measured, t2_lock, precondition)
             versus = {"coincides": bool(model_lock["t2_vs_t410"]["coincides"])}
+            if not versus["coincides"]:  # both directions, descriptive (design §3; the review's S2)
+                t_rec, x_rec_t = rec("T"), rec("X:T")
+                used = [f for f in frames if not weak[f]]
+                versus["descriptive"] = {"frames": len(used), "t2_minus_t410_above_margin": sum(1 for f in used if t_rec[f] - x_rec_t[f] > md2.MARGIN),
+                                         "t410_minus_t2_above_margin": sum(1 for f in used if x_rec_t[f] - t_rec[f] > md2.MARGIN),
+                                         "median_difference": plain_median([t_rec[f] - x_rec_t[f] for f in used])}
             if met and not versus["coincides"] and out["t2"].get("carries") and out["t2"]["carries"]["label"] == "CARRIES":
                 test = md2.beats(rec("T"), rec("X:T"), weak, frames)
                 reverse = sum(1 for f in frames if not weak[f] and rec("X:T")[f] - rec("T")[f] > md2.MARGIN)
@@ -1710,7 +1890,11 @@ class Runner:
         status = discovery.get("status")
         discovery_label = ("MD2_FOUND" if status == "result" else f"MD2_STOPPED_{discovery.get('stop')}" if status == "stop" else "NOT_EVALUABLE_INCIDENT")
         summary = discovery.get("summary") or {}
-        p410: dict[str, Any] = {"discovery": discovery_label, "h2": (summary.get("h2") or {"outcome": "NO_READ"}), "x_label": self.x_label(score, incident)}
+        h2 = summary.get("h2")
+        if h2 is None:  # an incident has no read; a summary that failed (the review's S4) is recomputed from the chain
+            chain = (discovery.get("md2") or {}).get("chain") or {}
+            h2 = h2_of(chain, self.setup.t410, self.setup.core) if status in ("result", "stop") else {"outcome": "NO_READ"}
+        p410: dict[str, Any] = {"discovery": discovery_label, "h2": h2, "x_label": self.x_label(score, incident)}
         if not model_lock["found"]:
             p410["t2_label"] = "T2_NO_READ"
         else:
@@ -1745,6 +1929,8 @@ class Runner:
             if rc.file_sha256(self.file("lock")) != result["lock_sha256"]:
                 raise PhaseError("the result was not written under the committed lock")
             discovery = self.committed(self.file("discovery"), FILES["discovery"])
+            if discovery.get("status") in ("result", "stop"):
+                self.rederive_discovery(discovery, self.frames_105()["d2"])
             scores = {}
             for tag, entry in result["results"].items():
                 path = Path(self.root) / entry["measurements"]["file"]
@@ -1758,7 +1944,10 @@ class Runner:
             answer = self.answer(lock, discovery, {tag: {"score": score} for tag, score in scores.items()}, result["incidents"])
             if canonical(answer) != canonical(result["answer"]):
                 raise PhaseError("G0: the answer does not recompute from the saved measurements")
-            lines += self.render_result(result, lock, discovery, scores)
+            lines += self.render_result(result, lock, discovery, scores, self.paired_reads(lock, scores))
+            runner_sha256 = rc.file_sha256(CODE_ROOT / RUNNER_PATH)
+            lines += [f"Rendered by the runner with sha256 `{runner_sha256}`; the lock binds `{lock['runner_sha256']}` "
+                      f"({'the same runner' if runner_sha256 == lock['runner_sha256'] else 'NOT the locked runner: this rendering is not bound by the lock'}).", ""]
         lines += ["No label says that a head outside a read has no causal role, or that a read is the model's algorithm. \"Read\" means attention "
                   "from the adjective to the cue directly before it: correlational, with no position test, and 105 cannot tell a number-reading head from "
                   "a previous-token head. Every review of this run is an AI review unless a human is named.", ""]
@@ -1766,26 +1955,90 @@ class Runner:
         self.log("rendered report.md")
         return 0
 
-    def render_result(self, result: Mapping[str, Any], lock: Mapping[str, Any], discovery: Mapping[str, Any], scores: Mapping[str, Any]) -> list[str]:
+    def paired_reads(self, lock: Mapping[str, Any], scores: Mapping[str, Any]) -> dict[str, Any]:
+        """§3's paired comparisons (descriptive, no force): each read's per-frame ``rec`` on C₂ (105's scores) against its
+        ``rec`` on C₄, recomputed from 104's saved contrasts (verified against 104's committed digests) with 104's recoveries
+        and 104's lock names. A model whose 104 measurements are missing or do not verify is reported as unavailable."""
+        records104 = self.records_104()
+        frames_record = self.committed(self.file("frames"), FILES["frames"])
+        c4_entries = {int(entry["number"]): entry for entry in records104["confirmation"]["frames"]}
+        pairs = []
+        for entry in frames_record["c2"]:
+            if entry.get("paired") is None:
+                continue
+            if int(entry["paired"]) not in c4_entries:
+                raise PhaseError(f"C₂'s {entry['frame_id']} names the C₄ frame {entry['paired']}, which 104's confirmation set lacks")
+            c2_frame, c4_frame = frame_from_entry(entry), frame_from_entry(c4_entries[int(entry["paired"])])
+            pairs.append({"number": int(entry["number"]), "paired": int(entry["paired"]), "c2": c2_frame.frame_id, "c4": c4_frame.frame_id,
+                          "shift": int(c2_frame.p_c) - int(c4_frame.p_c), "preposition": c2_frame.text_template.split(" ")[-3]})
+        out: dict[str, Any] = {"pairs": len(pairs), "unpaired": [int(entry["number"]) for entry in frames_record["c2"] if entry.get("paired") is None],
+                               "reads": {}, "unavailable": {}}
+        for tag in MODEL_ORDER:
+            if tag not in scores:
+                out["unavailable"][tag] = "105 has no score for this model (an incident)"
+                continue
+            entry = (((records104["confirm"].get("results") or {}).get(tag) or {}).get("measurements")) or {}
+            path = Path(self.root) / str(entry.get("file", ""))
+            if not entry.get("file") or not path.is_file():
+                out["unavailable"][tag] = f"104's measurements ({entry.get('file')}) are missing"
+                continue
+            if rc.file_sha256(path) != entry.get("sha256"):
+                out["unavailable"][tag] = f"104's measurements ({entry.get('file')}) do not verify against 104's confirm-result.json"
+                continue
+            model104, model105 = records104["lock"]["models"][tag], lock["models"][tag]
+            key104, key105 = model104["names"]["T"], model105["names"]["X:T" if tag == "p410" else "T"]
+            if canonical_heads(model104["sets"][key104]) != canonical_heads(model105["sets"][key105]):
+                raise PhaseError(f"{tag}: 104's T is not the read 105 measured")
+            saved = torch.load(path, weights_only=False)
+            measured = run104.Runner.recoveries(saved["contrasts"], {key104: model104["sets"][key104]})
+            saved = None
+            missing = sorted({pair["c4"] for pair in pairs} - set(measured["full"]))
+            if missing:
+                raise PhaseError(f"{tag}: 104's measurements lack the C₄ frames {missing[:3]}")
+            c4_rec = {f: float(measured["shares"][f][key104]["rec"]) for f in measured["full"]}
+            c4_weak = [f for f, full in measured["full"].items() if md1.weak(full)]
+            out["reads"][tag] = {"heads": list(model105["sets"][key105]),
+                                 **paired_analysis(pairs, scores[tag]["per_set"][key105]["rec"], c4_rec, scores[tag]["weak"], c4_weak)}
+        return out
+
+    def render_result(self, result: Mapping[str, Any], lock: Mapping[str, Any], discovery: Mapping[str, Any], scores: Mapping[str, Any],
+                      paired: Mapping[str, Any] | None = None) -> list[str]:
         def num(value: Any) -> str:
             return "—" if value is None else (f"{value:.3f}" if isinstance(value, float) and math.isfinite(value) else str(value))
 
         answer = result["answer"]
         p410 = answer["p410"]
+        summary = discovery.get("summary") or {}
+        md2_record = discovery.get("md2") or {}
+        stage_layers = (sorted(int(layer) for layer, _ in md2_record.get("stage_layers", [])) if p410["h2"].get("outcome") not in (None, "NO_READ")
+                        and "stage_layers" in md2_record else None)
+        read = reading(p410, stage_layers)
         lines = [f"**410M:** discovery `{p410['discovery']}`; H2 `{p410['h2'].get('outcome')}` (exact {p410['h2'].get('exact')}); T₄₁₀ across frames "
                  f"`{p410['x_label']['label']}`; T₂ `{p410.get('t2_label')}`; T2_VS_T410 `{p410.get('t2_vs_t410')}`.", "",
                  f"- 160M: `{answer['p160']['label']}`; members {answer['p160'].get('members')}.",
-                 f"- 70M: `{answer['p70']['label']}`.", ""]
-        summary = discovery.get("summary") or {}
+                 f"- 70M: `{answer['p70']['label']}`.", "",
+                 "## The preregistered reading (design §8, chosen mechanically)", "",
+                 f"- Row: T₄₁₀ on C₂ `{read['row'][0]}`, H2 and T₂ `{read['row'][1]}`.", f"- Reading: {read['reading']}"]
+        if read["qualification"]:
+            lines.append(f"- Qualification of CORE_SAME (|T₂| = {p410['h2'].get('size')}, stage layers {read['stage_layers']}): {read['qualification']}.")
+        if read["t2_vs_t410"]:
+            lines.append(f"- T2_VS_T410 `{read['t2_vs_t410']}`: {read['t2_vs_t410_reading']}")
+        lines.append("")
         if summary:
             lines += ["## The discovery on D₂ (410M)", "", f"- T₂ = {summary.get('read_set')} (stop {summary.get('stop')}); H1 {summary.get('h1')}.",
-                      f"- H2: {summary.get('h2')}.", ""]
+                      f"- H2: {summary.get('h2')}."]
+            if summary.get("error"):
+                lines.append(f"- The descriptive summary failed at discover ({summary['error']}); H2 above is recomputed from the chain.")
+            lines.append("")
             calibration = summary.get("calibration")
             if calibration:
                 lines += [f"- Ranks (D₂ / D): {calibration['ranks']}.", f"- Spearman D₂ vs D: {calibration['spearman']}; top-10 overlap {calibration['top10_overlap']}.",
                           f"- The first core head's coverage of its stage's Δ on D₂: {calibration['first_core_head_coverage']}.",
                           f"- Drops D₂ {calibration['r_c']['drops_d2']}; D {calibration['r_c']['drops_d']}.",
                           f"- H2 by robustness cell: {[(cell['rule'], cell['value'], cell['h2']) for cell in calibration['robustness']]}.", ""]
+                unmeasured = [(cell["rule"], cell["value"], cell.get("unmeasured")) for cell in calibration["robustness"] if cell["h2"] == "UNMEASURED"]
+                if unmeasured:
+                    lines += [f"- Unmeasured cells: {unmeasured}.", ""]
         for tag in [tag for tag in MODEL_ORDER if tag in scores]:
             score, model_lock = scores[tag], lock["models"][tag]
             names, sets = model_lock["names"], model_lock["sets"]
@@ -1794,9 +2047,7 @@ class Runner:
             lines += [f"## {tag}", "", f"- Precondition {score['precondition']['count']}/{len(frames)}; answer {answer[tag]}.", ""]
             lines += ["| set | heads | proxy | median rec [95 % CI] | median ins [95 % CI] | median blk [95 % CI] |", "|---|---|---|---|---|---|"]
             for name in sorted(names, key=lambda n: (not (n == "T" or n.startswith("X:T")), n)):
-                if tag == "p410" and (name.startswith("N-ALL-") or name.startswith("N-CUE-")):
-                    continue
-                if tag != "p410" and (name.startswith("N-ALL-") or name.startswith("N-CUE-")):
+                if name.startswith("N-ALL-") or name.startswith("N-CUE-"):
                     continue
                 key = names[name]
                 cells = []
@@ -1812,11 +2063,39 @@ class Runner:
                              f"margin-0 {score['x'].get('members_margin0')}.")
                 if "t2" in score:
                     lines.append(f"- T₂: {({k: score['t2'].get(k) for k in ('carries', 'specificity', 'members', 'selection', 'members_margin0')})}; T2_VS_T410 {score.get('t2_vs_t410')}.")
+                versus = (score.get("t2_vs_t410") or {}).get("descriptive")
+                if versus:
+                    lines.append(f"- T₂ against T₄₁₀ on C₂, both directions (descriptive, {versus['frames']} non-weak frames): T₂ − T₄₁₀ > {md2.MARGIN} in "
+                                 f"{versus['t2_minus_t410_above_margin']}, T₄₁₀ − T₂ > {md2.MARGIN} in {versus['t410_minus_t2_above_margin']}; median "
+                                 f"difference {num(versus['median_difference'])}.")
                 lines.append("")
+        lines += self.render_paired(paired, num)
         if result.get("incidents"):
             lines += ["## Incidents", "", *[f"- {tag}: {message}" for tag, message in result["incidents"].items()], ""]
         return lines
 
+    @staticmethod
+    def render_paired(paired: Mapping[str, Any] | None, num: Callable[[Any], str]) -> list[str]:
+        lines = ["## Paired comparisons with C₄ (design §3; descriptive, no force)", ""]
+        if paired is None:
+            return lines + ["- Not computed.", ""]
+        lines += [f"- {paired['pairs']} pairs of a C₂ frame and its C₄ frame (the same adjective token); unpaired (spare-filled) C₂ frames: "
+                  f"{paired['unpaired'] or 'none'}. A pair with either frame weak is excluded.", ""]
+        for tag, why in paired.get("unavailable", {}).items():
+            lines.append(f"- {tag}: unavailable ({why}).")
+        for tag, read in paired.get("reads", {}).items():
+            lines += ["", f"### {tag}: {', '.join(read['heads'])}", "",
+                      f"- {read['n']} pairs used (excluded {read['excluded'] or 'none'}); Spearman {num(read['spearman'])}; median rec C₂ {num(read['median_c2'])}, "
+                      f"C₄ {num(read['median_c4'])}; median paired difference (C₂ − C₄) {num(read['median_difference'])}.",
+                      "- By the cue's shift p_c(C₂) − p_c(C₄): " + "; ".join(f"{shift}: n {v['n']}, median difference {num(v['median_difference'])}"
+                                                                           for shift, v in read["by_shift"].items()) + ".",
+                      "- By preposition: " + "; ".join(f"{prep}: n {v['n']}, median difference {num(v['median_difference'])}, median rec C₂ {num(v['median_c2'])}"
+                                                       for prep, v in read["by_preposition"].items()) + ".", "",
+                      "| C₂ row | C₄ frame | shift | preposition | rec C₂ | rec C₄ | difference | excluded (weak) |", "|---|---|---|---|---|---|---|---|"]
+            lines += [f"| {row['number']} | {row['paired']} | {row['shift']} | {row['preposition']} | {num(row['c2'])} | {num(row['c4'])} | "
+                      f"{num(row['c2'] - row['c4'])} | {'yes' if row['weak'] else ''} |" for row in read["rows"]]
+        lines.append("")
+        return lines
 
 def main(argv: Sequence[str] | None = None, runner: Runner | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])

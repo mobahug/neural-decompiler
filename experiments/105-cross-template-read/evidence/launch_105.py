@@ -11,9 +11,10 @@ recovery. This launcher adds:
   and this run's evidence folder.
 - **A model allow-list per phase:** the freeze, the lock and `report` load none; `reproduce` loads 70M and 410M,
   `discover` 410M alone, and `confirm` 70M, 160M and 410M, at their pinned revisions.
-- **A memory and disk preflight** before `reproduce`, `discover` and `confirm` (design §10): macOS's free, inactive,
-  speculative and purgeable pages must add up to at least 3 GiB (free swap is not counted: macOS grows swap on demand), and
-  at least 10 GB of disk must be free; the numbers and `kern.memorystatus_level` go into the run record.
+- **A memory and disk preflight** before `reproduce`, `discover` and `confirm` (design §10): macOS's free, inactive and
+  speculative pages must add up to at least 3 GiB (purgeable pages overlap the other counts and are recorded only; free swap
+  is not counted: macOS grows swap on demand), and at least 10 GB of disk must be free; the numbers and
+  `kern.memorystatus_level` go into the run record.
 - **A sentinel per (model phase or freeze, HEAD),** created with `O_EXCL` before the runner is imported.
 - **A run record** (`run-<phase>-<utc>.json` in the evidence folder): the phase, its arguments, HEAD, the sha256 of this
   launcher and `run.py`, the versions, the start and end, the exit code, the model loads and every allowed write.
@@ -163,14 +164,15 @@ class Guard:
 
 
 def memory_and_disk() -> dict[str, Any]:
-    """macOS's free, inactive, speculative and purgeable pages (no swap term), its memory-status level and swap use, and
-    the repository's free disk."""
+    """macOS's free, inactive and speculative pages (no swap term; the purgeable count, which overlaps them, recorded
+    only), its memory-status level and swap use, and the repository's free disk."""
     vm = subprocess.run(["vm_stat"], capture_output=True, text=True, check=True).stdout
     page = int(re.search(r"page size of (\d+) bytes", vm).group(1))
-    pages = {name: int(re.search(rf"Pages {name}:\s+(\d+)", vm).group(1)) for name in ("free", "inactive", "speculative", "purgeable")}
+    pages = {name: int(re.search(rf"Pages {name}:\s+(\d+)", vm).group(1)) for name in ("free", "inactive", "speculative")}
+    purgeable = int(re.search(r"Pages purgeable:\s+(\d+)", vm).group(1))
     level = subprocess.run(["sysctl", "-n", "kern.memorystatus_level"], capture_output=True, text=True).stdout.strip()
     swap = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout.strip()
-    return {"available_bytes": page * sum(pages.values()), "pages": pages, "memorystatus_level": level, "swap": swap,
+    return {"available_bytes": page * sum(pages.values()), "pages": pages, "purgeable_pages_not_counted": purgeable, "memorystatus_level": level, "swap": swap,
             "disk_free_bytes": int(shutil.disk_usage(ROOT).free)}
 
 
@@ -180,7 +182,7 @@ def _preflight(phase: str) -> dict[str, Any] | None:
     numbers = memory_and_disk()
     problems = []
     if numbers["available_bytes"] < MEMORY_MIN_BYTES:
-        problems.append(f"free, inactive, speculative and purgeable memory {numbers['available_bytes'] / 1024 ** 3:.2f} GiB < 3 GiB: close heavy "
+        problems.append(f"free, inactive and speculative memory {numbers['available_bytes'] / 1024 ** 3:.2f} GiB < 3 GiB: close heavy "
                         "applications first")
     if numbers["disk_free_bytes"] < DISK_MIN_BYTES:
         problems.append(f"free disk {numbers['disk_free_bytes'] / 1000 ** 3:.1f} GB < 10 GB")
