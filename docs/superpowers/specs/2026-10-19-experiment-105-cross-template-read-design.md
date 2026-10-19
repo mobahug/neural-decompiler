@@ -1,4 +1,4 @@
-# Experiment 105: does the blindly found read survive a different sentence frame? (design, revision 4)
+# Experiment 105: does the blindly found read survive a different sentence frame? (design, revision 5)
 
 - **Date:** 2026-10-19.
 - **Authorization:** `experiments/105-cross-template-read/evidence/authorization-2026-10-19.md`. The user made two
@@ -11,8 +11,8 @@
     L17.H04 were each `NEEDED`, and L07.H10 `NOT_SHOWN_NEEDED`. MD-2 was not shown to select better than D1 rankings.
 - **Reviews.** Every review of this design is an AI review unless a human is named. The review of revision 1 and the
   re-check of revision 2 are verbatim in `2026-10-19-experiment-105-design-reviews.md`. The review of revision 3 with its
-  implementation (`151a7a2`) is verbatim in `2026-10-19-experiment-105-implementation-reviews.md`. §15, §16 and §17 list
-  what changed.
+  implementation (`151a7a2`) and the re-check of revision 4 with its implementation (`43643eb`) are verbatim in
+  `2026-10-19-experiment-105-implementation-reviews.md`. §15–§18 list what changed.
 
 ## 1. Why 105
 
@@ -36,8 +36,9 @@ when the frame changes?
 - the adjective token.
 
 **Not held fixed:** the cue's absolute position. Over the 72 pairs, `p_c` on template 2 minus `p_c` on template 1 is −2 in
-17 pairs, −1 in 23, 0 in 23, +1 in 7 and +2 in 2 (revision 4's rows). The paired analysis reports results by this
-difference.
+17 pairs, −1 in 23, 0 in 23, +1 in 7 and +2 in 2 (revision 4's rows). Over C₂'s 36 pairs, which the paired analysis uses,
+it is −2 in 10, −1 in 13, 0 in 12, +1 in 1 and +2 in none (D₂'s: −2 in 7, −1 in 10, 0 in 11, +1 in 6, +2 in 2). The paired
+analysis reports results by this difference; its +1 group holds one pair.
 
 **What 105 cannot test (stated to the user before the check; §12).** In every template the frozen code allows, the cue
 is the token directly before the adjective. So 105 cannot tell a head that reads number from a head that copies the
@@ -637,8 +638,8 @@ save of its measurements. If the launcher refuses, the user is asked to close he
   - A template with a gap needs a code change, which would be a new protocol.
 - **The adjective is paired.** Template 2 changes the frame before the cue, not the adjective. A sameness result
   generalizes across frames, not across target tokens.
-- **The absolute position is not held fixed.** The cue moves by −2 to +2 tokens between pairs (§1). The paired
-  analysis reports results by this shift.
+- **The absolute position is not held fixed.** The cue moves by −2 to +2 tokens between pairs, and by −2 to +1 in C₂
+  (§1). The paired analysis reports results by this shift.
 - **Six prepositions.** These were chosen so that no particle or numeral idiom arises. The result does not generalize to
   prepositions outside them.
 - **C₂ is partly predicted by C₄.** The cue–adjective bigrams of C₂ were run as C₄. The paired analysis uses this; no
@@ -744,6 +745,20 @@ Every change lands before `reproduce`, from which point the runner is frozen.
 | N8: recovery | a restored discovery incident keeps its incidents in the state |
 | N9: memory | purgeable pages recorded, not counted (§10) |
 | the advisory's likely flags | 338 "The appraiser dealt with {cue} genuine" and 380 "The deckhand pressed against {cue} fixed" replace the rows the advisory found likely to be flagged; 349 "struggled against" and 371 "sewed with" keep the balance of prepositions (C₂: 6 each). All 84 remain eligible; §1's shifts and §4's `p_c` counts are recomputed |
+
+## 18. Changes in revision 5 (the re-check of revision 4 and `43643eb`: READY, 0 BLOCKERs, 0 SHOULDs, 7 NOTEs)
+
+Every change lands before `reproduce`. None changes a measurement, a set, a test or a threshold.
+
+| NOTE | change |
+|---|---|
+| A | a failed summary's report shows T₂, H1 and H2 from the MD-2 record and the answer |
+| B | the paired rendering gives both templates' medians in every grouping, labelled as over the pairs used (§3) |
+| C | C₂'s own shift distribution (§1, §12) |
+| D | `validate` judges the check's alternates (eligibility and freshness) before the freeze does |
+| E | NOT_TESTED's reading names the incident case |
+| F | the launcher's docstring |
+| G | tests of a stopped discovery through `lock`, `confirm` and `report`, and of gate (e)'s mapping of both 103 messages |
 
 ## Appendix: the 84 candidates
 

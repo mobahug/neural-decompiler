@@ -259,3 +259,135 @@ Scratch files are in `/private/tmp/claude-501/-Users-gaborhorvath-ulenius-myproj
 - **Adjective-level flags (345, 371, 330, 358) cannot be cured by a paired alternate**, whose adjective is fixed. Such a row would take a spare and leave the paired analysis. All four adjectives were kept under template 1.
 - **The spare budget:** the clean spares are 374, 375, 376, 377, 379, 381, 383 and 384.
 - **Priming (not a flag rule):** some occupation and verb combinations prime a scored noun, for example 309 islands, 370 rivers, 374 fields, 377 letters and 383 mirrors. Template 1 had the same, and no prefix token is a scored-noun form.
+
+## Re-check of design revision 4 (`ab4165b`) and the runner, launcher and tests at `43643eb` (2026-10-19): READY, 0 BLOCKERs, 0 SHOULDs, 7 NOTEs (verbatim)
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+# Experiment 105: re-check of the review fixes (`ab4165b` design rev 4, `43643eb` runner, launcher and tests)
+
+**Verdict: READY.** 0 BLOCKERs, 0 SHOULDs, 7 NOTEs.
+
+- All 14 findings are addressed. The new code that runs once, late, did not crash on any edge input I tried, and nothing I found would corrupt a measurement or weaken a preregistered criterion.
+- The NOTEs are optional. Four of them touch `run.py` (A, B, D, E). If you apply any of those, do it before `reproduce`:
+  - between `reproduce` and `discover`, a change costs a reviewed `reproduce` re-run;
+  - from `discover` until `confirm` has run, no change is possible (`lock` refuses changes since the discovery's commit, and `confirm` checks the runner digest the lock binds);
+  - after `confirm`, only the render fixes (A, B, E) remain possible, and `report.md` then says it was not rendered by the locked runner.
+
+## Re-check status
+
+| # | status | evidence and remaining gap |
+|---|---|---|
+| S1 | Addressed | `run.py:234–241` gives `UNMEASURED` with the map's message; used at `:1596`, rendered with the messages at `:2038–2041`. The known-answer test (`tests:555–557`) asserts the coverage-0.3 cell is `UNMEASURED` and the other 9 are `CORE_SAME`. |
+| S2 | Addressed, with a rendering gap (NOTE B) | `paired_analysis` `:276–298`; `paired_reads` `:1958–2002`: 104's digests `:1980–1987`, 104's lock `T` `:1988–1991`, 104's `recoveries` (C4- tags) `:1993`, pairing via `paired` and C₄ numbers `:1964–1973`. T₂ against T₄₁₀ both ways, whatever the precondition: `:1841–1846`, rendered `:2066–2070`. Verified on real data (below). |
+| S3 | Addressed | `require_inputs` `:729–734`, called in `reproduce` before the run mark (`:1246`), in `discover` with the reproduction binding (`:1491–1493`) and in `lock` (`:1657`). Stored at `:1314`, `:1506`, `:1662`. Test `:608`. |
+| S4 | Addressed, with a rendering gap (NOTE A) | The summary is guarded (`:1551–1554`) and H2 is recomputed from the chain (`:1894–1896`). The record write after the guard is robust: `encode_nonfinite` handles every nesting. Test `:635`. |
+| S5 | Addressed, small gaps (NOTE G) | Real eligibility test (`:721–746`, marked slow, ran); six production-shaped cases (`:790–848`); readings test (`:851`). |
+| N1 | Addressed | `:1417–1423`: the prefixes `"G3:"` and `"G0: the L0"` match 103's raises at `run.py:1209` and `:1211`, and both are `rt.IncidentError`. Counts `:1456–1457`; (e)'s tolerance recorded `:1465`. Only the G3 branch is tested (`:623`). |
+| N2 | Addressed | Executor spy plus a snapshot of every file (`tests:312–328`); assertions `:347–350` and `:367–375`. |
+| N3 | Addressed | `:1063`, `:1073–1091`; test `:701`. |
+| N4 | Addressed | `:981–996`; test `:86`. |
+| N5 | Addressed | `:826–830`; "tour guide" is rejected as "(six words)". |
+| N6 | Addressed | `lock` `:1658–1660`, `report` `:1932–1933`, `rederive_discovery` `:1686–1697`; test `:656`. |
+| N7 | Addressed | `:302–346`, rendered `:2013–2025`. |
+| N8 | Addressed | `:1201–1202`; test `:684`. |
+| N9 | Addressed | `launch_105.py:166–176`, `:184–186`; `run.py:189–201`. The sentinel is unchanged, as the earlier review accepted. |
+
+## New findings (all NOTEs)
+
+- **A. A failed summary misreports T₂ in the report (`run.py:2027–2031`).**
+  - When the S4 path fires, the report prints "T₂ = None (stop None); H1 None." and "H2: None.", even though MD-2 found a read. My probe, with T₂ = {L07.H02, L12.H05, L17.H04, L20.H01}, rendered exactly that.
+  - H1's preregistered stage check is then reported nowhere.
+  - **Fix:** when `summary` has `error`, render T₂ and the stop from `md2.chain`, H1's check from `md2.stage_layers`, and H2 from `answer.p410.h2`.
+- **B. The paired rendering is incomplete (`:2088–2093`).**
+  - "By shift" shows only n and the median difference; "by preposition" leaves out the C₄ median. §3 (rev 4) lists the medians on each template for both groupings, and `paired` is saved nowhere else.
+  - The "median rec C₂/C₄" there is over the pairs used. That differs from the confirm table's medians (weak frames as −∞, over all 36) and from 104's 0.858, so a reader can confuse them.
+  - **Fix:** render `median_c2` and `median_c4` in both groupings, and label them "over the n pairs used".
+- **C. The shift distribution in §1 and §12 does not describe the analysed pairs (docs).**
+  - The quoted distribution covers 72 pairs, but the paired analysis uses only C₂'s 36: −2: 10, −1: 13, 0: 12, +1: 1, +2: 0.
+  - **Fix:** state C₂'s distribution in §1 and §12.
+- **D. `validate` never checks the alternates' eligibility (`:964–968`).**
+  - Only the freeze runs `candidate_frames` on the alternates (`:1025`). A kept but ineligible alternate silently becomes a spare, and its row leaves the paired analysis. This was already the case before these commits.
+  - **Fix:** in `validate`, run `candidate_frames` with the check's alternates and log each alternate's eligibility and reasons.
+- **E. The NOT_TESTED reading omits the incident case (`:322`).**
+  - With a 410M incident and T₂ ≠ T₄₁₀, the answer is `NOT_TESTED`, but the reading lists only "no T₂, the precondition failed, or T₂ does not carry".
+  - **Fix:** add "an incident in 410M's runs".
+- **F. A stale docstring (`launch_105.py:1`).** It still says "design revision 3".
+- **G. Two paths are untested; no defect found.**
+  - No test world drives a "stop" discovery through `lock`'s re-derivation, `confirm` and `report`.
+  - Gate (e)'s L0 branch is untested.
+  - By inspection both are sound: `analyse` returns before any DLA on BEHAVIOR_ABSENT, and the prefixes match 103's messages.
+
+## Verification
+
+**The two required commands:**
+- **pytest:** `33 passed in 97.91s` (tier B 33, slow 1); peak RSS 0.90 GB.
+- **validate:** exit 0 in 25.5 s. Its line: "pins, 103's and 104's records verified; the code binding holds (39 files); candidates eligible 84/84; all fresh True; G7 48389 executed sequences; ledgers {'102': 12, '103': 12, '104': 6} authenticated; 104's plans for 70M and 160M: {'p70': 60, 'p160': 164} sets".
+
+**The C₄ cross-check on real data:**
+- For p70 {L03.H04}, p410 T₄₁₀ and p160 {L03.H01, L07.H07, L11.H00}, each `.pt` digest verifies against 104's `confirm-result.json`.
+- 104's `T` is `S0`; the joint tags are `C4-S0…`.
+- The per-frame rec recomputed with `run104.Runner.recoveries` equals 104's committed `score.per_set[S0].rec` in 36/36 frames, maximum absolute difference 0.0.
+- The weak lists are equal (all empty). The medians are 0.8606, 0.8576 and 0.8536, as committed.
+
+**`paired_reads` on real data** (in a scratch root with the real C₂ frames, one spare-filled frame (374) and one alternate (449)):
+- 35 pairs, unpaired [374].
+- NaN, inf and weak rows are excluded and listed.
+- All frames weak: n 0, medians and Spearman None, empty groups; it renders without error.
+- Constant inputs: Spearman None.
+- A tampered or missing 104 file is reported "unavailable" with the reason; a missing 105 score is reported as an incident.
+- Spearman with ties gives 0.66689, equal to an independent check.
+
+**`reading`:**
+- All 8 rows of §8 are reachable over 200 input combinations.
+- The X_READ_NOT_TRANSFERRED split always agrees with T₂'s rows 4–7.
+- The qualification applies for |T₂| = 4 or 8, for stage layers [7, 12, 17], [17] or none, and never for CORE_PARTIAL.
+
+**`render_result` on production-shaped plans:** no exception in any of these cases:
+- a BEHAVIOR_ABSENT stop (fallback tables);
+- a PROFILE_UNDEFINED stop (D₂'s tables);
+- a failed summary;
+- T₂ found with the precondition failing (the both-ways comparison over 26 frames, T2_VS_T410 NOT_TESTED, row NOT_EVALUABLE);
+- a NaN share;
+- a 410M incident.
+
+**`rederive_discovery` on 103's record and archive** (gate (a)'s mechanism, through a production Runner):
+- equal, in 1.6 s;
+- peak RSS 864 MB, driven by the production inputs;
+- a 1e-15 change to one singleton is refused.
+
+**Design checks:**
+- The appendix equals the runner's rows, 84/84.
+- p_c counts are 4: 13, 5: 44, 6: 23, 7: 4, and the 72-pair shifts are −2: 17, −1: 23, 0: 23, +1: 7, +2: 2. Both match the design exactly.
+- The inputs digest `0e830d6e…` equals 103's.
+- `split_record` on the real frames: 3 of each preposition per half, 6 each in C₂, no moved rows. A spare replacement is recorded correctly.
+- A test-world run with an alternate and a spare wrote nothing outside 105's paths.
+
+**Operational, not a code issue:** free, inactive and speculative memory is about 1.3–1.8 GiB, with swap about 11.4 of 12.3 GB used, so the launcher would refuse `reproduce` right now (it needs 3 GiB). Free disk is 11.4 GB, just above the 10 GB bar.
+
+**The repository is unchanged:** `git status --ignored --short` is identical before and after, no file is newer than the baseline, and HEAD is still `43643eb`.
+
+## Linguistic advisory (advice only; the user decides)
+
+- **338 "The appraiser dealt with {cue} genuine": clean.** "Dealt with two genuine paintings" (or "complaints") is natural. "Genuine" has no noun or adverb reading here, and rules 4–6 do not arise.
+- **349 "The fisherman struggled against {cue} tangled": borderline, rule 1.** "Struggled against" primes an opponent or a force; "two tangled nets" then reads as being caught in them. "Struggled with" is the natural phrase, and row 360 already uses it. This is the same weak animate-object issue as 336 and 342.
+- **371 "The manufacturer sewed with {cue} synthetic": borderline, rule 3.**
+  - The sewing context primes the noun "synthetics", more than "dealt with" did. This is adjective-level, so an alternate cannot cure it.
+  - Weakly rule 2: a manufacturer is a firm, so "sewed" reads as a figure of speech.
+- **380 "The deckhand pressed against {cue} fixed": clean.**
+- **Interactions with the other rows:**
+  - The preposition balance holds: 6 of each in C₂, 2 of each among the spares, D₂ unchanged at 3 per half.
+  - "Struggled" is a new repeated head verb, in 349 and 360, both in C₂ and in different preposition groups. C₂ now has three repeats within the set: competed (342, 351), cut (357, 361) and struggled (349, 360).
+  - No row is "likely" to be flagged any more. 380 joins the clean spares: 374–377, 379–381, 383 and 384.
+
+## Scratch files
+
+`/private/tmp/claude-501/-Users-gaborhorvath-ulenius-myprojects-neural-decompiler/1e9b7b17-f314-4497-8f93-aab17cd53f53/scratchpad/review105-impl-3/`:
+- `c4_crosscheck.py`;
+- `paired_probe.py` (with `paired_root/`);
+- `edge_probe.py`;
+- `rederive_probe.py`;
+- `appendix_inputs_probe.py`;
+- `split_probe.py`;
+- `world_report_probe.py` (with `world/`);
+- a `.log` for each, plus the `status_*.txt` snapshots.
