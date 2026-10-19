@@ -1,4 +1,4 @@
-"""Experiment 104's runner (design revision 2), tier B: the control sets on the real committed 103 records (no model), the
+"""Experiment 104's runner (design revision 4), tier B: the control sets on the real committed 103 records (no model), the
 pure statistics, and, on TinyPlural worlds (103's fakes, with fake 102/103 records made by 103's own round code), every
 phase's state machine: the reproduction gate, the lock, the one-shot confirm, its recovery and the report's G0."""
 from __future__ import annotations
@@ -89,13 +89,13 @@ def _measured(values: dict[str, tuple[float, float]], names: dict[str, str], fra
     return out
 
 
-def _synthetic_lock(t_values=(0.85, 0.75), best=(0.2, 0.1), member=(0.5, 0.4), selection=(0.8, 0.7)):
+def _synthetic_lock(t_values=(0.85, 0.75), best=(0.2, 0.1), member=(0.5, 0.4), selection=(0.8, 0.7), random=(0.0, 0.0), cue=(0.05, 0.05)):
     plan = {"T": ["L01.H00", "L02.H00"], "nulls": {"N-ALL": [["L00.H00", "L00.H01"]] * 4, "N-CUE": [["L00.H02", "L00.H03"]] * 2},
             "n_best": {"singleton": ["L03.H00", "L03.H01"], "dla": ["L03.H00", "L03.H02"]},
             "members": {"L01.H00": ["L02.H00"], "L02.H00": ["L01.H00"]}, "selection": {"B-DLA": ["L01.H00", "L03.H00"], "B-TOP": ["L01.H00", "L02.H00"]},
             "selection_coincides": {"B-DLA": False, "B-TOP": True}, "descriptive": {}}
     sets, names = run.plan_arms(plan)
-    values = {"T": t_values, "N-ALL-000": (0.0, 0.0), "N-CUE-000": (0.05, 0.05), "N-BEST-SINGLETON": best, "N-BEST-DLA": best,
+    values = {"T": t_values, "N-ALL-000": random, "N-CUE-000": cue, "N-BEST-SINGLETON": best, "N-BEST-DLA": best,
               "MEMBER-L01.H00": member, "MEMBER-L02.H00": member, "B-DLA": selection}
     return {"plan": plan, "sets": sets, "names": names}, values
 
@@ -114,6 +114,53 @@ def test_the_score_and_the_answer_on_synthetic_measurements():
     weak_lock, weak_values = _synthetic_lock(t_values=(0.4, 0.3))
     weak = run.Runner.model_answer(run.Runner.score(_measured(weak_values, weak_lock["names"]), weak_lock), weak_lock, None)
     assert weak["label"] == "READ_NOT_REPLICATED" and weak["carries"] == "NOT_CARRIES" and set(weak["members"].values()) == {"NOT_TESTED"}
+    assert weak["selection"] == {"B-DLA": "NOT_TESTED", "B-TOP": "COINCIDES"}
+
+
+def _answer(model_lock: dict, values: dict, *, full: float = -3.0) -> dict:
+    return run.Runner.model_answer(run.Runner.score(_measured(values, model_lock["names"], full=full), model_lock), model_lock, None)
+
+
+def test_rows_two_four_and_five_and_the_selection_verdict_in_rows_one_and_two():
+    lock4, values4 = _synthetic_lock(random=(0.8, 0.7))  # a random set within the margin of T in every frame
+    row4 = _answer(lock4, values4)
+    assert row4["label"] == "READ_NOT_SPECIFIC_VS_RANDOM_HEADS" and row4["nulls"]["BEATS_RANDOM_HEADS"] == "NOT_BEATS"
+    assert row4["nulls"]["BEATS_CUE_ATTENDING_HEADS"] == "BEATS"  # each null's outcome is appended, whatever the row
+    lock5, values5 = _synthetic_lock(cue=(0.8, 0.7))
+    row5 = _answer(lock5, values5)
+    assert row5["label"] == "READ_NOT_SPECIFIC_VS_CUE_ATTENDING_HEADS" and row5["nulls"]["BEATS_RANDOM_HEADS"] == "BEATS"
+    lock2, values2 = _synthetic_lock()
+    row2 = _answer(lock2, values2, full=-0.5)  # every frame weak: the precondition fails
+    assert row2 == {"label": "CONFIRMATION_NOT_EVALUABLE", "selection": {"B-DLA": "NOT_TESTED", "B-TOP": "COINCIDES"}}
+    row1 = run.Runner.model_answer(None, lock2, "an incident")
+    assert row1 == {"label": "NOT_EVALUABLE_INCIDENT", "selection": {"B-DLA": "NOT_TESTED", "B-TOP": "COINCIDES"}}
+
+
+def test_the_positive_control_suffix_qualifies_only_tested_outcomes():
+    good_lock, good_values = _synthetic_lock()
+    bad_lock, bad_values = _synthetic_lock(t_values=(0.4, 0.3))
+    lock = {"models": {"p70": bad_lock, "p410": good_lock, "p160": bad_lock}}
+
+    def scored(model_lock: dict, values: dict) -> dict:
+        return {"score": run.Runner.score(_measured(values, model_lock["names"]), model_lock)}
+
+    results = {"p70": scored(bad_lock, bad_values), "p410": scored(good_lock, good_values), "p160": scored(bad_lock, bad_values)}
+    failed = run.Runner().answer(lock, results, {})
+    assert failed["p70"]["label"] == "T70_READ_NOT_REPLICATED"
+    assert failed["p410"]["label"] == "READ_SET_SPECIFIC_POSITIVE_CONTROL_FAILED"
+    assert failed["p410"]["members"] == {"L01.H00": "NEEDED_POSITIVE_CONTROL_FAILED", "L02.H00": "NEEDED_POSITIVE_CONTROL_FAILED"}
+    assert failed["p410"]["selection"] == {"B-DLA": "NOT_BEATS_POSITIVE_CONTROL_FAILED", "B-TOP": "COINCIDES"}
+    assert failed["p160"]["label"] == "T160_READ_NOT_REPLICATED_POSITIVE_CONTROL_FAILED"
+    assert set(failed["p160"]["members"].values()) == {"NOT_TESTED"} and failed["p160"]["selection"] == {"B-DLA": "NOT_TESTED", "B-TOP": "COINCIDES"}
+    lock["models"]["p70"] = good_lock
+    results["p70"] = scored(good_lock, good_values)
+    unevaluable = run.Runner().answer(lock, results, {"p70": "interrupted"})
+    assert unevaluable["p70"] == {"label": "T70_NOT_EVALUABLE_INCIDENT", "selection": {"B-DLA": "NOT_TESTED", "B-TOP": "COINCIDES"}}
+    assert unevaluable["p410"]["label"] == "READ_SET_SPECIFIC_POSITIVE_CONTROL_NOT_EVALUABLE"
+    assert unevaluable["p410"]["selection"] == {"B-DLA": "NOT_BEATS_POSITIVE_CONTROL_NOT_EVALUABLE", "B-TOP": "COINCIDES"}
+    clean = run.Runner().answer(lock, results, {})
+    assert clean["p410"]["label"] == "READ_SET_SPECIFIC" and clean["p410"]["selection"] == {"B-DLA": "NOT_BEATS", "B-TOP": "COINCIDES"}
+    assert clean["p70"]["label"] == "T70_READ_SET_SPECIFIC"
 
 
 def test_the_human_check_validator():
@@ -122,6 +169,15 @@ def test_the_human_check_validator():
     assert len(run.Runner.validate_human_check(check)) == 46
     rows["197"] = {"decision": "flag"}
     with pytest.raises(run.PhaseError, match="a flag needs a reason"):
+        run.Runner.validate_human_check(check)
+    rows["197"] = {"decision": "flag", "reason": "a reason"}
+    check["spares"] = {"188": {"decision": "flag", "reason": "comparable to 209"}, "186": {"decision": "keep"}}
+    assert run.Runner.validate_human_check(check)[197] == "flag" and run.Runner.withdrawn_spares(check) == {188}
+    check["spares"] = {"189": {"decision": "flag", "reason": "r"}}
+    with pytest.raises(run.PhaseError, match="186, 187 and 188"):
+        run.Runner.validate_human_check(check)
+    check["spares"] = {"188": {"decision": "flag"}}
+    with pytest.raises(run.PhaseError, match="flag with a reason"):
         run.Runner.validate_human_check(check)
 
 
@@ -243,7 +299,9 @@ def test_every_phase_runs_once_end_to_end_with_g0(tmp_path: Path) -> None:
         accounting = result["results"][tag]["accounting"]
         assert accounting["planned"] == accounting["executed"] == len(lock["models"][tag]["manifest"])
     assert result["answer"]["p410"]["label"] and result["answer"]["p160"]["label"].startswith("T160_") and result["answer"]["p70"]["label"].startswith("T70_")
-    assert "## p410" in world.file104("report.md").read_text()
+    report = world.file104("report.md").read_text()
+    assert "## p410" in report and "| T > N-ALL |" in report and "the five distinct sets with the largest measured median rec" in report
+    assert "median ins [95 % CI]" in report
     assert runner.report() == 0
     with pytest.raises(run.PhaseError, match="runs once"):
         runner.confirm()
@@ -343,7 +401,44 @@ def test_the_reproduction_record_holds_the_three_checks_and_the_smoke_test(tmp_p
     runner = freeze(world)
     assert runner.reproduce() == 0
     record = json.loads(world.file104("reproduction.json").read_text())
+    assert rc.file_sha256(world.root / record["measurements"]["file"]) == record["measurements"]["sha256"]
+    saved = torch.load(world.root / record["measurements"]["file"], weights_only=False)
+    assert set(saved) == set(run.MODEL_ORDER)
     for tag, model in record["models"].items():
         assert model["plain_contrasts_equal"] and model["head_results_equal"] and model["max_difference"] <= run.MATCH_TOLERANCE
+        assert model["largest_differences"] == {"plain_contrasts": 0.0, "head_results": 0.0}
         assert model["smoke_u_out"]["heads"] == world.configs[tag].n_layers * world.configs[tag].n_heads - len(model["T"]) and len(model["smoke_u_out"]["shares"]) == 2
 
+
+
+def test_a_reviewed_re_run_supersedes_an_uncommitted_lock_and_never_a_committed_one(tmp_path: Path) -> None:
+    world = make_world(tmp_path)
+    runner = freeze(world)
+    assert runner.reproduce() == 0 and runner.lock() == 0
+    uncommitted = world.runner104(tracked=lambda path: Path(path).name not in ("preregistration-lock.json", "preregistration.md"))
+    with pytest.raises(run.PhaseError, match="committed fix"):
+        uncommitted.reproduce(defect_review=world.review("r104-s1.md"))
+    assert world.file104("preregistration-lock.json").exists()  # a refused re-run removes nothing
+    world.commit_change(run.RUNNER_PATH)
+    assert uncommitted.reproduce(defect_review=world.review("r104-s1b.md")) == 0
+    state = world.state104()
+    assert "lock" not in state["phases"] and [a["outcome"] for a in state["phases"]["reproduce"]["attempts"]] == ["passed", "passed"]
+    assert not world.file104("preregistration-lock.json").exists() and not world.file104("preregistration.md").exists()
+    assert uncommitted.lock() == 0
+    world.commit_change(run.RUNNER_PATH)
+    with pytest.raises(run.PhaseError, match="once the lock is committed"):
+        runner.reproduce(defect_review=world.review("r104-s1c.md"))  # every file tracked: the lock is committed
+    assert world.file104("preregistration-lock.json").exists()
+
+
+def test_confirm_refuses_inputs_the_lock_does_not_bind(tmp_path: Path) -> None:
+    world = make_world(tmp_path)
+    runner = through(world, "lock")
+    lock = json.loads(world.file104("preregistration-lock.json").read_text())
+    lock["inputs_sha256"] = "0" * 64
+    lock.pop("content_sha256")
+    t103._write_json(world.file104("preregistration-lock.json"), lock)
+    world.file104("preregistration.md").write_text(runner.render_preregistration(json.loads(world.file104("preregistration-lock.json").read_text())))
+    with pytest.raises(run.PhaseError, match="inputs_sha256"):
+        runner.confirm()
+    assert "confirm" not in world.state104()["phases"]
