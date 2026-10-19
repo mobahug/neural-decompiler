@@ -200,3 +200,156 @@ The rule as asked: flag a verb that can take "one another" as an animate object 
   - **232 dripping:** the noun "beef dripping", and "dripping wet" (the "freezing cold" pattern).
 - So about 7 clean replacements remain. Flagging more than about 7 C₄ rows forces a shortfall and a further batch (design §3).
 - Example: flagging 201, 203 and 219 (with 188 kept) makes C₄ = 186–188, 190–196, 198–200, 202, 204–208, 210–218, 220–227. Flagging 188 as well appends 229.
+
+## Re-check of the revision-4 fixes at `41f39e7` (2026-10-19): no blocking defects; GO for the check and `freeze`, GO for `reproduce`, `lock` and `confirm`; 1 SHOULD (R1), 8 NOTEs (R2–R9); text sha256 `c2a238d76100a9a512290d33c48cb8b60eff832cea1acf898aca214189aa24e1` (verbatim)
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+# Experiment 104: re-check of the revision-4 fixes (HEAD `41f39e7`, run.py sha256 `3301a983…`)
+
+## Verdict
+
+- **No blocking defects.**
+- **(a)** Committing the check file and running `freeze`: **GO**.
+- **(b)** The runner for `reproduce`, `lock` and `confirm`: **GO**. I recommend landing the SHOULD (R1) and the cheap NOTEs before `reproduce`. The reproduction and the lock bind the runner, so any later change costs a reviewed re-run of `reproduce`.
+
+## What I checked
+
+**Read**
+- Design revision 4 (§3, §5, §6, §8, §9, §14), the implementation review and the authorization record.
+- `git diff a8a0944 41f39e7`, all of 104's `run.py`, `launch_104.py` and the test file.
+- The helpers 104 uses from 102 and 103: `require_review`, `_remove_durably`, `_git_*`, and `md2`'s `median`, `guarded`, `beats`, `holm` and `bootstrap_interval`.
+
+**Ran** (scripts and outputs are in `…/scratchpad/verify104-rev4/`; `git status` was unchanged after every step)
+- `run.py validate`: exit 0. Its output is identical to the assistant's line, including "the 104 check (NOT committed): 7 flags, spares withdrawn [188]".
+- `pytest tests/test_experiment_104_runner.py`: 18 passed (51 s).
+- Tier A: 670 passed, 427 deselected.
+- `verify_check.py`: the check file against the runner and the authorization record.
+- `derive_c4.py`: tokenizer only. It replicates the freeze's selection loop with the real helpers, without calling `freeze`. It also covers the inputs digest, the ledger authentication and `check_c4`.
+- `null_digests.py`: all six pinned null digests reproduce (70M 47/18 enumerated; 160M and 410M 100/50, all sets distinct). The plans equal design §2.
+- `probe_render.py`: `score`, `answer` and `render_result` on 103's real plans, with synthetic data that includes weak and zero-shift frames, a precondition failure and an incident. It recomputes every new descriptive independently.
+- `probe_rerun.py`: TinyPlural fake worlds under scratch, cases A–F below.
+
+## Status of each finding
+
+| finding | status |
+|---|---|
+| S1: re-run after an uncommitted lock | **Addressed**, as the review proposed, plus guards for a committed preregistration, a started confirm, and a lock without any reproduction attempt. Probes A–E below. |
+| S2: report descriptives | **Addressed.** Every new descriptive matches my independent recomputation on the real plans. One display nuance (R3). |
+| S3 and the linguistic advisory | **Addressed.** 188, 201, 203 and 219 are flagged. `AI_FLAGS` has 7 entries and `SPARE_FLAGS` = {188}. The spares section is validated and honoured. |
+| N1: stale revision number | **Partly.** The preregistration now uses `lock['design']['revision']` (run.py:1034) and the test docstring is fixed. `launch_104.py:1` still says "design revision 2". |
+| N2: rows 1–2 carry the selection verdict | **Addressed** (run.py:1231–1235). |
+| N3: suffix only on tested outcomes | **Addressed** (run.py:1270–1274). |
+| N4: inputs digest | **Addressed.** Bound in the lock, checked against 103's MD-2 record in production (run.py:1000–1002), re-checked in confirm (run.py:1118). I verified `0e830d6e07b0…` equals 103's value. |
+| N5: C₄ disjoint from the guarded sets | **Addressed** (`check_c4`, run.py:630–633). It passes on the derived C₄. |
+| N6: authentication enforced | **Addressed as design §9 states:** confirm's preflight, production only. It is weaker than the review's "exactly" (R5). |
+| N7: environment mismatch | **Partly.** The magnitudes are recorded (probe F records 1.0e-12). The first differing frame and cue are not recorded; revision 4 dropped that. The route revision 4 states ("only by a design revision") is not enforced (R1). |
+| N8: absolute review paths | **Addressed.** Identical to 103's `require_review`. |
+| N9: `validate` checks the 104 check | **Addressed** (verified by running it). |
+| N10: test gaps | **Partly.** Rows 1, 2, 4 and 5, the suffix and the S1 path are now tested. No test runs `freeze`, so the spare-withdrawal branch at run.py:728–731 is untested in code. My production replication covers it. |
+| N11: `reproduce` saves its measurements | **Addressed** on a pass: the `.pt` is bound by sha256 and the test verifies it. Nothing is saved on a mismatch (R4). |
+| N12: runtime | **Addressed.** I checked the arithmetic: 4,392 + 12,384 + 11,880 = 28,656 confirm runs, and 444 for `reproduce`. |
+| N13: the check records the question asked | **Addressed.** |
+
+## Adversarial checks of the new code
+
+### `reproduce`'s re-run path
+
+**Can it delete a tracked or committed file?**
+- It cannot delete a file in the git index: the guard at run.py:849 refuses if either record is tracked.
+- The guard tests the working tree, though (R2). In probe D, a committed lock deleted from the working tree no longer blocked anything: `reproduce` re-ran and `lock` wrote a different lock.
+
+**Does it delete before every refusal check has run?**
+- Every gate runs before the removal at run.py:884–887: code, review, committed fix, records, inputs, D's token sequences, the archives' sha256, the guards, the runtime and the snapshots.
+- Some failures can still happen after it, before the first ledger: the archive load, `self.load`, `nouns_for`. Such a run is withdrawn. In probe B the lock was gone, the state stayed consistent, `lock` refused, and a re-run with the same review passed.
+
+**A crash between the removal and the run mark (probe A).**
+- The state still holds `lock: {status: written}`, and the files are gone.
+- `lock` refuses ("scientific paths changed since reproduction.json's commit"), and `confirm` refuses (no committed lock).
+- A re-run with the same review passes and drops the stale block.
+
+**Can `lock` or `confirm` run against a stale reproduction?**
+- No. `lock` needs the committed, clean `reproduction.json`, no scientific change since its commit, and the last attempt passed with a matching run id.
+- `confirm` needs the committed lock binding that file's sha256, and no scientific change since the lock.
+- A failed re-run leaves the old `reproduction.json` in place, but the status is no longer `passed`, so `lock` refuses.
+- With confirm in the state's phases, both `reproduce` and `lock` refuse (probe E).
+
+### The other new code
+
+- **The lock's new guard** is correct. It refuses on `confirm` or on either record being tracked, before any write.
+- **`model_answer` rows 1–2** give the selection verdict as design §6 states: 410M `NOT_TESTED`; 160M and 70M `COINCIDES`.
+- **The suffix** applies only to `NEEDED`, `NOT_SHOWN_NEEDED`, `BEATS` and `NOT_BEATS`, never to `COINCIDES`, `NOT_TESTED` or the null outcomes. My probe gives `BEATS_POSITIVE_CONTROL_NOT_EVALUABLE` when 70M has an incident.
+- **Confirm's preflight:** the inputs and authentication checks run before `_begin`, so a refusal writes nothing. On production, authentication gives 102: 12 authenticated, `contract|p160|a1` not; 103: 11 by digest, plus `contract|p410|a1` through the raw prompts.
+- **`.pt` and `largest_differences`:** the save path is under the launcher's allow-list, and the save precedes the record, which precedes the state. A shape difference in the archive would raise inside the `try` and be recorded as an "incident" rather than an environment mismatch. The archive shapes match, so this is moot.
+- **`render_result`:**
+  - All descriptives match my recomputation: the per-frame median, 95th (the score's nearest rank) and max; the "T > null" counts over the draws; the top-5 distinct sets with their draw counts and proxies (−∞ for weak frames, ties broken by key); margin-0 (weak frames lose); and the rec/ins/blk intervals on the guarded columns.
+  - Nothing crashes on: NaN or inf in weak frames, 70M's 47 and 18 enumerated sets, 70M's empty member family (no margin-0 line), a precondition failure, or a missing model.
+  - The bootstrap never sees NaN, because weak frames take −∞ and non-weak frames are finite.
+- **The new tests** exercise what they claim. The gaps are in R8.
+
+## New defects and deviations
+
+**SHOULD**
+
+- **R1. An environment mismatch can be re-run with any review (run.py:861).** Only `mismatch` and `passed` need a committed fix, so after `environment_mismatch` a re-run goes ahead with any committed review file.
+  - Probe F re-ran after committing only a note: no design or code change.
+  - Design revision 4 §8 says it goes on "only by a design revision … reviewed before any re-run". The test at `tests/test_experiment_104_runner.py:395` still encodes revision 3's route.
+  - Fix: include `environment_mismatch` among the outcomes that need a committed scientific change (a design revision bumps `DESIGN` in run.py), or require `DESIGN["path"]` in the changed paths. Update the test. Alternatively, amend §8 to match the code.
+
+**NOTE (non-blocking)**
+
+- **R2. The guards test the working tree (run.py:849 and :989).** `exists() and tracked()` lets a committed lock that was deleted or reverted be rewritten (probe D). Nothing fresh is spent.
+  - Fix: drop `exists()` (`git ls-files` still lists an unstaged deletion), or check whether the path was ever committed.
+  - Minor: on a first run, a stray untracked `preregistration.md` is deleted silently (probe C).
+- **R3. Weak frames show raw counts (run.py:1366–1369).** The per-frame "T > null" counts use raw values in weak frames; the probe shows "100/100" on a row marked "(weak)". Design §5 says a weak frame counts as a loss in every count. Render "—" or 0 there.
+- **R4. Nothing is saved on a mismatch (run.py:949–950).** Measurements are saved only on a pass. Save the completed models' measurements in the `except` path, bound in the attempt entry. Optionally, have `lock` verify the reproduction `.pt`'s sha256.
+- **R5. A missing ledger would pass the authentication check (run.py:1120–1123).** A ledger missing from 102's or 103's state goes unnoticed, which would silently shrink G7. Pin the expected ledger names: 13 for 102 and 12 for 103.
+- **R6. Docstring.** `launch_104.py:1` still says "design revision 2".
+- **R7. `.gitignore` lacks `outputs/experiment-104/*`.** 103 added its own line in its freeze commit (`13252e5`). Without it, `results.json`, `.run.lock` and the `.pt` files show as untracked. Add the line in the freeze commit.
+- **R8. Missing tests.** A fake-world `freeze` with a spares withdrawal; the confirm authentication refusal; the "lock without attempt" and "confirm started" refusals; a withdrawal after the removal.
+- **R9. Design wording.** Design §8's "(or of `lock` after a runner fix)" has no path of its own: `lock` refuses after any scientific change (run.py:986), so the only route is a reviewed `reproduce` re-run. That is safer; the text could say so.
+
+## The check file (uncommitted, sha256 `957ae1ca…a962c`)
+
+- **Rows:** 46 rows, exactly 190–235. Every text equals `run.CANDIDATES`. Keeps have an empty reason and no `ai_flag`.
+- **Flags:** exactly 197, 201, 203, 209, 219, 228 and 233, equal to `AI_FLAGS`' keys. Each `reason` is "AI flag upheld by the user: " followed by its `AI_FLAGS` text, and each `ai_flag` equals `AI_FLAGS[n]`.
+- **Spares:** the section holds only 188, a flag whose `ai_flag` and reason match `SPARE_FLAGS[188]`.
+- **The runner's validators:** `validate_human_check` passes (7 flags, 39 keeps), and `withdrawn_spares` returns {188}.
+- **Instructions:** they quote the 2026-10-18 question verbatim, matching the authorization record after whitespace normalisation.
+- **Method:**
+  - It quotes the first answer, "I uphold all 4 ⚑ flags" and its description, verbatim.
+  - It quotes the fourth question, the choice "Flag 188, 201, 203, 219 (Recommended)" and its description, verbatim.
+  - The advisory list is a paraphrase ("the verb of 209" rather than "the verb of the flagged 209"); it is not claimed as verbatim.
+- **C₄ that `freeze` would choose:**
+  - 186, 187, 190–196, 198–200, 202, 204–208, 210–218, 220–227, 229.
+  - That is 36 frames, equal to design §3. All are fresh against G7's 48,317 sequences, and `check_c4` passes.
+  - 188 is rejected as "withdrawn in the 104 check". Without the spares section, C₄ would keep 188 and drop 229.
+- **Optional nits, to do before committing if wanted:**
+  - Add `ai_flag_round` per flagged row, as 103's check did, so the record shows which flags came from the 2026-10-19 round.
+  - The method's sentence "The spares 186–188 carry their decisions in 103's committed check" describes the state before the fourth answer.
+  - Linguistically there is nothing new: 227 "synthetic" has a rare noun use, like 196 "electric", which the user kept.
+
+## GO / NO-GO
+
+**(a) Commit the check file and run `freeze`: GO.**
+- Add the `.gitignore` line (R7) in the freeze commit.
+- The nits above are optional.
+- Runner fixes can follow the freeze: no later phase binds the freeze's commit.
+
+**(b) The runner for `reproduce` → `lock` → `confirm`: GO.**
+- Required: none.
+- Recommended before `reproduce`: R1 (or a matching §8 amendment), then R3, R4, R5, R2, R6 and R8.
+- None of these changes confirm's data path or its answer.
+- As the run policy says, every record gets an independent AI integrity review before it is committed.
+
+### What was done with the re-check (the assistant, 2026-10-19)
+
+- **R1:** after an environment mismatch, a re-run needs a reviewed design revision committed since that attempt (the design file among the changed paths), as revision 4 §8 states; the test now encodes that route.
+- **R2:** the guards ask the index (`git ls-files`), not the working tree; a lock or rendering present before any attempt is refused, and nothing is removed.
+- **R3:** a weak frame counts 0 in the report's "T > null" columns.
+- **R4:** a failed attempt saves what it measured, bound in its attempt entry; `lock` checks the reproduction's saved measurements.
+- **R5:** 102's 13 and 103's 12 ledgers are pinned by name and checked (production) by `validate`, `freeze` and confirm's preflight.
+- **R6:** the launcher's docstring names revision 4. **R7:** `.gitignore` covers `outputs/experiment-104/*`.
+- **R8:** tests for the freeze's spare withdrawal, the pinned ledgers, the stray-lock and confirm-started refusals, a withdrawal after the removal, and the lock's check of the saved measurements.
+- **R9:** not changed in the design: `lock` refuses after any scientific change, so a runner fix always goes through a reviewed `reproduce` re-run (which removes the uncommitted lock); this note records that reading.
+- **The check file's nits:** `ai_flag_round` on each flagged row and on spare 188; the method's sentence about the spares now reads as the state after the first answer.

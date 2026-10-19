@@ -128,6 +128,14 @@ AI_FLAGS = {
     219: "comparable to 228: 'filled one another in' (idiomatic)",
 }
 SPARE_FLAGS = {188: "comparable to 209: 'sharpened one another' (figurative), the same verb"}  # raised by the AI implementation review
+LEDGERS = {  # design §3: the ledgers of 102's and 103's states, pinned by name (a missing one would shrink G7)
+    "102": ("calibrate|p70|r1|arms", "calibrate|p70|r1|grad", "calibrate|p70|r1|plain", "confirm|p70", "contract|p160|a1", "discover|p160|R0",
+            "discover|p160|R1", "discover|p160|R2", "retrodict|p70|a1|R0", "retrodict|p70|a1|R1", "retrodict|p70|a1|R2", "retrodict|p70|a1|RC",
+            "stage1|p70"),
+    "103": ("confirm|p160", "confirm|p410", "confirm|p70", "contract|p410|a1", "discover|p410|J1", "discover|p410|JM", "discover|p410|R0",
+            "discover|p410|R1", "retrodict|p160|a1|J1", "retrodict|p160|a1|JM", "retrodict|p70|a1|J1", "retrodict|p70|a1|JM"),
+}
+UNAUTHENTICATED_ALLOWED = {"102": frozenset({"contract|p160|a1"}), "103": frozenset()}  # design §9
 FRAME_ID_FORMAT = "coordinated-adjective-104-{number}"
 N_FRAMES = 36
 N_ALL, N_CUE = 100, 50
@@ -616,6 +624,19 @@ class Runner:
             out[label] = result
         return out
 
+    @staticmethod
+    def require_authenticated(authentication: Mapping[str, Mapping[str, Sequence[str]]]) -> None:
+        """Design §3 and §9: 102's and 103's ledgers are exactly the pinned ones, each authenticated by its committed
+        accounting (103's contract ledger by its raw prompts), except 102's contract ledger."""
+        for label, expected in LEDGERS.items():
+            result = authentication[label]
+            names = set(result["authenticated"]) | set(result["unauthenticated"]) | set(result.get("authenticated_by_raw_prompts", []))
+            if names != set(expected):
+                raise PhaseError(f"{label}'s ledgers are not the {len(expected)} pinned: missing {sorted(set(expected) - names)}, extra {sorted(names - set(expected))}")
+            unauthenticated = sorted(set(result["unauthenticated"]) - UNAUTHENTICATED_ALLOWED[label])
+            if unauthenticated:
+                raise PhaseError(f"{label}'s ledgers {unauthenticated} are not authenticated")
+
     def c4_frames(self, *, require_committed: bool = True) -> list[pm.Frame]:
         payload = self.committed(self.file("confirmation"), FILES["confirmation"]) if require_committed else _json(self.file("confirmation"))
         return [frame_from_entry(entry) for entry in payload["frames"]]
@@ -658,6 +679,8 @@ class Runner:
         statuses, frames, spares = self.candidate_frames(self.tokenizer(), inputs)
         executed = self.g7_sequences(inputs)
         authentication = self.ledgers_authentication()
+        if self.production:
+            self.require_authenticated(authentication)
         plans = {tag: self.plan_for(tag, reads[tag]) for tag in MODEL_ORDER}
         check_note = ""
         if self.file("human_check").exists():
@@ -719,6 +742,9 @@ class Runner:
         used103 = {int(entry["number"]) for entry in records["confirmation"]["frames"]}
         inputs = self.inputs()
         statuses, candidates, spares = self.candidate_frames(self.tokenizer(), inputs)
+        authentication = self.ledgers_authentication()
+        if self.production:
+            self.require_authenticated(authentication)
         executed = self.g7_sequences(inputs, state)
         chosen: list[tuple[int, pm.Frame]] = []
         rejected: dict[int, str] = {}
@@ -750,7 +776,7 @@ class Runner:
             "selected": [number for number, _ in chosen], "frames": [{**frame.to_dict(), "number": number} for number, frame in chosen],
             "candidates": statuses, "rejected": {str(k): v for k, v in rejected.items()}, "human_check_sha256": rc.file_sha256(self.file("human_check")),
             "human_check_103_sha256": rc.file_sha256(self.file103("human_check")), "g7_executed_sequences": len(executed),
-            "ledgers": self.ledgers_authentication(), **self.provenance()})
+            "ledgers": authentication, **self.provenance()})
         state["confirmation_sha256"] = rc.file_sha256(written)
         state["phases"]["freeze"] = {"status": "complete", "commit": self.head(), "confirmation_sha256": state["confirmation_sha256"]}
         self.write_state(state)
@@ -846,18 +872,22 @@ class Runner:
         state = self.load_state()
         self._recover(state)
         self.require_frozen(state)
-        if any(self.file(name).exists() and self.tracked(self.file(name)) for name in ("lock", "preregistration")) or "confirm" in state["phases"]:
+        if any(self.tracked(self.file(name)) for name in ("lock", "preregistration")) or "confirm" in state["phases"]:
             raise PhaseError("the reproduction may not re-run once the lock is committed or confirm has started")
         block = state["phases"].get("reproduce", {})
         attempts = list(block.get("attempts", []))
-        if ("lock" in state["phases"] or self.file("lock").exists()) and not attempts:
-            raise PhaseError("a lock exists without a reproduction attempt")
+        if not attempts and ("lock" in state["phases"] or any(self.file(name).exists() for name in ("lock", "preregistration"))):
+            raise PhaseError("a lock or its rendering exists without a reproduction attempt")
         if attempts:
             if block.get("status") == "ended":
                 raise PhaseError("104 has ended: a second reproduction mismatch")
             if defect_review is None:
                 raise PhaseError("a reproduction re-run names --defect-review (a committed review or decision, written after the last attempt)")
             self.require_review(defect_review, attempts[-1]["commit"])
+            if attempts[-1]["outcome"] == "environment_mismatch":
+                changed = self.changed_paths(attempts[-1]["commit"])
+                if changed is None or DESIGN["path"] not in changed:
+                    raise PhaseError("after an environment mismatch, 104 goes on only by a reviewed design revision committed since that attempt (design §8)")
             if attempts[-1]["outcome"] in ("mismatch", "passed"):
                 changed = self.changed_paths(attempts[-1]["commit"])
                 if changed is None or not scientific_changes(changed):
@@ -937,9 +967,17 @@ class Runner:
                 raise
             outcome = ("mismatch" if isinstance(error, MismatchError) else "environment_mismatch" if isinstance(error, EnvironmentMismatch)
                        else "interrupted" if isinstance(error, (KeyboardInterrupt, SystemExit)) else "incident")
+            entry = {"attempt": attempt, "commit": provenance["protocol_commit"], "outcome": outcome, "run": run_id,
+                     "error": f"{type(error).__name__}: {error}", "results": normalized(results)}
+            if saved_all:  # what this attempt measured, kept for the review
+                try:
+                    path = self.output_dir / "measurements" / f"reproduce-a{attempt}.pt"
+                    _save_durably(saved_all, path)
+                    entry["measurements"] = {"file": str(path.relative_to(Path(self.root))), "sha256": rc.file_sha256(path)}
+                except Exception as save_error:  # noqa: BLE001 - the attempt is recorded whatever happens to its measurements
+                    entry["measurements"] = {"error": f"{type(save_error).__name__}: {save_error}"}
             block = state["phases"]["reproduce"]
-            block["attempts"] = attempts + [{"attempt": attempt, "commit": provenance["protocol_commit"], "outcome": outcome, "run": run_id,
-                                             "error": f"{type(error).__name__}: {error}", "results": normalized(results)}]
+            block["attempts"] = attempts + [entry]
             mismatches = sum(1 for item in block["attempts"] if item["outcome"] == "mismatch")
             block["status"] = "ended" if mismatches >= REPRODUCE_CAP else ("environment_mismatch" if outcome == "environment_mismatch" else "incident")
             block.pop("running", None)
@@ -986,7 +1024,10 @@ class Runner:
         self.require_unchanged_since(reproduction, FILES["reproduction"])
         if state["phases"].get("reproduce", {}).get("status") != "passed" or reproduction.get("run") != state["phases"]["reproduce"]["attempts"][-1]["run"]:
             raise PhaseError("the lock needs the last reproduction attempt's pass")
-        if "confirm" in state["phases"] or any(self.file(name).exists() and self.tracked(self.file(name)) for name in ("lock", "preregistration")):
+        saved = reproduction.get("measurements") or {}
+        if not saved.get("file") or not (Path(self.root) / saved["file"]).is_file() or rc.file_sha256(Path(self.root) / saved["file"]) != saved.get("sha256"):
+            raise PhaseError("the reproduction's saved measurements are missing or are not its record's")
+        if "confirm" in state["phases"] or any(self.tracked(self.file(name)) for name in ("lock", "preregistration")):
             raise PhaseError("the lock is committed (or confirm has started); it is never rewritten")
         records = self.records_103()
         frames = [frame_from_entry(entry) for entry in confirmation["frames"]]
@@ -1118,9 +1159,7 @@ class Runner:
         if run102.inputs_digest(inputs) != lock["inputs_sha256"]:
             raise PhaseError("D's frames, labels or nouns differ from the lock's (inputs_sha256)")
         if self.production:
-            authentication = self.ledgers_authentication()
-            if authentication["103"]["unauthenticated"] or set(authentication["102"]["unauthenticated"]) - {"contract|p160|a1"}:
-                raise PhaseError(f"unauthenticated ledgers: {authentication}")
+            self.require_authenticated(self.ledgers_authentication())
         frames = self.c4_frames()
         self.check_c4(frames)
         runtimes = {}
@@ -1365,7 +1404,7 @@ class Runner:
                 for null, keys in draws.items():
                     values = [float(score["per_set"][key]["rec"][f]) for key in keys]
                     cells += [f"{num(md2.median(values))} / {num(score['null_values'][null][f])} / {num(max(values))}",
-                              f"{sum(1 for value in values if float(t_rec[f]) > value)}/{len(values)}"]
+                              f"{0 if weak[f] else sum(1 for value in values if float(t_rec[f]) > value)}/{len(values)}"]
                 lines.append(f"| {f}{' (weak)' if weak[f] else ''} | {text_of.get(f, '')} | {num(t_rec[f])} | {' | '.join(cells)} | {num(score['null_values']['N-BEST'][f])} |")
             lines.append("")
         if result.get("incidents"):

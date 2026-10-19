@@ -200,7 +200,7 @@ class World(t103.World):
 
     def runner104(self, **overrides: Any) -> Any:
         options = dict(root=self.root, setup=self.setup104, model_loader=self.load_model, tokenizer_loader=lambda spec: object(), inputs_loader=self.inputs,
-                       snapshot_verifier=lambda config: None, tracked=lambda path: True, clean=lambda path: True, head=self.head,
+                       snapshot_verifier=lambda config: None, tracked=lambda path: Path(path).exists(), clean=lambda path: True, head=self.head,
                        changed_paths=self.changed_paths, uncommitted=lambda: list(self.dirty), versions=lambda: {"torch": torch.__version__},
                        log=self.messages.append)
         options.update(overrides)
@@ -392,8 +392,13 @@ def test_an_environment_mismatch_stops_for_review_and_is_not_a_code_defect(tmp_p
         runner.reproduce()
     with pytest.raises(run.PhaseError, match="reproduction.json must be committed"):
         runner.lock()
-    assert runner.reproduce(defect_review=world.review("decision.md")) == 2  # a reviewed decision, no code fix needed; the drift remains
-    assert world.state104()["phases"]["reproduce"]["status"] == "environment_mismatch"  # never counted toward the end of 104
+    with pytest.raises(run.PhaseError, match="design revision"):
+        runner.reproduce(defect_review=world.review("decision.md"))  # a review alone is not a design revision (design §8)
+    world.commit_change(run.DESIGN["path"])
+    assert runner.reproduce(defect_review=world.review("decision-b.md")) == 2  # the reviewed revision; the drift remains
+    block = world.state104()["phases"]["reproduce"]
+    assert block["status"] == "environment_mismatch" and len(block["attempts"]) == 2  # never counted toward the end of 104
+    assert all(rc.file_sha256(world.root / a["measurements"]["file"]) == a["measurements"]["sha256"] for a in block["attempts"])
 
 
 def test_the_reproduction_record_holds_the_three_checks_and_the_smoke_test(tmp_path: Path) -> None:
@@ -415,7 +420,7 @@ def test_a_reviewed_re_run_supersedes_an_uncommitted_lock_and_never_a_committed_
     world = make_world(tmp_path)
     runner = freeze(world)
     assert runner.reproduce() == 0 and runner.lock() == 0
-    uncommitted = world.runner104(tracked=lambda path: Path(path).name not in ("preregistration-lock.json", "preregistration.md"))
+    uncommitted = world.runner104(tracked=lambda path: Path(path).exists() and Path(path).name not in ("preregistration-lock.json", "preregistration.md"))
     with pytest.raises(run.PhaseError, match="committed fix"):
         uncommitted.reproduce(defect_review=world.review("r104-s1.md"))
     assert world.file104("preregistration-lock.json").exists()  # a refused re-run removes nothing
@@ -425,10 +430,19 @@ def test_a_reviewed_re_run_supersedes_an_uncommitted_lock_and_never_a_committed_
     assert "lock" not in state["phases"] and [a["outcome"] for a in state["phases"]["reproduce"]["attempts"]] == ["passed", "passed"]
     assert not world.file104("preregistration-lock.json").exists() and not world.file104("preregistration.md").exists()
     assert uncommitted.lock() == 0
+    deleted = world.runner104(tracked=lambda path: True)  # a committed lock deleted from the working tree is still in the index
+    kept = world.file104("preregistration-lock.json").read_bytes()
+    world.file104("preregistration-lock.json").unlink()
+    with pytest.raises(run.PhaseError, match="never rewritten"):
+        deleted.lock()
+    world.file104("preregistration-lock.json").write_bytes(kept)
     world.commit_change(run.RUNNER_PATH)
     with pytest.raises(run.PhaseError, match="once the lock is committed"):
-        runner.reproduce(defect_review=world.review("r104-s1c.md"))  # every file tracked: the lock is committed
-    assert world.file104("preregistration-lock.json").exists()
+        runner.reproduce(defect_review=world.review("r104-s1c.md"))  # every existing file tracked: the lock is committed
+    world.file104("preregistration-lock.json").unlink()
+    with pytest.raises(run.PhaseError, match="once the lock is committed"):
+        deleted.reproduce(defect_review=world.review("r104-s1d.md"))
+    assert world.file104("preregistration.md").exists()  # nothing removed
 
 
 def test_confirm_refuses_inputs_the_lock_does_not_bind(tmp_path: Path) -> None:
@@ -442,3 +456,91 @@ def test_confirm_refuses_inputs_the_lock_does_not_bind(tmp_path: Path) -> None:
     with pytest.raises(run.PhaseError, match="inputs_sha256"):
         runner.confirm()
     assert "confirm" not in world.state104()["phases"]
+
+
+def test_a_withdrawn_re_run_after_the_removal_leaves_a_consistent_state(tmp_path: Path) -> None:
+    world = make_world(tmp_path)
+    runner = freeze(world)
+    assert runner.reproduce() == 0 and runner.lock() == 0
+    uncommitted = world.runner104(tracked=lambda path: Path(path).exists() and Path(path).name not in ("preregistration-lock.json", "preregistration.md"))
+    world.commit_change(run.RUNNER_PATH)
+    review = world.review("r104-w.md")
+    world.load_interrupt = {"p70"}  # 70M loads first, after the removal and the run mark, before any ledger
+    with pytest.raises(KeyboardInterrupt):
+        uncommitted.reproduce(defect_review=review)
+    state = world.state104()
+    assert not world.file104("preregistration-lock.json").exists() and "lock" not in state["phases"]
+    assert "running" not in state["phases"]["reproduce"] and len(state["phases"]["reproduce"]["attempts"]) == 1
+    with pytest.raises(run.PhaseError, match="scientific paths changed"):
+        uncommitted.lock()  # the old reproduction no longer binds the runner
+    world.load_interrupt = set()
+    assert uncommitted.reproduce(defect_review=review) == 0 and uncommitted.lock() == 0  # withdrawn, so the same review stands
+
+
+def test_a_stray_lock_or_rendering_before_any_attempt_is_refused(tmp_path: Path) -> None:
+    world = make_world(tmp_path)
+    runner = world.runner104(tracked=lambda path: Path(path).exists() and Path(path).name != "preregistration.md")
+    freeze(world)
+    world.file104("preregistration.md").write_text("stray\n")
+    with pytest.raises(run.PhaseError, match="without a reproduction attempt"):
+        runner.reproduce()
+    assert world.file104("preregistration.md").read_text() == "stray\n"  # nothing removed
+
+
+def test_after_confirm_neither_the_reproduction_nor_the_lock_re_runs(tmp_path: Path) -> None:
+    world = make_world(tmp_path)
+    through(world, "confirm")
+    uncommitted = world.runner104(tracked=lambda path: Path(path).exists() and Path(path).name not in ("preregistration-lock.json", "preregistration.md"))
+    with pytest.raises(run.PhaseError, match="never rewritten"):
+        uncommitted.lock()
+    world.commit_change(run.RUNNER_PATH)
+    with pytest.raises(run.PhaseError, match="confirm has started"):
+        uncommitted.reproduce(defect_review=world.review("r104-c.md"))
+
+
+def test_the_lock_checks_the_reproduction_s_saved_measurements(tmp_path: Path) -> None:
+    world = make_world(tmp_path)
+    runner = freeze(world)
+    assert runner.reproduce() == 0
+    record = json.loads(world.file104("reproduction.json").read_text())
+    (world.root / record["measurements"]["file"]).write_bytes(b"not the measurements")
+    with pytest.raises(run.PhaseError, match="saved measurements"):
+        runner.lock()
+
+
+def test_the_pinned_ledgers_must_all_be_present_and_authenticated() -> None:
+    def authentication(**changes: Any) -> dict:
+        out = {"102": {"authenticated": [n for n in run.LEDGERS["102"] if n != "contract|p160|a1"], "unauthenticated": ["contract|p160|a1"]},
+               "103": {"authenticated": [n for n in run.LEDGERS["103"] if n != "contract|p410|a1"], "unauthenticated": [],
+                       "authenticated_by_raw_prompts": ["contract|p410|a1"]}}
+        for label, value in changes.items():
+            out[label.replace("x", "")].update(value)
+        return out
+
+    run.Runner.require_authenticated(authentication())
+    with pytest.raises(run.PhaseError, match="missing"):
+        run.Runner.require_authenticated(authentication(x102={"authenticated": [n for n in run.LEDGERS["102"] if n not in ("contract|p160|a1", "stage1|p70")]}))
+    with pytest.raises(run.PhaseError, match="not authenticated"):
+        run.Runner.require_authenticated(authentication(x103={"authenticated": [n for n in run.LEDGERS["103"] if n not in ("contract|p410|a1", "confirm|p70")],
+                                                              "unauthenticated": ["confirm|p70"]}))
+
+
+def test_the_freeze_honours_the_check_and_withdraws_a_flagged_spare(tmp_path: Path) -> None:
+    world = make_world(tmp_path)
+    runner = world.runner104()
+    rows = {str(number): {"text": text, "decision": "keep", "reason": ""} for number, text in run.CANDIDATES}
+    rows["191"] = {"text": dict(run.CANDIDATES)[191], "decision": "flag", "reason": "a test flag"}
+    check = {"experiment": "104", "kind": "human linguistic check", "checker": "a test", "date": "2026-10-19", "decisions": rows,
+             "spares": {"188": {"decision": "flag", "reason": "a test withdrawal"}}}
+    world.file104(run.FILES["human_check"]).parent.mkdir(parents=True, exist_ok=True)
+    world.file104(run.FILES["human_check"]).write_text(json.dumps(check))
+    numbers = [*run.SPARES, *(number for number, _ in run.CANDIDATES)]
+    made = dict(zip(numbers, t103.frames_named("coordinated-adjective-104", 1000, len(numbers))))
+    runner.candidate_frames = lambda tokenizer, inputs: ([], {n: made[n] for n, _ in run.CANDIDATES}, {n: made[n] for n in run.SPARES})
+    assert runner.freeze() == 0
+    record = json.loads(world.file104(run.FILES["confirmation"]).read_text())
+    assert record["selected"] == [186, 187, 190, 192, 193, 194]  # 188 withdrawn, 191 flagged; N_C = 6
+    assert record["rejected"]["188"] == "withdrawn in the 104 check" and record["rejected"]["191"] == "flagged in the human check"
+    assert record["human_check_sha256"] == rc.file_sha256(world.file104(run.FILES["human_check"]))
+    with pytest.raises(run.PhaseError, match="never overwrites"):
+        runner.freeze()
