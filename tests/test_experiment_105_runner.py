@@ -1,4 +1,4 @@
-"""Experiment 105's runner (design revision 4), tier B: the strict adapter and the pure parts, and, on TinyPlural worlds
+"""Experiment 105's runner (design revision 5), tier B: the strict adapter and the pure parts, and, on TinyPlural worlds
 (103's fakes, with fake 102/103/104 records made by MD-2's own round code and 104's plans), every phase's state machine:
 the reproduction gate (a, b, e), the blind discovery through the adapter (the review's S2c rehearsal), the lock, the
 one-shot confirm, its recovery and the report's G0."""
@@ -584,6 +584,8 @@ def test_the_paired_analysis_pairs_c2_with_c4_and_reports_both_directions(built:
         assert sum(group["n"] for group in read["by_shift"].values()) == sum(group["n"] for group in read["by_preposition"].values()) == len(used)
     report = file105(world, "report").read_text()
     assert "## Paired comparisons with C₄" in report and "### p410" in report and "unavailable" not in report
+    assert "- By the cue's shift p_c(C₂) − p_c(C₄), over the pairs used: " in report and "- By preposition, over the pairs used: " in report
+    assert report.count("median rec C₂") >= 3 * 3 and "not the confirm table's medians" in report  # the re-check's NOTE B
     assert "## The preregistered reading" in report and "the same runner" in report
     versus = scores["p410"]["t2_vs_t410"]
     if not versus["coincides"]:
@@ -650,7 +652,11 @@ def test_a_failing_summary_never_spends_d2_as_an_incident(tmp_path: Path, monkey
     assert runner.lock() == 0 and runner.confirm() == 0
     answer = json.loads(file105(world, "confirm").read_text())["answer"]["p410"]
     assert answer["h2"] == run.h2_of(discovery["md2"]["chain"], world.t410, world.t410[:2]) and answer["h2"]["outcome"] != "NO_READ"
-    assert runner.report() == 0 and "The descriptive summary failed at discover" in file105(world, "report").read_text()
+    assert runner.report() == 0
+    report = file105(world, "report").read_text()
+    assert "The descriptive summary failed at discover" in report  # the re-check's NOTE A: T₂, H1 and H2 from the record
+    assert f"- T₂ = {discovery['md2']['chain']['read_set']} (stop None); H1 {run.h1_of(discovery['md2'])}." in report
+    assert f"- H2: {answer['h2']}." in report and "T₂ = None" not in report
 
 
 def test_the_lock_re_derives_the_discovery_from_its_measurements(tmp_path: Path) -> None:
@@ -860,3 +866,59 @@ def test_the_core_same_qualification_and_the_readings() -> None:
     assert run.reading({**base, "x_label": {"label": "X_READ_TRANSFERS_NOT_SPECIFIC"}}, None)["row"] == ["X_READ_TRANSFERS_NOT_SPECIFIC", "any"]
     assert run.reading({**base, "h2": {"outcome": "NO_READ"}}, None)["row"] == ["X_READ_TRANSFERS", "NO_READ"]
     assert run.spearman([1.0, 2.0, 3.0], [3.0, 2.0, 1.0]) == pytest.approx(-1.0) and run.spearman([1.0, 2.0], [1.0, 2.0]) is None
+    assert "an incident in 410M's runs" in run.VERSUS_READINGS["NOT_TESTED"]  # the re-check's NOTE E
+
+
+def test_gate_e_maps_both_of_103_s_in_round_messages() -> None:
+    """The re-check's NOTE G: both of 103's in-round incidents become environment mismatches in gate (e); any other
+    incident stays one."""
+    source = (ROOT / run.EXP103 / "run.py").read_text(encoding="utf-8")
+    assert 'raise IncidentError(f"G3: {spec.tag}' in source and 'raise IncidentError(f"G0: the L0 patch at p_c' in source
+    for message in ("G3: SCAN:PROFc:L01:install in f: 0.002 > 0.0001", "G0: the L0 patch at p_c does not reproduce the two prompt in f bit for bit"):
+        mapped = run.as_environment(run.IncidentError(message))
+        assert isinstance(mapped, run.EnvironmentMismatch) and str(mapped) == f"(e) {message}"
+    other = run.IncidentError("round 1 is missing from the saved measurements")
+    assert run.as_environment(other) is other
+
+
+def test_a_stopped_discovery_runs_lock_confirm_and_report(tmp_path: Path, monkeypatch: Any) -> None:
+    """The re-check's NOTE G: a discovery that stops (a behavior stop without D₂'s tables, made by wrapping the adapter's
+    ``analyse`` after the gate) goes through the lock's re-derivation, confirm's T₄₁₀ and smaller-model parts, and the
+    report."""
+    world = make_world(tmp_path)
+    runner = runner105(world)
+    assert runner.freeze() == 0 and runner.reproduce() == 0
+    original = run.MD2Adapter.analyse
+
+    def stopped(self: Any, saved: Any, **kwargs: Any) -> Any:
+        record = original(self, saved, **kwargs)
+        kept = {key: value for key, value in record.items() if key not in ("attention", "singleton_d1", "dla")}
+        return {**kept, "chain": {**record["chain"], "stop": "BEHAVIOR_ABSENT", "read_set": None}}
+
+    monkeypatch.setattr(run.MD2Adapter, "analyse", stopped)
+    assert runner.discover() == 0
+    discovery = json.loads(file105(world, "discovery").read_text())
+    assert discovery["status"] == "stop" and discovery["stop"] == "BEHAVIOR_ABSENT" and discovery["summary"]["h2"]["outcome"] == "NO_READ"
+    assert "calibration" not in discovery["summary"] and not discovery["summary"]["h1"]["found"]
+    assert runner.lock() == 0  # the stopped record re-derives from its measurements
+    lock = json.loads(file105(world, "lock").read_text())
+    assert not lock["models"]["p410"]["found"] and lock["models"]["p410"]["plan_x"]["tables"].startswith("D (fallback")
+    assert runner.confirm() == 0 and runner.report() == 0
+    answer = json.loads(file105(world, "confirm").read_text())["answer"]
+    assert answer["p410"]["discovery"] == "MD2_STOPPED_BEHAVIOR_ABSENT" and answer["p410"]["t2_label"] == "T2_NO_READ"
+    assert answer["p410"]["x_label"]["label"].startswith("X_") and "t2_vs_t410" not in answer["p410"]
+    assert answer["p70"]["label"].startswith("T70_") and answer["p160"]["label"].startswith("T160_")
+    report = file105(world, "report").read_text()
+    assert "MD2_STOPPED_BEHAVIOR_ABSENT" in report and "## Paired comparisons with C₄" in report
+
+
+def test_validate_judges_the_check_s_alternates(tmp_path: Path) -> None:
+    """The re-check's NOTE D: ``validate`` reports each alternate's eligibility and freshness before the freeze would."""
+    rows = [row[0] for row in run.D2_ROWS[:N]]
+    alternates = {rows[1]: {"text": f"The fakeoccupation fakeverb on {{cue}} {run.ROWS[rows[1]][4]}", "decision": "keep"}}
+    world = make_world(tmp_path, flags={rows[1]: "a test flag"}, alternates=alternates)
+    runner = runner105(world)
+    assert runner.validate() == 0
+    assert any(message.startswith(f"alternate {rows[1] + run.ALTERNATE_OFFSET} (row {rows[1]}") and message.endswith("eligible and fresh")
+               for message in world.messages), world.messages[-3:]
+    assert any("candidates eligible 36/36" in message and "1 flags, 1 alternates" in message for message in world.messages), world.messages[-3:]

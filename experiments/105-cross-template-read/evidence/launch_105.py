@@ -1,4 +1,4 @@
-"""Guarded launcher for Experiment 105's phases (design revision 3 §10–§11; adapted from 104's ``launch_104.py``).
+"""Guarded launcher for Experiment 105's phases (design revision 5 §10–§11; adapted from 104's ``launch_104.py``).
 
 The runner holds the phase rules, the ledgers, exact-once accounting, the guards, the digests, the run lock and the
 recovery. This launcher adds:

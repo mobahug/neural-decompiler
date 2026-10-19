@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Experiment 105 through isolated phases (design revision 4:
+"""Run Experiment 105 through isolated phases (design revision 5:
 ``docs/superpowers/specs/2026-10-19-experiment-105-cross-template-read-design.md``).
 
 - **``validate``** checks the pins, 103's and 104's committed records and their digests, the code binding (every file
@@ -73,7 +73,7 @@ from neural_decompiler.provenance import collect_versions  # noqa: E402
 
 PhaseError = rt.PhaseError
 IncidentError = rt.IncidentError
-DESIGN = {"path": "docs/superpowers/specs/2026-10-19-experiment-105-cross-template-read-design.md", "revision": 4, "commit": "ab4165b"}
+DESIGN = {"path": "docs/superpowers/specs/2026-10-19-experiment-105-cross-template-read-design.md", "revision": 5, "commit": "fcd3524"}
 SCOPE = ("105 v1; MD-2 v1 (frozen) blind on Pythia-410M-deduped over a second sentence frame (a prepositional object); 103's reads "
          "(T410, T160, T70) across frames; the cue directly before the adjective (held fixed by the frozen code); coordinated one/two "
          "noun-number agreement; joint head-output patching at the target position; invariance of the localization to the sentence "
@@ -186,6 +186,13 @@ class EnvironmentMismatch(IncidentError):
     (design §6, as 104 §8)."""
 
 
+def as_environment(error: IncidentError) -> IncidentError:
+    """Gate (e): 103's round code raises an incident on a G3 value above the tolerance ("G3: …") and on an L0 patch that
+    does not reproduce the plain logits ("G0: the L0 …"); on spent data these are the environment's, as in (b) (the
+    review's N1). Any other incident stays one."""
+    return EnvironmentMismatch(f"(e) {error}") if str(error).startswith(("G3:", "G0: the L0")) else error
+
+
 def memory_note() -> dict[str, Any]:
     """macOS's free, inactive and speculative pages and its swap use (design §10); empty where unavailable."""
     import re
@@ -229,6 +236,14 @@ def h2_of(chain: Mapping[str, Any], t410: Sequence[str] = T410, core: Sequence[s
     return {"outcome": core_outcome(read_set, core), "exact": read_set is not None and set(read_set) == set(t410),
             "size": len(read_set) if read_set else None, "shared_with_t410": sorted(set(read_set or ()) & set(t410)),
             "candidate_overlap": (sorted(set(chain.get("read_set") or ()) & set(t410)) if read_set is None and chain.get("read_set") else None)}
+
+
+def h1_of(record: Mapping[str, Any]) -> dict[str, Any]:
+    """H1's stage check (design §3): T₂'s stage layers, checked against {7, 17} only when MD-2 returned a read."""
+    chain = record.get("chain") or {}
+    found = chain.get("stop") is None and bool(chain.get("read_set"))
+    layers = sorted(int(layer) for layer, _ in record.get("stage_layers", [])) if found else []
+    return {"found": found, "stage_layers": layers, "stages_are_7_and_17": layers == [7, 17]}
 
 
 def robustness_h2(cell: Mapping[str, Any], core: Sequence[str] = CORE) -> dict[str, Any]:
@@ -319,7 +334,7 @@ VERSUS_READINGS = {"BEATS": "MD-2's template-2 read carries more than the transf
                             "Re-discovery on the new frame adds value.",
                    "NOT_BEATS": "The transferred read is not shown to do worse than MD-2's template-2 read.",
                    "COINCIDES": "MD-2 found exactly T₄₁₀ again.",
-                   "NOT_TESTED": "Not tested (no T₂, the precondition failed, or T₂ does not carry)."}
+                   "NOT_TESTED": "Not tested (an incident in 410M's runs, the precondition failed, or T₂ does not carry)."}
 T2_CARRIES = ("T2_READ_NOT_SPECIFIC_VS_RANDOM_HEADS", "T2_READ_NOT_SPECIFIC_VS_CUE_ATTENDING_HEADS", "T2_READ_NOT_SPECIFIC_VS_BEST_OTHER_HEADS",
               "T2_READ_SET_SPECIFIC")  # T2_ rows 4–7
 QUALIFICATION = "the two heads are in T₂, among other stages or heads"
@@ -952,7 +967,13 @@ class Runner:
             self.snapshot_verifier(config)
         records = self.records_103()
         self.records_104()
-        statuses, frames = self.candidate_frames(self.tokenizer(), inputs)
+        note, alternates = "", {}
+        if self.file("human_check").exists():
+            check = _json(self.file("human_check"))
+            decisions, alternates = self.validate_human_check(check)
+            committed = "committed" if self.tracked(self.file("human_check")) and self.clean(self.file("human_check")) else "NOT committed"
+            note = f"; the 105 check ({committed}): {sum(d == 'flag' for d in decisions.values())} flags, {len(alternates)} alternates"
+        statuses, frames = self.candidate_frames(self.tokenizer(), inputs, {n: str(a["text"]) for n, a in alternates.items()} or None)
         self.check_prompts(list(frames.values()))
         executed = self.g7_sequences(inputs)
         fresh = all(not (set(all_cue_sequences([frame])) & executed) for frame in frames.values())
@@ -960,16 +981,17 @@ class Runner:
         if self.production:
             self.require_authenticated(authentication)
         plans = self.plans_104()
-        note = ""
-        if self.file("human_check").exists():
-            check = _json(self.file("human_check"))
-            decisions, alternates = self.validate_human_check(check)
-            committed = "committed" if self.tracked(self.file("human_check")) and self.clean(self.file("human_check")) else "NOT committed"
-            note = f"; the 105 check ({committed}): {sum(d == 'flag' for d in decisions.values())} flags, {len(alternates)} alternates"
+        rows = [status for status in statuses if status["number"] in ROWS]
         self.log(f"pins, 103's and 104's records verified; the code binding holds ({len(self.code_binding(records))} files); candidates eligible "
-                 f"{sum(s['eligible'] for s in statuses)}/{len(statuses)}; all fresh {fresh}; G7 {len(executed)} executed sequences; ledgers "
+                 f"{sum(s['eligible'] for s in rows)}/{len(rows)}; all fresh {fresh}; G7 {len(executed)} executed sequences; ledgers "
                  f"{ {k: len(v['authenticated']) + len(v.get('authenticated_by_raw_prompts', [])) for k, v in authentication.items()} } authenticated; "
                  f"104's plans for 70M and 160M: { {tag: len(plan['sets']) for tag, plan in plans.items()} } sets{note}")
+        for status in statuses:  # the alternates, which the freeze would otherwise be the first to judge (the re-check's NOTE D)
+            if status["number"] not in ROWS:
+                number = status["number"]
+                verdict = ("eligible and fresh" if status["eligible"] and not (set(all_cue_sequences([frames[number]])) & executed)
+                           else "eligible, NOT fresh" if status["eligible"] else f"NOT eligible: {status['reasons']}")
+                self.log(f"alternate {number} (row {number - ALTERNATE_OFFSET}, {status.get('text')!r}): {verdict}")
         return 0
 
     @staticmethod
@@ -1417,10 +1439,11 @@ class Runner:
         try:
             adapter.md2_rounds(state, f"reproduce|p70|a{attempt}", model=model, config=config, frames=frames, prompts=prompts, saved=saved, measure01=True,
                                tolerances=dict(rt.TOLERANCES_70M), forbidden=forbidden, nouns=nouns, scorable=scorable, weights=weights, persist=lambda: None)
-        except IncidentError as error:  # an in-round G3 or L0 failure on spent data is the environment's, as in (b) (the review's N1)
-            if str(error).startswith(("G3:", "G0: the L0")):
-                raise EnvironmentMismatch(f"(e) {error}") from error
-            raise
+        except IncidentError as error:
+            mapped = as_environment(error)
+            if mapped is error:
+                raise
+            raise mapped from error
         saved_all["e"] = {"contrasts": saved["contrasts"], "joint": saved["joint"], "g3": saved["g3"], "accounting": saved["accounting"]}
         rounds = torch.load(paths["p70_rounds"], weights_only=False)
         compared, differing = 0, []
@@ -1566,10 +1589,7 @@ class Runner:
         """H1's stage check, H2 and the calibration (design §5; descriptive, no force), from the records alone."""
         chain = record.get("chain") or {}
         read_set = list(chain["read_set"]) if chain.get("stop") is None and chain.get("read_set") else None
-        layers = sorted(int(layer) for layer, _ in record.get("stage_layers", [])) if read_set else []
-        out: dict[str, Any] = {"read_set": read_set, "stop": chain.get("stop"),
-                               "h1": {"found": read_set is not None, "stage_layers": layers, "stages_are_7_and_17": layers == [7, 17]},
-                               "h2": h2_of(chain, t410, core)}
+        out: dict[str, Any] = {"read_set": read_set, "stop": chain.get("stop"), "h1": h1_of(record), "h2": h2_of(chain, t410, core)}
         heads = md1.all_heads(config.n_layers, config.n_heads)
 
         def ranks(table: Mapping[str, float | None]) -> dict[str, int | None]:
@@ -2024,12 +2044,15 @@ class Runner:
         if read["t2_vs_t410"]:
             lines.append(f"- T2_VS_T410 `{read['t2_vs_t410']}`: {read['t2_vs_t410_reading']}")
         lines.append("")
-        if summary:
+        if summary.get("error"):  # the review's S4 path: T₂, H1 and H2 from the MD-2 record and the answer (the re-check's NOTE A)
+            chain = md2_record.get("chain") or {}
+            lines += ["## The discovery on D₂ (410M)", "", f"- The descriptive summary failed at discover ({summary['error']}); T₂, H1 and H2 "
+                      "below are taken from the MD-2 record and the answer, and the calibration is not available.",
+                      f"- T₂ = {list(chain['read_set']) if chain.get('stop') is None and chain.get('read_set') else None} (stop {chain.get('stop')}); "
+                      f"H1 {h1_of(md2_record)}.", f"- H2: {p410['h2']}.", ""]
+        elif summary:
             lines += ["## The discovery on D₂ (410M)", "", f"- T₂ = {summary.get('read_set')} (stop {summary.get('stop')}); H1 {summary.get('h1')}.",
-                      f"- H2: {summary.get('h2')}."]
-            if summary.get("error"):
-                lines.append(f"- The descriptive summary failed at discover ({summary['error']}); H2 above is recomputed from the chain.")
-            lines.append("")
+                      f"- H2: {summary.get('h2')}.", ""]
             calibration = summary.get("calibration")
             if calibration:
                 lines += [f"- Ranks (D₂ / D): {calibration['ranks']}.", f"- Spearman D₂ vs D: {calibration['spearman']}; top-10 overlap {calibration['top10_overlap']}.",
@@ -2085,12 +2108,16 @@ class Runner:
             lines.append(f"- {tag}: unavailable ({why}).")
         for tag, read in paired.get("reads", {}).items():
             lines += ["", f"### {tag}: {', '.join(read['heads'])}", "",
-                      f"- {read['n']} pairs used (excluded {read['excluded'] or 'none'}); Spearman {num(read['spearman'])}; median rec C₂ {num(read['median_c2'])}, "
-                      f"C₄ {num(read['median_c4'])}; median paired difference (C₂ − C₄) {num(read['median_difference'])}.",
-                      "- By the cue's shift p_c(C₂) − p_c(C₄): " + "; ".join(f"{shift}: n {v['n']}, median difference {num(v['median_difference'])}"
-                                                                           for shift, v in read["by_shift"].items()) + ".",
-                      "- By preposition: " + "; ".join(f"{prep}: n {v['n']}, median difference {num(v['median_difference'])}, median rec C₂ {num(v['median_c2'])}"
-                                                       for prep, v in read["by_preposition"].items()) + ".", "",
+                      f"- {read['n']} pairs used (excluded {read['excluded'] or 'none'}); Spearman {num(read['spearman'])}. Over the {read['n']} pairs used: "
+                      f"median rec C₂ {num(read['median_c2'])}, C₄ {num(read['median_c4'])}; median paired difference (C₂ − C₄) "
+                      f"{num(read['median_difference'])}. These medians are over the pairs used, not the confirm table's medians over every frame "
+                      "(a weak frame counts there as −∞).",
+                      "- By the cue's shift p_c(C₂) − p_c(C₄), over the pairs used: " + "; ".join(
+                          f"{shift}: n {v['n']}, median rec C₂ {num(v['median_c2'])}, C₄ {num(v['median_c4'])}, difference {num(v['median_difference'])}"
+                          for shift, v in read["by_shift"].items()) + ".",
+                      "- By preposition, over the pairs used: " + "; ".join(
+                          f"{prep}: n {v['n']}, median rec C₂ {num(v['median_c2'])}, C₄ {num(v['median_c4'])}, difference {num(v['median_difference'])}"
+                          for prep, v in read["by_preposition"].items()) + ".", "",
                       "| C₂ row | C₄ frame | shift | preposition | rec C₂ | rec C₄ | difference | excluded (weak) |", "|---|---|---|---|---|---|---|---|"]
             lines += [f"| {row['number']} | {row['paired']} | {row['shift']} | {row['preposition']} | {num(row['c2'])} | {num(row['c4'])} | "
                       f"{num(row['c2'] - row['c4'])} | {'yes' if row['weak'] else ''} |" for row in read["rows"]]
