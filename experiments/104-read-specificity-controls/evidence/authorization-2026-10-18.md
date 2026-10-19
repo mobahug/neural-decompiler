@@ -31,3 +31,14 @@ heads, cue-attending heads and the best other heads, plus whether each head of T
 (vs the DLA and singleton rankings). A ranking tie doesn't erase specificity, and vice versa."
 
 The other options were "Rankings decide the answer" and "Rankings descriptive only".
+
+## The human linguistic check (2026-10-18)
+
+The assistant showed the 46 new rows (190–235, with the cue "two"; 4 with advisory AI flags) and asked
+(AskUserQuestion), verbatim: **"Experiment 104's human linguistic check of the 46 new rows above (190–235; 4 with ⚑
+advisory AI flags), same strict rule as 103: flag a verb that can take 'one another' as an animate object (figurative
+uses included), or an adjective that reads as a noun or an adverb. How do you decide?"**
+
+The user chose **"I uphold all 4 ⚑ flags"**, described as: "Flag 197, 209, 228 and 233 with their noted reasons; keep
+the other 42. C₄ = spares 186–188 + the first 33 kept rows (190–196, 198–208, 210–224)." The check covered all 46 rows
+(the AI re-check's R-N6: not about 33, as the first authorization said).

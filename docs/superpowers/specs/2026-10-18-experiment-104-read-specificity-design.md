@@ -1,8 +1,10 @@
 # Experiment 104 design: are 103's reads specific, are their heads needed, and does MD-2 select better than rankings?
 
-**Design revision 2 (2026-10-18), proposed.**
+**Design revision 3 (2026-10-19), proposed.**
 - **Revision 1** (`eb7d30c`) had an independent AI design review: **NOT READY**, 2 BLOCKERs, 9 SHOULDs and 9 NOTEs. It is
   verbatim in `2026-10-18-experiment-104-design-reviews.md`; revision 2 applies all of it (§12).
+- **Revision 2** (`d359671`, `5d2bbd6`) had a focused AI re-check: **READY WITH CHANGES**, 0 BLOCKERs, 4 SHOULDs and 9
+  NOTEs (verbatim in the same file). Revision 3 applies all of it (§13).
 - **Authorization:** `experiments/104-read-specificity-controls/evidence/authorization-2026-10-18.md`.
   - **"Strong controls on 410M":** the same frozen reads, tested once on new fresh frames against proper controls. No
     download; the phases run as 103's did; the human linguistic check of the new frames is the user's.
@@ -35,14 +37,15 @@ composition between the heads".
   - **Specificity (Q1).** The read, as a set, carries the effect beyond three nulls:
     - random sets of the same size from anywhere in the model;
     - sets of other cue-attending heads;
-    - the best-ranked other heads, which are the hardest non-T competitors.
+    - the best-ranked other heads: the hardest non-T competitors, with a pass expected by a wide margin (on C₃, 70M's
+      best other head stayed at least 0.329 below T in every frame).
   - **Necessity of members (Q2).** Each head of T adds more than the margin: T beats T minus that head.
   - **Selection (Q3).** T beats the DLA and the singleton rankings' top-|T| sets. This is a separate verdict.
 - **What is expected, stated before any outcome (§7).**
   - The random and cue-attending nulls are expected to pass almost surely once `CARRIES` holds. They make the control
     honest but carry little new information.
-  - The best-other-heads null is the real specificity test.
-  - The member test of L07.H10, and the selection verdict, are genuinely uncertain.
+  - The best-other-heads null is the hardest specificity null; a pass is expected by a wide margin.
+  - The genuinely uncertain answers are M-410 (L07.H10), M-160 (L11.H00) and SEL-410.
 
 ## 2. Hypotheses and predictions
 
@@ -55,6 +58,9 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
   - `BEATS_BEST_OTHER_HEADS`: T beats N-BEST (§4).
 - **Members** (410M and 160M), gated on `CARRIES`. For each head `h` of T, T beats T − {h}: the head is `NEEDED`, or
   `NOT_SHOWN_NEEDED`.
+- **Precedence and families.** `COINCIDES` takes precedence over `NOT_TESTED` (as in 103 revision 5). 70M's member
+  outcome is `NONE` (|T| = 1). No correction is applied across the three families: each is a separate preregistered
+  answer at one-sided 0.025.
 - **Selection,** gated on `CARRIES`. For each of B-DLA and B-TOP (103's definitions: the top-|T| heads over all heads by
   D1 DLA and by D1 singleton, ties canonical), the outcome is one of:
   - `COINCIDES` (equal to T as a set: untested);
@@ -120,7 +126,8 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
 - **Freshness (G7).** No C₄ token sequence may appear among the executed ledgers:
   - **005–025 and 101:** through `load_production_inputs`; 005–019 are not authenticated, as in 102 and 103;
   - **102:** D, C and the contract ledgers, authenticated against 102's committed accounting (12 of 13);
-  - **103:** contract, retrodict, discover and confirm, authenticated against 103's committed accounting digests.
+  - **103:** retrodict, discover and confirm (11 of 12 ledgers), authenticated against 103's committed accounting
+    digests; the contract ledger (6 neutral raw prompts), against `contract-410m.json`'s `raw_prompts`.
 
 ## 4. The specificity nulls (all frozen in the lock before any C₄ prompt)
 
@@ -139,7 +146,17 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
     - for each of the `n` sets in order, |T| sequential draws, each `int(torch.randint(0, len(remaining), (1,),
       generator=g))` over the remaining pool (canonical order, the drawn head removed);
     - each set stored sorted. Sets may repeat; a repeated set is measured once, and its value is used for each copy.
-  - The lock records every set, and confirm's preflight re-derives them.
+  - The lock records every set, and confirm's preflight re-derives them. The sets are pinned by the sha256 of
+    `pm.canonical_json` of each null's list of sorted sets, in draw or enumeration order. These were computed from 103's
+    committed tables with this rule, and reproduced independently by the AI re-check; the lock refuses other sets:
+    - 70M N-ALL (enumerated, 47): `246f65650739a32658f170c08c345aec4a92ad5a3fdf4b18809fb44d327cc335`;
+    - 70M N-CUE (enumerated, 18): `e66443ea99845ba6368b3583643abfe2b30b28f836b41f43e47fe722e8029d38`;
+    - 160M N-ALL (sampled, 100): `70f907028b59627c20094e39010b1ee20a84f57833c9bd33003738b836f61279`;
+    - 160M N-CUE (sampled, 50): `223d0c6ec4802fe4517e4be55511a1d72a68bdc5f5392ad86ef57f700e29df5c`;
+    - 410M N-ALL (sampled, 100): `472a32be9da2a6bf6fa2cf25debd4c53bdff4a3a4c33e29129a276bce534aaf0`;
+    - 410M N-CUE (sampled, 50): `a6a34b0459e67ced8f2efee61afefb88972afdc1af419c53573b48db23c9b0f1`.
+- **70M's N-CUE subsumes its N-BEST.** For 70M, N-CUE's value is the per-frame maximum of its 18 heads, which include
+  L05.H07. So `BEATS_CUE_ATTENDING_HEADS` implies `BEATS_BEST_OTHER_HEADS`, and row 6 cannot occur for 70M.
 - **N-BEST:** two deterministic sets of |T| heads not in T:
   - the top |T| by D1 singleton (`md2.top_k`, ties canonical);
   - the top |T| by D1 DLA.
@@ -173,7 +190,8 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
 - **Reported, with no force:**
   - frame-bootstrap 95 % intervals for every median (10,000 resamples, seed 20261017, nearest rank ⌈pN⌉);
   - each null's per-frame distribution and T's rank in it;
-  - each set's measured `rec` against its preregistered proxy.
+  - each set's measured `rec` against its preregistered proxy;
+  - for each head of T, the number of frames with `rec_f(T) − rec_f(T − {h}) > 0` (a margin-0 count).
 
 ## 6. Outcomes
 
@@ -190,7 +208,8 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
 | 6 | `CARRIES`, random and cue-attending beaten; not `BEATS_BEST_OTHER_HEADS` | `READ_NOT_SPECIFIC_VS_BEST_OTHER_HEADS` |
 | 7 | `CARRIES` and all three nulls beaten | `READ_SET_SPECIFIC` |
 
-- **The positive-control suffix,** as in 103 S-B, applies to 410M's and 160M's rows 3–7:
+- **The positive-control suffix,** as in 103 S-B, applies to 410M's and 160M's rows 3–7, and to their member outcomes
+  and selection verdicts:
   - `_POSITIVE_CONTROL_FAILED` when 70M's T is evaluable and not `CARRIES`;
   - `_POSITIVE_CONTROL_NOT_EVALUABLE` when it is not evaluable.
 - **Appended to every answer from row 3 on:**
@@ -200,6 +219,7 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
 - **The selection verdict,** per model and beside the specificity answer: B-DLA's and B-TOP's outcomes (`COINCIDES`,
   `BEATS`, `NOT_BEATS` or `NOT_TESTED`). It changes no specificity label, and no specificity label changes it.
 - **104's answer** is 410M's specificity label, its member outcomes, and its selection verdict.
+- **The final report** states, for each of 103's open questions Q1–Q3, 104's outcome and what remains open.
 - **Readings:**
   - **`READ_SET_SPECIFIC`:** the read, as a set, carries the effect beyond random, cue-attending and best-ranked other
     heads.
@@ -212,13 +232,13 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
 
 - **The random and cue-attending nulls are nearly implied by `CARRIES`.**
   - With the margin, a win needs `null_f < rec_f(T) − 0.10`.
-  - On 103's tables the nulls' sets have proxies of at most 0.052 (410M), and on C₃ no non-T set came within 0.59 of
-    T₄₁₀ in any frame.
+  - On 103's tables the nulls' sets have proxies of at most 0.052 (410M), and on C₃ neither non-T set measured (R,
+    B-ATTN) came within 0.59 of T₄₁₀ in any frame.
   - So, given `CARRIES`, a failure needs at least 6 of N-ALL's 100 sets, or 3 of N-CUE's 50, to carry 40 % of the shift
     in the same frames.
   - These two tests make the control honest; they add little information.
-- **N-BEST is the substantive specificity test.** Its proxies are 0.15 (410M), 0.098 (160M) and 0.119 (70M), with
-  measured joints perhaps up to about 0.3, against T's 0.85. A pass is expected but not implied.
+- **N-BEST is the hardest specificity null, and a pass is expected by a wide margin.** Its proxies are 0.15 (410M),
+  0.098 (160M) and 0.119 (70M), with measured joints perhaps up to about 0.3, against T's 0.85.
 - **The member tests are uncertain where predicted:** 410M's L07.H10 and 160M's L11.H00, each near the 0.10 margin.
 - **Selection:** `NOT_BEATS` is expected for 410M (on C₃ the wins were 8 and 9).
 - **Holm's counts** at n = 36: m = 1 needs 25 wins; m = 2 needs 26 and 25; m = 3 needs 26, 26 and 25. The one-sided
@@ -232,22 +252,35 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
 | `freeze` | the tokenizer only, after the committed human check | `confirmation-104.json` (C₄) |
 | `reproduce` | per model, T's install and block on the 36 spent D frames (144 runs per model), through confirm's own measure code | `reproduction.json` |
 | `lock` | no forward pass | the reads, every null set and arm, the predictions, the manifests, §5–6's rules: `preregistration-lock.json`, `preregistration.md` |
-| `confirm` | every C₄ patch, once: 410M, then 160M, then 70M | `confirm-result.json` |
+| `confirm` | every C₄ patch, once: 70M, then 410M, then 160M | `confirm-result.json` |
 | `report` | no forward pass; every score recomputed from the saved contrasts | `report.md` |
 
-- **`reproduce`** is a gate on spent data only.
-  - Confirm's measure code must reproduce 103's committed per-frame joint recovery of T on D within 1e-9: the
-    `per_frame` of T's key in `discovery-410m.json` and `md2-record.json`.
-  - A mismatch is a code defect: fixed with a reviewed re-run before `lock`; a second unexplained mismatch ends 104.
-  - D is spent for all three models, so this runs nothing new.
-- **The measurement modules.** `read_transfer.py`, `plural_mechanism.py`, `capture.py`, `interventions.py`,
-  `read_discovery.py`, `read_chain.py`, `models.py`, `cue_rotation.py`, `readout_decompilation.py`, 102's runner and 103's
-  runner must equal the sha256 values in 103's discovery record (`code_sha256`).
+- **`reproduce`** spends no fresh data: per model, 144 runs on D's sequences, plus a 4-run smoke test.
+  - **Before any run,** `one_two_prompts(frame)` must give the token sequences of `inputs.d_prompts(frame)["ref"/"two"]`
+    for all 36 D frames.
+  - **Per model and frame, it compares:**
+    - (a) the fresh `one` and `two` contrast vectors with the archive's, exactly (`torch.equal`). The archives are 102's
+      `retrodict-p70-a1.pt` and `discover-p160.pt` and 103's `discover-p410.pt`, each checked by its committed sha256;
+    - (b) the fresh results of T's heads at `p_t` with the archive's slices (`torch.equal`);
+    - (c) T's `rec` with 103's committed `per_frame`, within 1e-9.
+  - **The outcomes:**
+    - all three hold: a pass;
+    - (a) or (b) fails: `REPRODUCE_ENVIRONMENT_MISMATCH`, not a code defect. 104 stops for a review and goes on only by a
+      committed decision;
+    - (a) and (b) hold and (c) fails: a code defect, fixed by a reviewed re-run. A second ends 104;
+    - an interrupted run, or one that ends in an incident, re-runs with a committed review.
+  - **The smoke test.** U-OUT patches up to 381 heads at once, while 103's largest patch was 32. So `reproduce` also
+    installs and blocks U-OUT on two D frames per model; the patches must land exactly and complete.
+  - The lock binds `reproduction.json`, and confirm's preflight checks it.
+- **The code.** Every file whose sha256 103's discovery record binds must be unchanged: its `code_sha256` lists the 37
+  files of `src/neural_decompiler`, 102's runner and 103's runner.
   - `validate`, `reproduce`, `lock` and confirm's preflight check this.
-  - 104's own runner is new; it is bound by the reproduction gate and by its own digest in the lock.
+  - 104's new code lives only in 104's runner (and new files). It is bound by the reproduction gate and by its own digest
+    in the lock.
 - **No contract and no discovery.** The reads are 103's, and 103's 410M contract holds for the same measurement modules
   (checked above).
-- **The order.** 410M runs first in confirm, so that the primary model is the least exposed to an interruption.
+- **The order.** 70M, then 410M, then 160M. The positive control (about 3–5 min) completes first, so an interruption
+  late in the run cannot leave 410M's answer suffixed `_POSITIVE_CONTROL_NOT_EVALUABLE`.
 - **Run policy, as 103's:**
   - each run is marked with an id before its first ledger, and records are written before the state;
   - an interrupted run is withdrawn (no ledger), restored (a verified record with its id) or recorded as an incident;
@@ -263,8 +296,9 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
 ## 9. Gates and integrity (as in 103)
 
 - **G0:** every number recomputes from the saved measurements: the confirm `.pt` files, by `report`.
-- **G7:** C₄'s freshness, the guards (102's C and reserve, and 103's C₃, never run again), and a barrier in confirm's
-  preflight.
+- **G7:** C₄'s freshness against every executed ledger (005–025, 101, 102, 103, and 104's own `reproduce`).
+  - The guards: C₄ in every phase before `confirm`; 102's C and reserve, and 103's C₃, always.
+  - A barrier in confirm's preflight.
 - **Environment:** the pinned snapshots, 020's runtime and versions, 4 threads.
 - **Code:** the measurement modules' digests and the reproduction gate (§8).
 - **Execution safety:** the run lock; atomic, durable records; the guarded launcher with its write and model
@@ -287,7 +321,7 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
 ## 11. Decisions taken under the user's delegation
 
 - The null sizes (100 and 50) and seeds; the 95th percentile; N-BEST's two rankings; the member margin (103's 0.10).
-- The order of confirm (410M first).
+- The order of confirm (70M, 410M, 160M).
 - The reproduction gate, and its 1e-9 tolerance.
 
 ## 12. Changes in revision 2
@@ -313,3 +347,22 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
 | N7 | 410M runs first |
 | N8 | hypothesis names S-, M- and SEL- |
 | N9 | §10's limits |
+
+## 13. Changes in revision 3
+
+| re-check finding | change |
+|---|---|
+| R-S1: the reproduction gate | §8: the sequence check; (a) the contrasts and (b) the head results against the archives, exactly; (c) the joints within 1e-9; an environment mismatch kept apart from a code defect |
+| R-S2: the code binding | §8: every file 103's discovery record binds (37 package files and both runners); 104's code bound by its own digest |
+| R-S3: the order and the suffix | §8: 70M, then 410M, then 160M; §6: the suffix qualifies the member and selection outcomes too |
+| R-S4: C₄'s guard and the barrier | §9: C₄ guarded in every phase before `confirm`; 104's own ledgers in the barrier |
+| R-N1 | §3: 103's contract ledger authenticated against `contract-410m.json`'s `raw_prompts` |
+| R-N2 | §1 and §7: N-BEST's expectation stated; the genuinely uncertain answers named; "neither non-T set measured on C₃" |
+| R-N3 | §4: for 70M, N-CUE subsumes N-BEST, and row 6 cannot occur |
+| R-N4 | §5: the margin-0 count per member |
+| R-N5 | §2: `COINCIDES` before `NOT_TESTED`; 70M's members `NONE`; no correction across families |
+| R-N6 | the user's check covered all 46 rows (authorization, third answer) |
+| R-N7 | §6: the final report answers Q1–Q3 |
+| R-N8 | §4: the six null-set digests pinned (reproduced independently) |
+| R-N9 | §8: U-OUT's smoke test in `reproduce` |
+

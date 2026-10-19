@@ -358,3 +358,226 @@ Every review here is an AI review (Claude), not human validation.
 6. **What is missing.**
    - Numeric predictions for the nulls (S3) and a power statement for them (B1.4).
    - Small pools (S1), duplicates (S2), and the answer's structure and reporting (S9).
+
+## Re-check of revision 2 (`d359671`, `5d2bbd6`), 2026-10-18: READY WITH CHANGES, 0 BLOCKERs, 4 SHOULDs, 9 NOTEs; source sha256 `0cff1c7d2464d8a5643f07e1ac9a8d3b759915a63632a473c1f7892f038c4d19` (verbatim)
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+# Experiment 104 design, revision 2: focused re-check (2026-10-18)
+
+## What I read and ran
+
+- **Reviewed.** `docs/superpowers/specs/2026-10-18-experiment-104-read-specificity-design.md` at `5d2bbd6`.
+  - sha256 `02533e68…3d88`, 315 lines.
+  - Revision 2 is `d359671`, with the §7 p-value fix in `5d2bbd6`. The tree is clean.
+- **Read.**
+  - The authorization's second section (the user's "Separate verdict").
+  - The reviews file. Its copy of my revision-1 review is verbatim: sha256 `e3a4b5f0…`, equal to my original.
+  - 103's runner: `one_two_prompts`, `measure_c3`, `run_joint`, `joint_per_frame`, `tables`, `md2_rounds`, `retrodict`, `code_digests`, `ledger_digest`.
+  - 102's `Inputs.d_prompts` and `Executor`.
+  - `read_transfer.run_patch` and `_check_prompt`.
+  - `plural_mechanism.capture_prompt`, `run_patched`, `Prompt` and `Frame`.
+  - `capture.run_capture` and `scoped_hook_settings`.
+  - `read_discovery.recovery` and `full_shift`.
+- **Ran.** Only read-only Python. No model was loaded and no phase ran.
+  - The null sets exactly as revision 2 specifies them, with their proxies and digests.
+  - The package's import closure from 102's and 103's runners.
+  - Each 103 ledger's digest from 103's state file, searched for in 103's committed accounting.
+  - 102's ledger authentication, as 103's freeze recorded it.
+  - The file digests that the lock binds, and the versions in the 102 and 103 records.
+
+## Verdict: READY WITH CHANGES (0 BLOCKERs, 4 SHOULDs, 9 NOTEs)
+
+- **All of revision 1's findings are addressed.** Both BLOCKERs are resolved: N-BEST, the member family, a separate selection verdict by the user's choice, honest power statements, and a narrowed label.
+- **What still needs changing.** Two of revision 1's items are only partly done (S5, N5), and S9 is resolved except that its final-report rule sits only in §12's change table (N7). Four new SHOULDs, all on integrity rather than scientific logic:
+  - the `reproduce` gate cannot yet tell a wiring defect from a cross-session float difference, and the latter could end 104;
+  - the list of measurement modules misses 23 imported modules;
+  - running 410M first makes the primary answer's suffix hostage to 70M, which now runs last;
+  - C₄ is not guarded before confirm.
+- **The outlook.** All fixes are text changes before implementation and the freeze, and none costs more than about 20 runs.
+
+## (1) Status of the revision-1 findings
+
+| finding | status | evidence in revision 2 (line numbers at `5d2bbd6`) |
+|---|---|---|
+| B1: decisive tests implied by `CARRIES`; label overclaims | **RESOLVED** | N-BEST is a decisive null (§4 l.143–148; row 6 l.190). The hypotheses are reworded to what is tested (l.35–45, 52–55). Row 7 is `READ_SET_SPECIFIC` (l.191), with its reading (l.204–205). The scope says "as a set" (l.17). §7's power statement (l.213–222) and §10 (l.275) say what is implied. One wording point remains (R-N2). |
+| B2: rankings untested | **RESOLVED** | The authorization is quoted (l.9–10; authorization l.22–33). The selection verdict is preregistered, separate and gated, with `COINCIDES` (l.58–62, 169, 200–201). Predictions are given (l.81, 223). |
+| S1: small pools | **RESOLVED** | Enumeration when there are at most n distinct sets; refusal below \|T\| (l.132–135). 70M's N-CUE maximum is L05.H07 (l.66–68). |
+| S2: the draw | **RESOLVED** | Primitive, a generator per model and null, canonical order, sorted storage, repeats measured once, and the lock re-derives (l.136–142). Exact nearest rank (l.149–151). The seeds are unchanged. My computation of the sets reproduces §2's predicted proxies exactly (R-N8). |
+| S3: numeric predictions | **RESOLVED** | Proxies are recorded in the lock as predictions (l.63–72); measured against predicted (l.176). |
+| S4: member test | **RESOLVED** | The family, with predictions and Holm m = \|T\| (l.39, 56–57, 73–80, 168, 198, 222). A margin-0 count would sharpen it (R-N4). |
+| S5: code paths | **PARTLY** | The `reproduce` gate and the digest list were added (l.233, 238–249). The list is not the import closure, and the gate cannot separate a wiring defect from a cross-session float difference (R-S1, R-S2). |
+| S6: candidates | **RESOLVED** | 46 written; shortfall remedy; no per-frame quantity informs the words; results by verb and adjective (l.101, 106, 108, 117–119, 90). The user should hear the check's new size (R-N6). |
+| S7: N-ATT mislabelled | **RESOLVED** | Renamed N-CUE, as previous-token attention, thresholded (l.129–131, 277–278). Row 5 relabelled (l.189). "MD-2's own stages" now names N-BEST (l.148). |
+| S8: redundancy | **RESOLVED** | U-CUE and U-OUT, with their bias stated (l.86–88, 280–281). |
+| S9: the answer's structure | **RESOLVED, except for one placement** | Outcomes appended, sub-label shown, 70M suffix kept (l.187, 193–202). The rule that the final report addresses Q1–Q3 appears only in §12's change table (l.307), not in the body (R-N7). The suffix's scope and the model order raise a new issue (R-S3). |
+| N1: Holm counts | **RESOLVED** | l.224–225 (`5d2bbd6`): 0.0144, 0.0057 and 0.0020. |
+| N2: intersection | **RESOLVED** | l.171–172. |
+| N3: arms per model | **RESOLVED** | l.82–90 and 259–260. My count for 410M is 171 distinct sets, so "about 175" holds. |
+| N4: forced R | **RESOLVED** | l.283–285. |
+| N5: G7 sources | **PARTLY** | Sources listed (l.120–123) and file digests bound (l.100; I verified all three). But 103's contract ledger has no accounting digest (R-N1), and 104's own ledgers and the C₄ guard are missing (R-S4). |
+| N6: runtime | **RESOLVED** | l.11–12 and 259–261; the authorization's second question told the user. |
+| N7: order | **RESOLVED as worded** (l.250), **but my own advice was incomplete** | 70M, the positive control, now runs last (R-S3). |
+| N8: names | **RESOLVED** | l.49–50. |
+| N9: limits | **RESOLVED** | l.275–285. |
+
+## (2) Revision 2's new parts, checked adversarially
+
+- **N-BEST** (l.143–148).
+  - **The sets.** I computed them from the committed tables:
+    - 410M: {L21.H02, L22.H11, L23.H13} (singleton, proxy 0.150) and {L22.H11, L23.H11, L23.H13} (DLA, 0.148);
+    - 160M: {L09.H03, L10.H09, L11.H07} for both (0.098);
+    - 70M: {L05.H07} for both (0.119).
+  - The per-frame maximum over two sets is conservative for T. The sets match §2.
+  - **For 70M, N-BEST is redundant.**
+    - N-CUE enumerates its 18 heads, and its "95th percentile" is the 18th of 18: the per-frame maximum, which includes L05.H07.
+    - So N-CUE is at least N-BEST in every frame. Since Holm is monotone, `BEATS_CUE_ATTENDING_HEADS` implies `BEATS_BEST_OTHER_HEADS`, and row 6 cannot occur for 70M (R-N3).
+  - **N-BEST is also expected to pass widely.** On C₃, 70M's N-BEST ({L05.H07}, as 103's B-ATTN) stayed at least 0.329 below T in every frame. So it is the hardest null, not an uncertain one (R-N2).
+- **The member family** (l.56–57, 73–80, 168).
+  - The predictions match C₃'s arms:
+    - 410M: L17.H04 costs about 0.50 and L07.H02 about 0.35; L07.H10 costs about 0.08–0.12.
+    - 160M: L11.H00 costs about 0.12.
+  - Holm at m = \|T\| needs 26, 26 and 25 wins; the family is gated on the precondition and `CARRIES`. Sound.
+  - Two gaps: 70M's appended outcome is undefined (it has no family, R-N5), and the margin-0 count is missing (R-N4).
+- **The selection verdict** (l.58–62, 169, 200–201).
+  - It is separate, gated and Holm-controlled (m ≤ 2), and it neither changes nor is changed by specificity. That matches the user's answer.
+  - Two gaps: when B-* equals T and `CARRIES` fails, revision 2 does not say whether `COINCIDES` or `NOT_TESTED` applies (103 revision 5 chose `COINCIDES`, R-N5). And no correction is applied across the three families, which is right for separate answers but should be stated (R-N5).
+- **The outcome table** (rows 1–7, l.183–191), **and the appended outcomes** (l.196–199).
+  - The order is right: incident, precondition, `CARRIES`, then the three nulls from weakest to hardest.
+  - Holm's step-down cannot reorder the rows wrongly: a later failure implies every larger-p failure.
+  - Appending each null's outcome, the members and the sub-label from row 3 on resolves S9(i) and (iii).
+- **The positive-control suffix** (l.193–195).
+  - Its scope is 410M's and 160M's rows 3–7, which mirrors 103 S-B.
+  - But it qualifies only the specificity label, not the member outcomes or the selection verdict. Those rest on the same C₄ and are part of "104's answer" (l.202).
+  - With the new order, 70M runs last, so an interruption in its few minutes gives 410M `_POSITIVE_CONTROL_NOT_EVALUABLE` (R-S3).
+- **The `reproduce` gate** (l.233, 238–242). It is well-defined, and exact equality is the right expectation, with two caveats.
+  - **The same token sequences.**
+    - D's prompts in 102 and 103 carry 020's pool labels (`Inputs.d_prompts`: `pm.Prompt(frame, rt.CUE_TOKENS[cue], self.labels[cue])`), while `one_two_prompts` labels them `ref`/`two`.
+    - The label enters only `Prompt.key` (`frame_id|label|token_id`), that is, the ledger key.
+    - `rt._check_prompt` compares the cue token id (581/767), and `token_ids` is `frame.prompt_ids(cue_token_id)`. So the sequences are identical.
+  - **The same computation.**
+    - Every plain run (`pm.capture_prompt`) and every patch (`pm.run_patched`) runs under `pm.ATTN_SETTINGS` (`use_attn_result=True`), whatever the capture set.
+    - Capture hooks clone and return the activation unchanged.
+    - `Executor.contrasts` is the same float64 mean.
+    - The full shift is c̄(two) − c̄(ref) in both: `md1.full_shift`, and confirm's `c["two"] − c["ref"]`.
+    - The shifts subtract the same c̄(ref), and `rec` is `md1.recovery` in both, since `md2.shares` calls it.
+    - Same versions and runtime in 102's and 103's records: torch 2.14.0, TransformerLens 3.9.0, 4 threads, CPU float32.
+  - **Caveat 1 (70M and 160M).**
+    - `md2-record.json`'s `per_frame` comes from 103's retrodiction with `measure01=False`. Its plain contrasts and sources were 102's archives (`retrodict-p70-a1.pt`, `discover-p160.pt`), not fresh runs.
+    - So the gate also asks that today's fresh plain runs equal 102's archives bit for bit.
+    - 103 showed this for 70M (its rehearsal: 2,736 contrasts bit for bit). It never showed it for 160M: 103 ran no fresh 160M plain run on D.
+  - **Caveat 2 (all models).**
+    - Round 0 captured the residual inputs, every head's result, every layer's attention pattern and the last output. Confirm's plain runs capture head results only.
+    - That is passive by construction, and 103 revision 5's change of the capture set was re-verified bit for bit on 70M. It is not shown for 160M or 410M.
+  - **The consequence.** A cross-session float difference, not a wiring defect, would count as a "code defect", and "a second unexplained mismatch ends 104" (l.241), including 410M's answer even if only 160M differed (R-S1).
+- **The measurement modules** (l.243–247).
+  - All 11 named paths are in the discovery record's `code_sha256` (39 paths), and all 39 equal HEAD today.
+  - But the list is not what the runners load. 102's and 103's runners import 32 of the 37 package modules transitively, and importing any submodule also runs `__init__.py`, so 33 files load.
+  - 23 imported modules are not listed. Among them:
+    - `components.py`: `resolve_component`, behind every capture and patch hook;
+    - `read_intervention.py`: `ri.ratio`, inside `md1.recovery` and `md2.shares`;
+    - `candidate_screening.py` and `behavior.py`, imported by `plural_mechanism`;
+    - `readout_calibration.py` and `provenance.py`.
+  - Only `logit_lens`, `prompt_elicitation`, `scale_comparison` and `selectivity` are outside the closure (R-S2).
+- **Enumeration, sampling and the exact nearest rank** (l.132–142, 149–151).
+  - Revision 2's rule gives:
+    - 70M: N-ALL enumerates 47 single heads (proxy 95th percentile 0.013) and N-CUE 18 (0.119);
+    - 160M: N-ALL samples 100 sets (0.011) and N-CUE 50 (0.073);
+    - 410M: N-ALL samples 100 sets (0.002) and N-CUE 50 (0.051).
+  - All sets are distinct, and the values equal §2 exactly. The `Fraction` ranks give 95, 48, 45 and 18, as stated.
+- **G7's sources** (l.120–123).
+  - **102:** 12 of 13 authenticated is right (`contract|p160|a1` is not).
+  - **103:** I computed each ledger's digest from 103's state file (`outputs/experiment-103/results.json`). 11 of 12 match an accounting digest in 103's committed records:
+    - `confirm|p70`, `confirm|p160` and `confirm|p410`, in `confirm-result.json`;
+    - `discover|p410|R0`, `R1`, `J1` and `JM`, in `discovery-410m.json`;
+    - `retrodict|p70|a1|J1` and `JM`, and `retrodict|p160|a1|J1` and `JM`, in `md2-record.json`.
+  - The exception is `contract|p410|a1` (6 neutral raw prompts). It has no accounting digest, though `contract-410m.json`'s `raw_prompts` lists their token ids (R-N1).
+  - So "authenticated against 103's committed accounting digests" is true for 11 of 12.
+- **The runtime** (l.259–261).
+  - 410M has 171 distinct sets, or 12,384 runs: about 50 min at 0.242 s/run, plus U-OUT's larger patches.
+  - 160M has about 165 arms (about 16 min); 70M about 60 arms (2–3 min); `reproduce` 432 runs (about 1 min).
+  - That is about 70–75 min in all, as the user was told.
+
+## (3) New findings
+
+### SHOULD
+
+**R-S1. The `reproduce` gate cannot separate a wiring defect from a cross-session float difference.**
+- **Lines.** l.238–242.
+- **The problem.** Caveats 1 and 2 above: the gate's mismatch rule can end 104 for a reason that is not a code defect.
+- **A failure scenario.** 160M's fresh plain runs differ from 102's archive in the last bit. The rec differs by about 1e-8, and this is counted as a code defect. A review re-run gives the same difference, and 104 ends with no 410M answer, although 410M reproduced exactly and C₄'s measure needs no cross-session equality.
+- **The fix.** Replace l.238–242 with:
+  > - **`reproduce`** spends no fresh data: 144 runs per model on D's sequences.
+  >   - Before any run, for each of D's 36 frames, `one_two_prompts(frame)` must give the token sequences of `inputs.d_prompts(frame)["ref"]` and `["two"]`. The labels differ only in the ledger keys.
+  >   - Per model and frame, it records three comparisons:
+  >     - (a) the fresh `c̄` of `one` and `two` against the archive's: 70M `retrodict-p70-a1.pt` and 160M `discover-p160.pt` (102's), and 410M `discover-p410.pt` (103's), each checked by its sha256; exactly;
+  >     - (b) the fresh results of T's heads at `p_t` against the archive's slices, with `torch.equal`;
+  >     - (c) T's `rec` against the committed `per_frame`, within 1e-9.
+  >   - All three hold: a pass.
+  >   - (a) or (b) fails: `REPRODUCE_ENVIRONMENT_MISMATCH`, which is not a code defect. 104 stops for a review and goes on only by a committed decision, since C₄'s measure is within one session.
+  >   - (a) and (b) hold and (c) fails: a code defect, fixed with a reviewed re-run before `lock`; a second one ends 104.
+  >   - An interrupted `reproduce`, or one that ends in an incident, re-runs with a committed review.
+  >   - The lock binds `reproduction.json` by sha256, and confirm's preflight checks it.
+
+**R-S2. The measurement modules' list is not the import closure.**
+- **Lines.** l.243–247.
+- **The problem.** 23 imported modules are unpinned, including `components.py` and `read_intervention.py`, which are on the measurement and scoring path.
+- **A failure scenario.** A later edit to `components.py`, say for 1B, changes hook resolution. Every check passes, and confirm measures with different code from the code the contract and the reproduction certified. The gate would catch only effects on T's 3-head patch.
+- **The fix.** Replace l.243–245 with:
+  > - **The code.** Every file whose sha256 103's discovery record binds (`code_sha256`: the 37 files of `src/neural_decompiler`, 102's runner and 103's runner) must be unchanged. 104's new code lives only in 104's runner (and new files), bound by its own digest in the lock.
+
+**R-S3. The confirm order and the suffix's scope.**
+- **Lines.** l.193–195, 202 and 250.
+- **The problem.** 410M runs first and 70M last.
+  - An interruption or incident in 70M's few minutes, or in 160M's run before it, gives 410M's label `_POSITIVE_CONTROL_NOT_EVALUABLE`, although 410M completed. My revision-1 N7 overlooked this interplay.
+  - Separately, the suffix qualifies only the specificity label, while 104's answer also includes the member outcomes and the selection verdict, which rest on the same C₄.
+- **The fix.**
+  - Replace l.250 with: "**The order:** 70M, then 410M, then 160M. The positive control (about 3–5 min) completes first, so a later interruption cannot suffix 410M's answer, and 410M is still next."
+  - In l.193, after "rows 3–7", add: "and to their member outcomes and selection verdicts".
+
+**R-S4. C₄ is not guarded before confirm, and 104's own ledger is not in the barrier.**
+- **Lines.** l.266–267 and 120–123.
+- **The problem.**
+  - 103 guarded C₃ in every phase before confirm. Revision 2 guards only 102's C and reserve and 103's C₃.
+  - `reproduce` runs a model after the freeze, so a wiring slip could execute C₄ prompts before confirm: C₄ spent, irrecoverably.
+- **The fix.** Replace l.266–267 with:
+  > - **G7:** C₄'s freshness against every executed ledger (005–025, 101, 102, 103, and 104's own `reproduce`). The guards: C₄ in every phase before `confirm`; 102's C and reserve, and 103's C₃, always. A barrier in confirm's preflight.
+
+### NOTE
+
+- **R-N1. 103's contract ledger.** In l.123, write: "103: retrodict, discover and confirm (11 of 12 ledgers) against 103's committed accounting digests; the contract ledger (6 neutral raw prompts) against `contract-410m.json`'s `raw_prompts`."
+- **R-N2. "The real specificity test".** In l.44 and l.220, N-BEST is the hardest null, and it too is expected to pass by a wide margin. Write:
+  > N-BEST is the hardest specificity null, and a pass is expected by a wide margin (on C₃, 70M's N-BEST stayed at least 0.329 below T in every frame). The genuinely uncertain answers are M-410 (L07.H10), M-160 (L11.H00) and SEL-410.
+  - Also, l.215–216's "no non-T set came within 0.59" should read "neither non-T set measured on C₃ (R, B-ATTN) came within 0.59".
+- **R-N3. 70M's N-CUE dominates its N-BEST.** Add to §4:
+  > For 70M, N-CUE's value is the per-frame maximum of its 18 heads, which include L05.H07. So `BEATS_CUE_ATTENDING_HEADS` implies `BEATS_BEST_OTHER_HEADS`, and row 6 cannot occur. Given `CARRIES`, a single head at 0.40 in 2 carrying frames would fail N-CUE.
+- **R-N4. The member margin-0 count.** Add to §5, "Reported, with no force": "for each head of T, the number of frames with `rec_f(T) − rec_f(T − {h}) > 0`". That separates "adds a little in most frames" from "adds nothing", which is the L07.H10 question.
+- **R-N5. Precedence and the missing cases.** Add to §2:
+  > `COINCIDES` takes precedence over `NOT_TESTED` (a fact about the sets, as in 103 revision 5). 70M has no member family (\|T\| = 1), and its appended member outcome is `NONE`. No correction is applied across the three families; each is a separate preregistered answer at one-sided 0.025 (the user's "Separate verdict").
+- **R-N6. The size of the human check.** The user was told "about 33 new sentences" and then about the runtime, not that the check is now 46 rows. Tell them before the check.
+- **R-N7. Q1–Q3 in the body.** Move "the final report states, for each of Q1–Q3, 104's outcome and what remains open" from §12's table (l.307) into §6.
+- **R-N8. Pin the drawn sets.** §2's proxies show the sets are already computed, so pin them; the lock refuses if its sets differ. The digests are of the canonical JSON (`pm.canonical_json`) of the list of sorted sets, in draw or enumeration order, as computed by this review from the committed tables:
+
+  - 70M N-ALL (enumerated, 47): `246f65650739a32658f170c08c345aec4a92ad5a3fdf4b18809fb44d327cc335`
+  - 70M N-CUE (enumerated, 18): `e66443ea99845ba6368b3583643abfe2b30b28f836b41f43e47fe722e8029d38`
+  - 160M N-ALL (sampled, 100): `70f907028b59627c20094e39010b1ee20a84f57833c9bd33003738b836f61279`
+  - 160M N-CUE (sampled, 50): `223d0c6ec4802fe4517e4be55511a1d72a68bdc5f5392ad86ef57f700e29df5c`
+  - 410M N-ALL (sampled, 100): `472a32be9da2a6bf6fa2cf25debd4c53bdff4a3a4c33e29129a276bce534aaf0`
+  - 410M N-CUE (sampled, 50): `a6a34b0459e67ced8f2efee61afefb88972afdc1af419c53573b48db23c9b0f1`
+  - The implementer should recompute them independently from the design text before pinning them.
+- **R-N9. A smoke test for the one new patch shape.** U-OUT patches up to 381 heads at once, and 103's largest patch was 32 heads (ALL-LAYERS). Add U-OUT's install and block on two D frames per model to `reproduce`, with no target: they must land exactly and complete. Then a failure there is not an incident that voids a model mid-confirm. The cost is 4 runs per model, since the gate already runs the plain runs.
+
+## Exact text fixes before implementation and the freeze
+
+1. **§8, the `reproduce` bullet** (l.238–242): replace it with R-S1's text.
+2. **§8, the code** (l.243–245): replace it with R-S2's text.
+3. **§8, the order** (l.250): replace it with R-S3's order. **§6** (l.193): extend the suffix to the member outcomes and the selection verdicts.
+4. **§9, G7** (l.266–267): replace it with R-S4's text.
+5. **§3** (l.123): apply R-N1's wording.
+6. **§1** (l.44) **and §7** (l.215–216, 220): apply R-N2's wording.
+7. **§4:** add R-N3's sentence and R-N8's six digests.
+8. **§5,** "Reported, with no force": add R-N4's count.
+9. **§2:** add R-N5's three sentences.
+10. **§6:** add R-N7's final-report sentence.
+11. **§8, `reproduce`:** add R-N9's smoke test.
+12. **Tell the user** that the check is 46 rows (R-N6), and record it in the authorization file.
