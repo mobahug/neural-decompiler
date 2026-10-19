@@ -1,4 +1,4 @@
-# Experiment 105: does the blindly found read survive a different sentence frame? (design, revision 2)
+# Experiment 105: does the blindly found read survive a different sentence frame? (design, revision 3)
 
 - **Date:** 2026-10-19.
 - **Authorization:** `experiments/105-cross-template-read/evidence/authorization-2026-10-19.md`. The user made two
@@ -9,8 +9,8 @@
   - 103 found T₄₁₀ = {L07.H02, L07.H10, L17.H04} blind with MD-2 v1 (closed `56ae875`).
   - 104 tested it on fresh frames (closed `999c84f`). As a set it was specific against disjoint head sets. L07.H02 and
     L17.H04 were each `NEEDED`, and L07.H10 `NOT_SHOWN_NEEDED`. MD-2 was not shown to select better than D1 rankings.
-- **Reviews.** Every review of this design is an AI review unless a human is named. Revision 1's review is verbatim in
-  `2026-10-19-experiment-105-design-reviews.md`; §15 lists what changed.
+- **Reviews.** Every review of this design is an AI review unless a human is named. The review of revision 1 and the
+  re-check of revision 2 are verbatim in `2026-10-19-experiment-105-design-reviews.md`. §15 and §16 list what changed.
 
 ## 1. Why 105
 
@@ -33,6 +33,9 @@ when the frame changes?
 - the cue words;
 - the adjective token.
 
+**Not held fixed:** the cue's absolute position. Over the 72 pairs, `p_c` on template 2 minus `p_c` on template 1 is −3 in 1
+pair, −2 in 15, −1 in 23, 0 in 24, +1 in 7 and +2 in 2. The paired analysis reports results by this difference.
+
 **What 105 cannot test (stated to the user before the check; §12).** In every template the frozen code allows, the cue
 is the token directly before the adjective. So 105 cannot tell a head that reads number from a head that copies the
 previous token. Its claim, whichever way it falls, is about invariance of the localization to the sentence frame, not a
@@ -40,15 +43,22 @@ previous token. Its claim, whichever way it falls, is about invariance of the lo
 
 ## 2. Template 2 and the paired design
 
-**Template 2:** "The <occupation> <verb> <preposition> {cue} <adjective>", for example "The florist worked with {cue}
+**Template 2:** "The <occupation> <verb> <preposition> {cue} <adjective>", for example "The florist decorated with {cue}
 lovely".
 - The model predicts the noun after the adjective.
 - The measure is 102–104's: the contrast between the plural and singular forms of the 80 exposed nouns at the adjective
   position `p_t`.
-- Some verb phrases have two particle tokens: "gave up on", "ran out of" (a spare).
+- **Six prepositions are used: with, on, through, against, across and toward** (the re-check's SB, SC and N11).
+  - None is a particle that could follow the noun phrase ("*sat two films through*" is out), so the cue's noun phrase is
+    a prepositional object in every row.
+  - None forms a quantity or time idiom with a bare numeral, as "over two", "about two", "at two", "into two" or
+    "for two" would.
+  - Each is used equally: 3 times in D₂'s D1 half, 3 times in its D2 half, 6 times in C₂ and twice among the spares. So
+    the discovery tables, their replication and the confirmation share one mix of prepositions.
 - The code-level template id is `coordinated-adjective`, which means "one adjective token after the cue" (`pm.Frame`
   enforces it).
-- The frames are named `np-prep-105-<number>`.
+- The frames are named `np-prep-105-<number>`. `frames-105.json` records each frame's family ("template 2: a
+  prepositional object") beside the code's template id.
 
 **The constraint.** `pm.Frame.__post_init__` admits a coordinated frame only with exactly one token after the cue, and
 `plural_mechanism.py` is a bound file. So `p_t = p_c + 1` in every template. `ri.candidate_status` requires `p_c` from 4
@@ -103,7 +113,7 @@ On C₂ (36 fresh template-2 frames), the tests are 104's:
 - members;
 - selection (B-DLA, B-TOP).
 
-They are computed with D₂'s tables. **X-T410** (T₂ against T₄₁₀ itself) is a separate family (§7).
+They are computed with D₂'s tables. **T2_VS_T410** (T₂ against T₄₁₀ itself) is a separate family (§7).
 
 **Conditional predictions:**
 - **T₂'s label:**
@@ -114,7 +124,7 @@ They are computed with D₂'s tables. **X-T410** (T₂ against T₄₁₀ itself
 - **B-DLA and B-TOP:**
   - `NOT_BEATS` if they share both core heads with T₂;
   - `COINCIDES` if equal.
-- **X-T410:**
+- **T2_VS_T410:**
   - T₂ = {L07.H02, L17.H04}: `NOT_BEATS`, since T₄₁₀ ⊃ T₂ (on C₄, T₄₁₀ − L07.H10 measured 0.756 against T₄₁₀'s 0.858);
   - T₂ = T₄₁₀ plus late heads: `NOT_BEATS` (GREEDY+1 measured 0.902 against 0.858 on C₄, below the margin);
   - T₂ = T₄₁₀: `COINCIDES`;
@@ -163,7 +173,8 @@ The appendix lists 84 candidates:
 - **373–384:** spares with new adjectives (used by no earlier frame or candidate).
 
 Across the 84:
-- no occupation repeats, and no verb phrase repeats;
+- no occupation repeats, and no verb phrase repeats (some head verbs repeat with another preposition, such as "walked
+  through" and "walked toward");
 - no row reuses its paired frame's verb.
 
 ### Eligibility (tokenizer only)
@@ -180,9 +191,13 @@ Across the 84:
   the frozen rule.
 - The occupation is not an earlier cue word, a word of 025's lists, or one of the 80 scored nouns. This is judged at the
   word level, and by id for a single-token word.
+- **The prefix's tokens (the re-check's SD).** No token after the sentence-initial "The" may be a target-noun form, a
+  prior noun or an earlier cue id. `validate` and `freeze` check this mechanically. It excluded, for example,
+  "dressmaker" (" dress"), "shepherd" (" she") and "blacksmith" (" black").
+- The preposition is one of the six above.
 - The text is new.
 
-All 84 pass: `p_c` is 4 (19 rows), 5 (37), 6 (22) or 7 (6). The assistant checked this before this revision.
+All 84 pass: `p_c` is 4 (14 rows), 5 (41), 6 (24) or 7 (5). The assistant checked this before this revision.
 
 ### The prompts
 
@@ -196,14 +211,20 @@ check's instructions. Flag a row if:
 - the verb phrase does not naturally take a plural inanimate object described by the adjective;
 - the occupation does not fit;
 - the adjective reads as a noun or an adverb here (the user's strict rule from 103);
-- `one`/`two` can be read as a pronoun followed by a predicate adjective (no noun following).
+- `one`/`two` can be read as a pronoun followed by a predicate adjective (no noun following);
+- the word after the verb can be read as a particle that follows the noun phrase, as in "sewed two patches on";
+- the preposition with the cue reads as a quantity or a time expression, as in "over two" or "at two".
 
 The checker is asked not to consult the paired template-1 per-frame results.
 
 ### Replacing a flagged row
 
 1. **A paired alternate.** For each flagged paired row, the assistant writes an alternate after the check: the same
-   adjective, with another occupation and verb phrase. The user checks the alternates in a short second round.
+   adjective, with another occupation and verb phrase (with the same preposition, where possible). The user checks the
+   alternates in a short second round.
+   - Row n's alternate is numbered n + 100 and named `np-prep-105-<n + 100>`.
+   - The D1/D2 split is fixed by the frame ids, so a replaced row can move between D1 and D2. The freeze record reports
+     this.
 2. **A spare.** Only an alternate that is flagged too, or that the user declines, is replaced by the first unused kept
    spare, in number order (D₂'s rows first). A spare-filled frame is unpaired and leaves the paired analysis.
 3. **A shortfall.** If D₂ or C₂ cannot reach 36, the freeze writes nothing, and the design is revised.
@@ -212,7 +233,7 @@ The checker is asked not to consult the paired template-1 per-frame results.
 
 The freeze writes `frames-105.json`, holding:
 - D₂ and C₂;
-- each frame's pairing;
+- each frame's pairing and family;
 - the rejected rows with their reasons.
 
 ### D₂'s split
@@ -227,7 +248,8 @@ No D₂ or C₂ token sequence may appear among the executed ledgers:
 - 102's and 103's ledgers, pinned by name (104's rule);
 - 104's six ledgers, authenticated against 104's committed accounting digests.
 
-Template-2 sequences are new by construction, and the freeze checks this anyway.
+Template-2 sequences are new by construction, and the freeze checks this anyway. Confirm's barrier also includes 105's
+own `reproduce` and `discover` ledgers. The `reproduce` ledgers carry D's frame ids, so G7's parser includes D's frames.
 
 ### The guards
 
@@ -250,14 +272,20 @@ Template-2 sequences are new by construction, and the freeze checks this anyway.
   - `behavior_min = 30`.
 - **An `executor`** that writes 105's ledgers into 105's state.
 
-Any other attribute raises (`__getattr__`), and a test asserts that 103's functions reach nothing else. So no 103 path,
-provenance, state or recovery method can run.
+- **The mechanics (the re-check's N3):**
+  - The five static helpers are copied from 103's class dictionary as staticmethod objects. A rebound function would
+    take the adapter as its first argument.
+  - The instance has slots for exactly `setup` and the executor, and every other name raises (`__getattr__`). A test
+    asserts this. So no 103 path, provenance, state or recovery method can run.
 
 ### What `discover` does
 
 - **Before it runs,** it refuses unless:
   - `frames-105.json` is committed;
-  - `reproduction.json` is committed, and the last `reproduce` attempt passed;
+  - `reproduction.json` is committed, the last `reproduce` attempt passed, and the reproduction was run under the
+    committed frames;
+  - no scientific path, 105's runner included, has changed since `reproduction.json`'s commit: `discover` runs the code
+    the gate passed (the re-check's N2);
   - the code binding holds.
 - **The tolerances.** G3's tolerance comes from 103's committed `contract-410m.json` (1e-4), for the same model, snapshot
   and environment. No contract is re-run.
@@ -284,6 +312,18 @@ provenance, state or recovery method can run.
   3. D₂'s R_c beside D's, with the drops at layers 7 and 17;
   4. H2's outcome in each cell of MD-2's robustness map (unmeasured cells reported as such);
   5. L07.H02's coverage of Δ₇ on D₂.
+- **The calibration's definitions (the re-check's N7):**
+  - **A rank** is 1 for the largest value. A tied head takes the smallest rank of its tie, and a head without a finite
+    value has no rank.
+  - **The Spearman correlation** is taken over the heads with finite values in both tables, with average ranks for ties.
+  - **The coverage** is the head's D1 singleton divided by its layer's stage Δ on D₂, and null when that layer is not a
+    stage on D₂.
+- **A known-answer test** (tier B, no runs; the re-check's N4). 105's summary code, applied to 103's D record as both D
+  and D₂, must give:
+  - `EXACT`;
+  - identical ranks;
+  - a Spearman correlation of 1;
+  - a coverage of 0.4926.
 
 ### Blindness
 
@@ -307,15 +347,17 @@ provenance, state or recovery method can run.
   - The fields `discover` adds after `analyse` are excluded: `measurements`, `ledgers`, `accounting` and `g3_max`.
 - **A difference** is a wiring defect, fixed by a reviewed re-run. A second ends 105.
 
-**(b) The 410M measurement (36 runs).**
+**(b) The 410M measurement (36 runs; its own loop).**
 - **The frames:** D's first two D1 frames in pool order, `coordinated-adjective-2` and `coordinated-adjective-fresh-1`.
 - **The runs, through 105's executor and 103's spec code:**
   - round 0 (4 prompts);
   - the profile patches at layer 0 (`p_c`), and at layers 7 and 17 (at `p_c` and `p_t`), in both directions;
   - the singletons of L07.H02 and L17.H04, in both directions.
   - That is 2 × (4 + 10 + 4) = 36 runs.
+- **The loop.** `md2_rounds` runs whole rounds only, so (b) copies its per-spec captures, replacements, G3 check and
+  L0 check (the re-check's N12).
 - **Each must:**
-  - equal 103's archive bit for bit (`torch.equal`);
+  - equal 103's archive bit for bit (`torch.equal`), and match the archive's G3 value and logits digest;
   - for the profile patches, have a G3 value ≤ 1e-4;
   - for the L0 patch, reproduce the plain logits exactly.
 - **A difference** is an environment mismatch, handled as in 104 §8: a stop, then a reviewed design revision before any
@@ -325,19 +367,28 @@ provenance, state or recovery method can run.
 - **What runs:** `discover`'s own code path (the adapter's `md2_rounds` with round 0 and round 1, then the joints). The
   path is the same function as for 410M, parameterized by model, frames, prompts and ledger prefix.
 - **The input:** 70M on D, with D's prompts and labels.
+- **The G3 tolerance:** `rt.TOLERANCES_70M` (1e-4), as 103's rehearsal used. 102's archived 70M G3 maximum is
+  1.09e-6.
 - **It must reproduce:**
-  - 102's archive (`retrodict-p70-a1.pt`), bit for bit, for every round-0 and round-1 contrast;
-  - 103's committed 70M MD-2 record (`md2-record.json["models"]["p70"]`, the read {L03.H04}), through `analyse` on the new
-    measurements, with the same exclusions as (a);
-  - 103's archived joint contrasts (`outputs/experiment-103/measurements/retrodict-p70-a1.pt`), wherever they exist.
+  - **102's archive** (`retrodict-p70-a1.pt`), bit for bit, for every contrast 105 measures: 2,736 = 144 + 864 + 1,728.
+    The archive is a superset. Every G3 value must also be equal.
+  - **103's archived joint contrasts** (`outputs/experiment-103/measurements/retrodict-p70-a1.pt`): all 288 must exist
+    there and be equal.
+  - **103's committed 70M MD-2 record** (`md2-record.json["models"]["p70"]`, the read {L03.H04}), through `analyse` on
+    the new measurements. The comparison excludes the fields `retrodict` added after `analyse`: `measurements`,
+    `accounting`, `runtime` and `checks` (the re-check's SA).
 - This exercises everything (a) and (b) do not, short of 410M on D₂:
   - the adapter, the executor, the ledgers and the state;
   - the saved dictionary;
   - the profile and singleton rounds, and the joint rounds.
-- **A difference** in the archived contrasts is an environment mismatch; anything else is a code defect.
+- **What a difference means:**
+  - A difference in the rounds or their G3 values is an environment mismatch (as in (b)).
+  - A difference in the joints, or in the record, with the rounds equal, is a wiring defect (as in (a)). It is fixed by a
+    reviewed re-run, and a second ends 105.
 
-**(c) A test-world rehearsal** (tier B test, not a phase). On a TinyPlural world, it runs 105's `discover`, `lock` and
-`confirm` end to end. It asserts:
+**(c) A test-world rehearsal** (tier B test, not a phase). On a TinyPlural world, it runs 105's `freeze`, `reproduce`,
+`discover`, `lock`, `confirm` and `report` end to end. It asserts:
+- `discover`'s guards: C₂ guarded and D₂ not;
 - the ledger key sets equal `md1.round0_specs` and the filtered `round1_specs` over the frames, with the labels and cue
   ids above;
 - every key parses through `rt.executed_sequences` against the frames file;
@@ -387,16 +438,16 @@ included.
 | family | tests | Holm counts (wins needed) |
 |---|---|---|
 | T₂ specificity | N-ALL, N-CUE, N-BEST | 26, 26, 25 |
-| T₂ members | one per head | m = \|T₂\| |
+| T₂ members | one per head | m = \|T₂\|: m = 4 needs 26, 26, 26, 25; m = 5 needs 27, 26, 26, 26, 25; m = 6 needs 27, 27, 26, 26, 26, 25; m = 7 needs 27, 27, 27, 26, 26, 26, 25; m = 8 needs 27, 27, 27, 27, 26, 26, 26, 25 |
 | T₂ selection | B-DLA, B-TOP (without any that coincides with T₂) | m ≤ 2 |
-| X-T410 | T₂ against T₄₁₀ | m = 1: 25; `COINCIDES` if T₂ = T₄₁₀ |
+| T2_VS_T410 | T₂ against T₄₁₀ | m = 1: 25; `COINCIDES` if T₂ = T₄₁₀ |
 | T₄₁₀ cross-frame | N-BEST only | m = 1: 25 |
 | T₄₁₀ members | one per head | m = 3 |
 | 160M and 70M | as in 104 | |
 
-- If X-T410 coincides with B-DLA or B-TOP, it is still reported in its own family, and the duplicate set is measured
-  once.
-- If T₂ = T₄₁₀ (`EXACT`), both T₂'s N-BEST test (m = 3) and the X family's (m = 1) are reported.
+- If T2_VS_T410's comparison set coincides with B-DLA or B-TOP, it is still reported in its own family, and the
+  duplicate set is measured once.
+- If T₂ = T₄₁₀ (`EXACT`), both T₂'s N-BEST test (m = 3) and the T₄₁₀ cross-frame family's (m = 1) are reported.
 
 ### The runtime
 
@@ -426,7 +477,7 @@ The rows are:
 6. `READ_NOT_SPECIFIC_VS_BEST_OTHER_HEADS`
 7. `READ_SET_SPECIFIC`
 
-X-T410's outcome is one of `COINCIDES`, `BEATS`, `NOT_BEATS` or `NOT_TESTED`.
+T2_VS_T410's outcome is one of `COINCIDES`, `BEATS`, `NOT_BEATS` or `NOT_TESTED`.
 
 ### 410M, T₄₁₀ on C₂ (the first matching row)
 
@@ -454,16 +505,22 @@ X-T410's outcome is one of `COINCIDES`, `BEATS`, `NOT_BEATS` or `NOT_TESTED`.
 
 The readings, preregistered:
 
-| T₄₁₀ on C₂ | H2 | the reading this licenses (all within §12's limits) |
+| T₄₁₀ on C₂ | H2, and T₂ on C₂ | the reading this licenses (all within §12's limits) |
 |---|---|---|
-| `X_READ_TRANSFERS` | `CORE_SAME` | The read found on template 1 carries the effect on template 2, beyond the best other heads; and MD-2, blind, picks its two needed heads again. The localization is invariant to the frame (subject, verb, the noun phrase's role) with adjacency, cue and adjective held fixed. |
-| `X_READ_TRANSFERS` | `CORE_PARTIAL` | The read transfers. MD-2's choice differs in one core head; read with the calibration (ranks, coverage, robustness cells). The difference may come from MD-2's thresholds, not the model. |
+| `X_READ_TRANSFERS` | `CORE_SAME` | The read found on template 1 carries the effect on template 2, beyond the best other heads; and MD-2, blind, picks its two needed heads again. The localization is invariant to the frame (the subject, the verb, and the noun phrase's role, which is a prepositional object in every row), with adjacency, cue and adjective held fixed. |
+| `X_READ_TRANSFERS` | `CORE_PARTIAL` | The read transfers. MD-2's choice differs in one core head; read it with the calibration (ranks, coverage, robustness cells). The difference may come from MD-2's thresholds, not the model. |
 | `X_READ_TRANSFERS` | `CORE_NEITHER` | The read transfers, but MD-2 picks different heads on template 2. Its output depends on the frame, while the old read still carries the effect. |
 | `X_READ_TRANSFERS` | `NO_READ` | The read transfers, while the recipe stops on template 2: the recipe is fragile across frames. |
-| `X_READ_TRANSFERS_NOT_SPECIFIC` | any | T₄₁₀ carries the effect on template 2, but not beyond the best other heads there. The frame shifts which heads carry it. |
-| `X_READ_NOT_TRANSFERRED` | `CORE_SAME` | MD-2's two core heads are picked again, but T₄₁₀ as a set does not carry the effect on template 2. The read is not frame-invariant as a set. Read with T₂'s label. |
-| `X_READ_NOT_TRANSFERRED` | other | The read is tied to template 1's frame. |
+| `X_READ_TRANSFERS_NOT_SPECIFIC` | any | T₄₁₀ carries the effect on template 2, and other heads carry a comparable share there: it is not beyond the best other heads. |
+| `X_READ_NOT_TRANSFERRED` | T₂ carries (`T2_` rows 4–7) | The localization shifted with the frame: MD-2's template-2 read carries the effect on fresh template-2 frames, and T₄₁₀ does not. With `CORE_SAME`, the shift is in T₄₁₀'s other heads or in T₂'s added ones. |
+| `X_READ_NOT_TRANSFERRED` | T₂ does not carry, or no T₂ | No compact set of heads tested carries the template-2 effect at `p_t`. |
 | rows 1–2 | any | Not evaluable. |
+
+T2_VS_T410's readings:
+- **`BEATS`:** MD-2's template-2 read carries more than the transferred read, by more than the margin in enough frames.
+  Re-discovery on the new frame adds value.
+- **`NOT_BEATS`:** the transferred read is not shown to do worse than MD-2's template-2 read.
+- **`COINCIDES`:** MD-2 found exactly T₄₁₀ again.
 
 - **If |T₂| > 3, or T₂'s stage layers are not {7, 17},** a `CORE_SAME` is reported with that qualification: "the two
   heads are in T₂, among other stages or heads".
@@ -482,7 +539,7 @@ The final report states Q4 and Q5, and what remains open.
   - The random and cue-attending nulls are nearly implied by `CARRIES` (104 §7).
   - N-BEST is the informative null, and it is a weak one (104's final report). For T₄₁₀ it is drawn from D₂'s rankings
     outside T₄₁₀.
-  - The member and selection tests are the uncertain ones: L07.H10, and X-T410 when T₂ ≠ T₄₁₀.
+  - The member and selection tests are the uncertain ones: L07.H10, and T2_VS_T410 when T₂ ≠ T₄₁₀.
 - **Holm's counts at n = 36:** m = 1 needs 25 wins; m = 2 needs 26 and 25; m = 3 needs 26, 26 and 25. The one-sided p is
   0.0144 at 25 wins, 0.0057 at 26 and 0.0020 at 27.
 - **H2 is a single deterministic output of the procedure** with no test statistic. A "chance level" is not a meaningful
@@ -509,17 +566,19 @@ The final report states Q4 and Q5, and what remains open.
 - every committed record gets an independent AI integrity review first;
 - no runner change runs before it is reviewed (104's process lesson).
 
-**Memory.** Before `discover` and `confirm`, the launcher refuses unless both hold:
-- macOS reports at least 2 GB available (free, inactive and speculative pages, plus free swap);
-- at least 5 GB of disk is free.
+**Memory (the re-check's SF).** Before `reproduce`, `discover` and `confirm`, the launcher refuses unless both hold:
+- macOS's free, inactive, speculative and purgeable pages add up to at least 3 GiB. Free swap is not counted: macOS
+  grows swap on demand, so the swap left in its files bounds nothing;
+- at least 10 GB of disk is free, since dynamic swap grows into it.
 
-It logs both numbers. The user is asked to close heavy applications if it refuses.
+It records these numbers and `kern.memorystatus_level` in the run record, and `discover` logs memory and swap at every
+save of its measurements. If the launcher refuses, the user is asked to close heavy applications.
 
 ## 11. Gates and integrity
 
 - **G0:** every number recomputes from the saved measurements (the reproduction's, the discovery's and confirm's).
 - **G3:** as in 103's discovery, with the contract's tolerance.
-- **G7:** freshness against every executed ledger, and a barrier in confirm's preflight.
+- **G7:** freshness against every executed ledger, 105's own included, and a barrier in confirm's preflight.
 - **Ledger authentication:** 102's and 103's ledgers, pinned by name; 104's six against 104's committed accounting.
 - **The inputs:**
   - D's frames, labels and nouns: their digest equals 103's MD-2 record's;
@@ -538,6 +597,10 @@ It logs both numbers. The user is asked to close heavy applications if it refuse
   - A template with a gap needs a code change, which would be a new protocol.
 - **The adjective is paired.** Template 2 changes the frame before the cue, not the adjective. A sameness result
   generalizes across frames, not across target tokens.
+- **The absolute position is not held fixed.** The cue moves by −3 to +2 tokens between pairs (§1). The paired
+  analysis reports results by this shift.
+- **Six prepositions.** These were chosen so that no particle or numeral idiom arises. The result does not generalize to
+  prepositions outside them.
 - **C₂ is partly predicted by C₄.** The cue–adjective bigrams of C₂ were run as C₄. The paired analysis uses this; no
   test does.
 - **One behavior, one model family.** The occupations and verb phrases are the assistant's choices; the user checks
@@ -554,7 +617,8 @@ It logs both numbers. The user is asked to close heavy applications if it refuse
 - the alternates, the spares and their order;
 - the null seeds, 20261020 and 20261021;
 - T₄₁₀'s cross-frame family: N-BEST only, from D₂'s tables;
-- X-T410 as its own family;
+- T2_VS_T410 as its own family;
+- the six prepositions and their balance;
 - the reuse of 104's 160M and 70M plans;
 - the reproduction gate's subsets;
 - the memory preflight's thresholds.
@@ -595,91 +659,115 @@ frame (the authorization's second answer). 105's claim is about invariance to th
 | N12 | the paired analysis for T₁₆₀ and T₇₀ |
 | the frame change | 84 new rows in the prepositional frame (the appendix), written to avoid the review's linguistic flags; all eligible |
 
+## 16. Changes in revision 3
+
+| re-check finding | change |
+|---|---|
+| SA: gate (e)'s exclusions | `measurements`, `accounting`, `runtime` and `checks` (§6) |
+| SB: particles | every row rewritten with one of six prepositions that cannot be particles (§2); a flag rule (§4) |
+| SC: the mix of prepositions | each preposition used 3, 3, 6 and 2 times in D₂'s D1, D₂'s D2, C₂ and the spares (§2) |
+| SD: prefix tokens | a mechanical token-level rule in `validate` and `freeze` (§4); the four occupations replaced |
+| SE: the readings | the table crossed with T₂'s outcome; T2_VS_T410's readings (§8) |
+| SF: memory | free, inactive, speculative and purgeable pages of at least 3 GiB, without swap; 10 GB of disk; `reproduce` included; logging (§10) |
+| N1 | gate (e)'s counts, the joints' existence, the G3 tolerance and its defect policy (§6) |
+| N2 | `discover` bound to the runner that passed the gate (§5) |
+| N3 | the adapter's mechanics (§5) |
+| N4 | the rehearsal's guards and `reproduce`; the known-answer test (§5, §6) |
+| N5 | G7's own ledgers and D's frame ids (§4) |
+| N6 | the alternates' numbering (§4) |
+| N7 | the calibration's definitions (§5) |
+| N8 | X-T410 renamed T2_VS_T410 (§3, §7, §8) |
+| N9 | the Holm counts for larger member families (§7) |
+| N10 | the absolute position (§1, §12) |
+| N11 | numeral idioms: avoided by the choice of prepositions; a flag rule (§2, §4) |
+| N12 | gate (b)'s own loop, with G3 values and logits digests compared (§6) |
+| N13 | head verbs may repeat; the frames' family field (§2, §4) |
+
 ## Appendix: the 84 candidates
 
 | # | set | template-2 text | paired template-1 frame |
 |---|---|---|---|
-| 301 | D₂ | The florist worked with {cue} lovely | 101: Victor and Wanda planted {cue} lovely |
-| 302 | D₂ | The toymaker experimented with {cue} silly | 105: Colin and Daisy bought {cue} silly |
-| 303 | D₂ | The tailor sewed on {cue} ragged | 110: Isaac and Julia mended {cue} ragged |
-| 304 | D₂ | The chef talked about {cue} moist | 114: Blake and Carla baked {cue} moist |
-| 305 | D₂ | The weaver stitched with {cue} coarse | 115: Calvin and Dora knitted {cue} coarse |
-| 306 | D₂ | The gardener cared for {cue} mature | 120: Hector and Inez pruned {cue} mature |
-| 307 | D₂ | The surveyor drove through {cue} rural | 122: Karl and Lucy mapped {cue} rural |
-| 308 | D₂ | The critic wrote about {cue} terrible | 130: Tyler and Uma cooked {cue} terrible |
-| 309 | D₂ | The botanist searched for {cue} tropical | 133: Zack and Zelda planted {cue} tropical |
-| 310 | D₂ | The realtor complained about {cue} humid | 140: Kevin and Lorna toured {cue} humid |
-| 311 | D₂ | The farmer paid for {cue} fertile | 141: Martin and Molly farmed {cue} fertile |
-| 312 | D₂ | The landlord looked after {cue} vacant | 143: Oliver and Peggy rented {cue} vacant |
-| 313 | D₂ | The grocer reached for {cue} canned | 152: Harvey and Iona opened {cue} canned |
-| 314 | D₂ | The cook asked for {cue} grated | 154: Lionel and Mabel melted {cue} grated |
-| 315 | D₂ | The caterer snacked on {cue} boiled | 155: Morris and Nancy peeled {cue} boiled |
-| 316 | D₂ | The bartender garnished with {cue} peeled | 159: Spencer and Thea chopped {cue} peeled |
-| 317 | D₂ | The concierge arranged for {cue} pleasant | 160: Terrence and Yara rented {cue} pleasant |
-| 318 | D₂ | The locksmith struggled with {cue} tricky | 166: Patrick and Edwin solved {cue} tricky |
-| 319 | D₂ | The jeweler shopped for {cue} metallic | 167: Steven and Florence polished {cue} metallic |
-| 320 | D₂ | The vendor cooked with {cue} fiery | 168: Whitney and Conrad bottled {cue} fiery |
-| 321 | D₂ | The electrician dealt with {cue} faulty | 169: Andrew and Dorothy rewired {cue} faulty |
-| 322 | D₂ | The geologist hiked along {cue} coastal | 170: Daniel and Shirley paved {cue} coastal |
-| 323 | D₂ | The janitor warned about {cue} slippery | 171: Peter and Stanley mopped {cue} slippery |
-| 324 | D₂ | The pharmacist cautioned against {cue} potent | 172: Thomas and Edith brewed {cue} potent |
-| 325 | D₂ | The blacksmith hammered on {cue} curved | 173: William and Harold welded {cue} curved |
+| 301 | D₂ | The florist decorated with {cue} lovely | 101: Victor and Wanda planted {cue} lovely |
+| 302 | D₂ | The toymaker flipped through {cue} silly | 105: Colin and Daisy bought {cue} silly |
+| 303 | D₂ | The climber scraped against {cue} ragged | 110: Isaac and Julia mended {cue} ragged |
+| 304 | D₂ | The cleaner wiped with {cue} moist | 114: Blake and Carla baked {cue} moist |
+| 305 | D₂ | The knitter worked with {cue} coarse | 115: Calvin and Dora knitted {cue} coarse |
+| 306 | D₂ | The lumberjack pushed against {cue} mature | 120: Hector and Inez pruned {cue} mature |
+| 307 | D₂ | The surveyor reported on {cue} rural | 122: Karl and Lucy mapped {cue} rural |
+| 308 | D₂ | The critic sat through {cue} terrible | 130: Tyler and Uma cooked {cue} terrible |
+| 309 | D₂ | The botanist traveled across {cue} tropical | 133: Zack and Zelda planted {cue} tropical |
+| 310 | D₂ | The realtor walked through {cue} humid | 140: Kevin and Lorna toured {cue} humid |
+| 311 | D₂ | The farmer relied on {cue} fertile | 141: Martin and Molly farmed {cue} fertile |
+| 312 | D₂ | The landlord walked toward {cue} vacant | 143: Oliver and Peggy rented {cue} vacant |
+| 313 | D₂ | The grocer cooked with {cue} canned | 152: Harvey and Iona opened {cue} canned |
+| 314 | D₂ | The cook garnished with {cue} grated | 154: Lionel and Mabel melted {cue} grated |
+| 315 | D₂ | The waiter pointed toward {cue} boiled | 155: Morris and Nancy peeled {cue} boiled |
+| 316 | D₂ | The bartender reached toward {cue} peeled | 159: Spencer and Thea chopped {cue} peeled |
+| 317 | D₂ | The gardener strolled across {cue} pleasant | 160: Terrence and Yara rented {cue} pleasant |
+| 318 | D₂ | The locksmith worked on {cue} tricky | 166: Patrick and Edwin solved {cue} tricky |
+| 319 | D₂ | The jeweler searched through {cue} metallic | 167: Steven and Florence polished {cue} metallic |
+| 320 | D₂ | The vendor snacked on {cue} fiery | 168: Whitney and Conrad bottled {cue} fiery |
+| 321 | D₂ | The electrician sorted through {cue} faulty | 169: Andrew and Dorothy rewired {cue} faulty |
+| 322 | D₂ | The geologist hiked across {cue} coastal | 170: Daniel and Shirley paved {cue} coastal |
+| 323 | D₂ | The hiker edged toward {cue} slippery | 171: Peter and Stanley mopped {cue} slippery |
+| 324 | D₂ | The pharmacist experimented with {cue} potent | 172: Thomas and Edith brewed {cue} potent |
+| 325 | D₂ | The cyclist leaned against {cue} curved | 173: William and Harold welded {cue} curved |
 | 326 | D₂ | The designer settled on {cue} vibrant | 174: David and Leonard printed {cue} vibrant |
-| 327 | D₂ | The mechanic tinkered with {cue} useless | 175: Elizabeth and Sidney recycled {cue} useless |
-| 328 | D₂ | The carpenter stumbled over {cue} uneven | 176: Joseph and Timothy sanded {cue} uneven |
-| 329 | D₂ | The plumber looked for {cue} usable | 177: Michael and Wallace salvaged {cue} usable |
-| 330 | D₂ | The nutritionist argued for {cue} organic | 178: Philip and Bernard harvested {cue} organic |
-| 331 | D₂ | The chemist tested for {cue} harmful | 180: Gideon and Jeremy stored {cue} harmful |
-| 332 | D₂ | The winemaker apologized for {cue} acidic | 181: Ronald and Frances sipped {cue} acidic |
-| 333 | D₂ | The waiter returned with {cue} burnt | 182: Basil and Dennis scraped {cue} burnt |
-| 334 | D₂ | The cleaner tripped on {cue} soaked | 183: Lambert and Russell wrung {cue} soaked |
-| 335 | D₂ | The photographer stopped at {cue} scenic | 184: Adrian and Joan mapped {cue} scenic |
-| 336 | D₂ | The courier relied on {cue} speedy | 185: Albert and Howard docked {cue} speedy |
-| 337 | C₂ | The engineer worked on {cue} robust | 186: Lloyd and Roland assembled {cue} robust |
-| 338 | C₂ | The appraiser looked at {cue} genuine | 187: Duncan and Byron shipped {cue} genuine |
+| 327 | D₂ | The mechanic stumbled across {cue} useless | 175: Elizabeth and Sidney recycled {cue} useless |
+| 328 | D₂ | The carpenter crawled across {cue} uneven | 176: Joseph and Timothy sanded {cue} uneven |
+| 329 | D₂ | The plumber rummaged through {cue} usable | 177: Michael and Wallace salvaged {cue} usable |
+| 330 | D₂ | The nutritionist commented on {cue} organic | 178: Philip and Bernard harvested {cue} organic |
+| 331 | D₂ | The chemist warned against {cue} harmful | 180: Gideon and Jeremy stored {cue} harmful |
+| 332 | D₂ | The winemaker nodded toward {cue} acidic | 181: Ronald and Frances sipped {cue} acidic |
+| 333 | D₂ | The camper rested against {cue} burnt | 182: Basil and Dennis scraped {cue} burnt |
+| 334 | D₂ | The janitor stepped across {cue} soaked | 183: Lambert and Russell wrung {cue} soaked |
+| 335 | D₂ | The photographer hiked toward {cue} scenic | 184: Adrian and Joan mapped {cue} scenic |
+| 336 | D₂ | The courier raced against {cue} speedy | 185: Albert and Howard docked {cue} speedy |
+| 337 | C₂ | The engineer focused on {cue} robust | 186: Lloyd and Roland assembled {cue} robust |
+| 338 | C₂ | The appraiser compared against {cue} genuine | 187: Duncan and Byron shipped {cue} genuine |
 | 339 | C₂ | The curator bid on {cue} expensive | 190: Barnaby and Cornelia unpacked {cue} expensive |
-| 340 | C₂ | The cashier accounted for {cue} unused | 191: Desmond and Eloise sealed {cue} unused |
-| 341 | C₂ | The postman sorted through {cue} damaged | 192: Ferdinand and Henrietta stacked {cue} damaged |
-| 342 | C₂ | The merchant traded in {cue} imported | 193: Horace and Jeremiah polished {cue} imported |
-| 343 | C₂ | The shopkeeper decorated with {cue} woven | 194: Katrina and Marianne folded {cue} woven |
-| 344 | C₂ | The innkeeper bragged about {cue} homemade | 195: Leopold and Nathaniel brewed {cue} homemade |
-| 345 | C₂ | The technician puzzled over {cue} electric | 196: Winston and Sebastian rewired {cue} electric |
-| 346 | C₂ | The upholsterer started on {cue} ripped | 198: Cassius and Valentina mended {cue} ripped |
-| 347 | C₂ | The collector rummaged through {cue} discarded | 199: Felicity and Gilbert recycled {cue} discarded |
-| 348 | C₂ | The sculptor gave up on {cue} unfinished | 200: Juliet and Kenneth sanded {cue} unfinished |
+| 340 | C₂ | The cashier flicked through {cue} unused | 191: Desmond and Eloise sealed {cue} unused |
+| 341 | C₂ | The mailman went through {cue} damaged | 192: Ferdinand and Henrietta stacked {cue} damaged |
+| 342 | C₂ | The merchant competed against {cue} imported | 193: Horace and Jeremiah polished {cue} imported |
+| 343 | C₂ | The shopkeeper glanced toward {cue} woven | 194: Katrina and Marianne folded {cue} woven |
+| 344 | C₂ | The innkeeper feasted on {cue} homemade | 195: Leopold and Nathaniel brewed {cue} homemade |
+| 345 | C₂ | The technician tinkered with {cue} electric | 196: Winston and Sebastian rewired {cue} electric |
+| 346 | C₂ | The upholsterer hurried toward {cue} ripped | 198: Cassius and Valentina mended {cue} ripped |
+| 347 | C₂ | The collector dug through {cue} discarded | 199: Felicity and Gilbert recycled {cue} discarded |
+| 348 | C₂ | The sculptor labored on {cue} unfinished | 200: Juliet and Kenneth sanded {cue} unfinished |
 | 349 | C₂ | The fisherman fiddled with {cue} tangled | 202: Nicola and Oswald untangled {cue} tangled |
-| 350 | C₂ | The porter tripped over {cue} filled | 204: Solomon and Veronica emptied {cue} filled |
-| 351 | C₂ | The confectioner specialized in {cue} layered | 205: Yvette and Augustus baked {cue} layered |
-| 352 | C₂ | The builder leaned on {cue} reinforced | 206: Clarence and Edmund welded {cue} reinforced |
-| 353 | C₂ | The inspector frowned at {cue} flawed | 207: Gregory and Isaiah glued {cue} flawed |
-| 354 | C₂ | The decorator hunted for {cue} painted | 208: Josephine and Lawrence varnished {cue} painted |
-| 355 | C₂ | The dentist scraped at {cue} coated | 210: Penelope and Raymond swallowed {cue} coated |
-| 356 | C₂ | The illustrator drew on {cue} colorful | 211: Cyrus and Wendell ironed {cue} colorful |
-| 357 | C₂ | The dressmaker cut into {cue} dotted | 212: Franklin and Abraham stapled {cue} dotted |
-| 358 | C₂ | The cobbler invested in {cue} durable | 213: Harrison and Bridget laced {cue} durable |
+| 350 | C₂ | The porter stumbled against {cue} filled | 204: Solomon and Veronica emptied {cue} filled |
+| 351 | C₂ | The confectioner competed with {cue} layered | 205: Yvette and Augustus baked {cue} layered |
+| 352 | C₂ | The builder braced against {cue} reinforced | 206: Clarence and Edmund welded {cue} reinforced |
+| 353 | C₂ | The inspector cautioned against {cue} flawed | 207: Gregory and Isaiah glued {cue} flawed |
+| 354 | C₂ | The decorator walked across {cue} painted | 208: Josephine and Lawrence varnished {cue} painted |
+| 355 | C₂ | The dentist motioned toward {cue} coated | 210: Penelope and Raymond swallowed {cue} coated |
+| 356 | C₂ | The illustrator gestured toward {cue} colorful | 211: Cyrus and Wendell ironed {cue} colorful |
+| 357 | C₂ | The seamstress cut across {cue} dotted | 212: Franklin and Abraham stapled {cue} dotted |
+| 358 | C₂ | The cobbler tapped on {cue} durable | 213: Harrison and Bridget laced {cue} durable |
 | 359 | C₂ | The farmhand chewed on {cue} fibrous | 214: Imogen and Dominic boiled {cue} fibrous |
-| 360 | C₂ | The installer swapped in {cue} flexible | 215: Jonathan and Geraldine coiled {cue} flexible |
+| 360 | C₂ | The installer struggled with {cue} flexible | 215: Jonathan and Geraldine coiled {cue} flexible |
 | 361 | C₂ | The welder cut through {cue} hardened | 216: Leonora and Kathleen chiseled {cue} hardened |
-| 362 | C₂ | The trucker backed into {cue} loaded | 217: Montgomery and Nicholas parked {cue} loaded |
-| 363 | C₂ | The hotelier boasted of {cue} luxurious | 218: Patricia and Benedict laundered {cue} luxurious |
-| 364 | C₂ | The silversmith gazed at {cue} polished | 220: Victoria and Kimberly delivered {cue} polished |
-| 365 | C₂ | The potter fussed over {cue} porous | 221: Agatha and Natalie tumbled {cue} porous |
-| 366 | C₂ | The dealer haggled over {cue} pristine | 222: Charlotte and Philippa cataloged {cue} pristine |
-| 367 | C₂ | The trader bargained for {cue} refined | 223: Douglas and Stephanie bottled {cue} refined |
-| 368 | C₂ | The plasterer marveled at {cue} seamless | 224: Eleanor and Beverly installed {cue} seamless |
-| 369 | C₂ | The archivist sifted through {cue} shredded | 225: Georgina and Mildred melted {cue} shredded |
-| 370 | C₂ | The vet tended to {cue} swollen | 226: Isabella and Pamela dammed {cue} swollen |
-| 371 | C₂ | The manufacturer switched to {cue} synthetic | 227: Jeffrey and Sylvia knotted {cue} synthetic |
-| 372 | C₂ | The landscaper walked past {cue} trimmed | 229: Ralph and Norma repotted {cue} trimmed |
-| 373 | spare | The woodcarver dusted off {cue} carved | — (a new adjective) |
-| 374 | spare | The physicist lectured on {cue} magnetic | — (a new adjective) |
-| 375 | spare | The historian read about {cue} medieval | — (a new adjective) |
-| 376 | spare | The architect dreamed of {cue} spacious | — (a new adjective) |
-| 377 | spare | The modeler painted over {cue} molded | — (a new adjective) |
-| 378 | spare | The goldsmith melted down {cue} plated | — (a new adjective) |
-| 379 | spare | The postmaster ran out of {cue} stamped | — (a new adjective) |
-| 380 | spare | The linesman climbed up {cue} wired | — (a new adjective) |
-| 381 | spare | The recycler stepped on {cue} crushed | — (a new adjective) |
-| 382 | spare | The optician peered through {cue} concave | — (a new adjective) |
-| 383 | spare | The chandler cleaned up {cue} melted | — (a new adjective) |
-| 384 | spare | The tentmaker sewed up {cue} conical | — (a new adjective) |
+| 362 | C₂ | The trucker backed against {cue} loaded | 217: Montgomery and Nicholas parked {cue} loaded |
+| 363 | C₂ | The hotelier strolled through {cue} luxurious | 218: Patricia and Benedict laundered {cue} luxurious |
+| 364 | C₂ | The skater glided across {cue} polished | 220: Victoria and Kimberly delivered {cue} polished |
+| 365 | C₂ | The potter turned toward {cue} porous | 221: Agatha and Natalie tumbled {cue} porous |
+| 366 | C₂ | The ranger trekked across {cue} pristine | 222: Charlotte and Philippa cataloged {cue} pristine |
+| 367 | C₂ | The caterer fried with {cue} refined | 223: Douglas and Stephanie bottled {cue} refined |
+| 368 | C₂ | The roofer climbed across {cue} seamless | 224: Eleanor and Beverly installed {cue} seamless |
+| 369 | C₂ | The secretary sifted through {cue} shredded | 225: Georgina and Mildred melted {cue} shredded |
+| 370 | C₂ | The trapper waded across {cue} swollen | 226: Isabella and Pamela dammed {cue} swollen |
+| 371 | C₂ | The manufacturer dealt with {cue} synthetic | 227: Jeffrey and Sylvia knotted {cue} synthetic |
+| 372 | C₂ | The landscaper strode toward {cue} trimmed | 229: Ralph and Norma repotted {cue} trimmed |
+| 373 | spare | The tinsmith toiled with {cue} heated | — (a new adjective) |
+| 374 | spare | The physicist played with {cue} magnetic | — (a new adjective) |
+| 375 | spare | The historian lectured on {cue} medieval | — (a new adjective) |
+| 376 | spare | The woodcarver remarked on {cue} carved | — (a new adjective) |
+| 377 | spare | The postmaster leafed through {cue} stamped | — (a new adjective) |
+| 378 | spare | The recycler waded through {cue} crushed | — (a new adjective) |
+| 379 | spare | The machinist knocked against {cue} molded | — (a new adjective) |
+| 380 | spare | The kayaker bumped against {cue} shallow | — (a new adjective) |
+| 381 | spare | The architect paced across {cue} spacious | — (a new adjective) |
+| 382 | spare | The waitress hurried across {cue} slick | — (a new adjective) |
+| 383 | spare | The optician squinted toward {cue} concave | — (a new adjective) |
+| 384 | spare | The mountaineer climbed toward {cue} conical | — (a new adjective) |

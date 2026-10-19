@@ -291,3 +291,271 @@ Background for these flags:
   - spare 376 "the drummer tuned {cue} hollow": a weak fit, plus the noun "a hollow".
 
 No other row is flagged. If the user upholds the 8 likely flags, 4 main rows need replacement (one in D₂, three in C₂) from the 8 remaining spares, and the pairing is lost for those rows unless paired alternates are written first (S11).
+
+## Re-check of revision 2 (`518bdae`), 2026-10-19: READY WITH CHANGES, 0 BLOCKERs, 6 SHOULDs, 13 NOTEs (verbatim)
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+# Experiment 105, design revision 2 (`518bdae`): AI design review
+
+**Verdict: READY WITH CHANGES.** 0 BLOCKERs, 6 SHOULDs, 13 NOTEs.
+
+Of revision 1's 24 findings, 22 are addressed (a few leave small gaps, which are folded into the new findings) and 2 are addressed in part (S7, S12). None is left unaddressed.
+
+**What holds:**
+- **Gate (a) works.** I ran 103's `analyse` through a strict adapter on the archived 410M measurements, with the DLA shim. The result equals `discovery-410m.json["md2"]` in canonical JSON, after removing the four stated fields and re-encoding.
+- **Gate (b) works.** Every one of its 36 runs has an archived counterpart.
+- **Gate (e) is feasible.** But its stated exclusions are wrong, and as written it would report a false "code defect".
+- **The candidates.** All 84 pass the frozen rules, and every eligibility claim in §4 holds.
+
+**What needs fixing:**
+- Two main rows and four spares use particle verbs, so the cue's noun phrase stays a direct object. That is the role the user chose to change.
+- The mix of prepositions differs sharply between D₂ and C₂.
+- Four occupations put a scored-noun, prior-noun or earlier-cue token into the prefix.
+- The readings table is not crossed with T₂'s label.
+- The memory preflight counts macOS's dynamic free swap. As specified, it would pass on this machine right now.
+
+## Status of revision 1's findings
+
+| # | status | evidence and remaining gap |
+|---|---|---|
+| S1 | Addressed | §6(b) names `coordinated-adjective-2` and `coordinated-adjective-fresh-1`. These are the first two D1 frames in pool order (`md1.split_d`). For each frame, all 18 contrasts are in `discover-p410.pt`, the G3 entries are there (max 9.3e-7 and 5.2e-7), and the ref/two logits are there for the L0 check. Gap: (b) cannot go through `md2_rounds` (N12). |
+| S2 | Addressed (gaps) | (c), (d) and (e) were added. Gaps: (e)'s exclusions are wrong (SA); (c) does not assert the guards in force or the gating by `reproduce` (N4). |
+| S3 | Addressed | Route (ii). The attribute set is verified below. There is a staticmethod pitfall (N3). |
+| S4 | Addressed | Verified empirically (see "Verification results"). |
+| S5 | Addressed | §14 and the authorization's second answer; §1, §2, §8 and §12 are restated. Some rows do not change the noun phrase's role (SB). |
+| S6 | Addressed | §8: no suffix. |
+| S7 | Partly | There is now a full table of H2 × the X label, the X label is primary, and the \|T₂\| > 3 rule is stated. The table is not crossed with T₂'s label or with X-T410's outcome, and two cells over-read (SE). |
+| S8 | Addressed | Five calibration items plus the stage check. Some definitions are open (N7). |
+| S9 | Addressed | The conditional predictions match 104's C₄ numbers (0.858, 0.756, 0.902). S9's optional "the lock adds proxies mechanically" is not mentioned. |
+| S10 | Addressed | (i) §7, the fallback; (ii) §3, H2 only with no stop; (iii) §7, "the order". |
+| S11 | Addressed | The pronoun rule, "do not consult the template-1 results", and paired alternates (written after the check, which is acceptable). Rules for particles and numeral idioms are missing (SB, N11). Under the new advisory, 5 of the 12 spares are likely flags. |
+| S12 | Partly | A preflight was added, but its metric is not meaningful under macOS dynamic swap (SF). |
+| N1 | Addressed | §2 cites `pm.Frame`. |
+| N2 | Addressed | §4 states the inverted rule. Verified: all 72 paired rows fail the taken map of 101–104, and all 12 spares pass it. |
+| N3 | Addressed | §4 fixes the labels `ref` (581), `two` (767), `three` and `many`. Gate (e) uses D's own labels (`cardinal:pl`), which is correct for comparisons keyed to the archive. |
+| N4 | Addressed (gap) | The occupation rule is applied at the word level. A token-level gap remains (SD). |
+| N5 | Addressed | X-T410 has its own family; both directions are reported. |
+| N6 | Addressed | U-OUT and ALL-LAYERS for T₄₁₀; `X_READ_TRANSFERS` is never reported as `READ_SET_SPECIFIC`. |
+| N7 | Addressed | `CORE_NEITHER`. |
+| N8 | Addressed (gap) | `discover` binds the freeze and the reproduction. The design does not require that the runner be unchanged since the reproduction passed (N2 below). |
+| N9 | Addressed | §12. |
+| N10 | Addressed | Verified: no row reuses its paired frame's verb. |
+| N11 | Addressed (wording) | The EXACT sentence names the wrong family (N8 below). |
+| N12 | Addressed | The paired analysis covers T₁₆₀ and T₇₀. |
+
+## New findings
+
+### SHOULD
+
+**SA. Gate (e)'s exclusions are wrong as written (§6(e), l.330–331).**
+- §6(e) says "with the same exclusions as (a)", that is `measurements`, `ledgers`, `accounting` and `g3_max`. Those are the fields `discover` adds (103 `run.py:1507–1509`).
+- The 70M record was written by `retrodict`, which adds `checks` (`match_committed`), `measurements`, `accounting` and `runtime` after `analyse` (`run.py:1326–1330`).
+- Verified: the keys of `md2-record.json["models"]["p70"]` minus the keys `analyse` produces are exactly {accounting, checks, measurements, runtime}.
+- As written, `checks` and `runtime` would stay on the committed side only. The comparison would fail, and the failure would count as a "code defect".
+- **Fix:** state (e)'s exclusions as `measurements`, `accounting`, `runtime` and `checks`. The untracked draft runner already uses this set (`EXCLUDED_70`); the preregistration should match it.
+
+**SB. Several rows do not change the noun phrase's role.**
+- In these phrasal verbs, the particle can follow the noun phrase ("sewed two ragged patches on"). The cue's noun phrase is then the direct object, as in template 1:
+  - main rows: 303 "sewed on" (D₂, a D1 frame) and 360 "swapped in" (C₂);
+  - spares: 373 "dusted off", 378 "melted down", 383 "cleaned up" and 384 "sewed up".
+- Ambiguous: 342 "traded in" (the part-exchange reading) and 377 "painted over".
+- This undercuts §1's "direct object, against object of a preposition" and the frame change the user chose.
+- **Fix:**
+  - Before the check, rewrite 303 and 360 with prepositions that cannot be particles (the movement test: "*V the NP P*" must be ungrammatical).
+  - Rewrite or drop the four particle spares.
+  - Add a flag rule: "the particle can follow the noun phrase".
+
+**SC. The mix of prepositions differs between D₂ and C₂, and within D₂.**
+
+| set | prepositions |
+|---|---|
+| D₂ | for 11, with 9, on 6, about 4, then one each of through, after, along, against, over, at |
+| C₂ | on 7, at 5, through 4, in 4, over 4, for 3, with 2, into 2, to 2, then one each of about, of, past |
+| D₂'s D1 half | about 4 of 4, with 5, on 5, for 1 of 11 |
+
+- So MD-2's tables (D1), its replication (D2) and the confirmation (C₂) differ systematically in preposition.
+- A T₂ that fails on C₂, or a strong N-BEST for T₄₁₀, cannot then be separated from the shift in prepositions.
+- **Fix:** before the check, reassign verb phrases between rows so that each preposition is split evenly between D₂ and C₂, and across D1 and D2 where possible. The pairing of adjectives to sets does not change. Also report descriptive results by preposition.
+
+**SD. The prefix tokens of four multi-token occupations.**
+The word-level rule passes these rows, but their tokens are excluded types. None of C₃'s or C₄'s prefixes contains such a token (checked).
+
+| row | occupation | token | what it is |
+|---|---|---|---|
+| 357 (C₂) | dressmaker | " dress" (7619) | a target-noun form from 024; dress/dresses is one of the measured regular-plural nouns, and "dotted dresses" is the natural continuation |
+| 369 (C₂) | archivist | " arch" (4222) | one of 020's prior nouns |
+| 305 (D₂, D1) | weaver | " we" (359) | an earlier cue, and a plural pronoun |
+| 325 (D₂, D1) | blacksmith | " black" (2806) | an earlier cue |
+
+**Fix:** make the rule mechanical, at the token level, in `validate` and `freeze`: no prefix token may be a target-noun form, a prior noun or an earlier cue id. Replace these four occupations.
+
+**SE. Finish S7: the readings in §8.**
+- (a) "`X_READ_NOT_TRANSFERRED` | other → tied to template 1's frame" is unwarranted if T₂ also fails on C₂, or if there is no T₂. Condition the reading on T₂'s outcome:
+  - T₂ carries and T₄₁₀ does not: the localization shifted with the frame;
+  - neither carries: no compact set of heads carries the template-2 effect at `p_t`.
+- (b) "`X_READ_TRANSFERS_NOT_SPECIFIC` → the frame shifts which heads carry it" over-reads, since T₄₁₀ still carries. Say instead: "other heads carry a comparable share on template 2".
+- (c) Give a one-line reading for each X-T410 outcome (BEATS, NOT_BEATS, COINCIDES).
+- (d) Qualify "invariant to … the noun phrase's role" if any particle rows remain (SB).
+
+**SF. The memory preflight under macOS dynamic swap (§10, l.512–516).**
+- "Free swap" is only the unused part of the swap files macOS has already created. macOS adds swap files on demand, so this number neither bounds capacity nor measures pressure.
+- At this review, the metric gives 0.07 (free) + 1.50 (inactive) + 0.05 (speculative) + 0.82 (free swap) = 2.44 GiB, so the preflight passes. At the same moment:
+  - swap in use is 11.2 of 12 GiB;
+  - the compressor holds about 24.8 GiB of pages in 2.8 GiB;
+  - disk free is 12 GiB.
+- 410M's fp32 weights alone are about 1.5 GiB, and the load may hold them twice for a moment.
+- **Fix:**
+  - Drop the swap term.
+  - Require free + inactive + speculative + purgeable ≥ about 3 GiB, and/or `kern.memorystatus_level` above a stated level (and `memory_pressure` reporting normal).
+  - Require at least 10 GB of free disk, since dynamic swap grows into it.
+  - Log memory and swap at every `persist()`.
+  - Apply the preflight to `reproduce` too, since (b) loads 410M.
+
+### NOTE
+
+- **N1. Gate (e)'s wording and parameters.**
+  - "Every round-0 and round-1 contrast" should read: every contrast 105 measures, that is 2,736 = 144 + 864 + 1,728. 102's archive is a superset: it holds HEAD singletons on all 36 frames (3,456) and 18 GRAD runs.
+  - The joints should read "all 288 must exist in 103's archive and be equal", not "wherever they exist". The plan is identical.
+  - State the G3 tolerance for 70M. `md2_rounds` skips G3 when given `None`. The draft uses `rt.TOLERANCES_70M`, and 102's archived 70M G3 maximum is 1.09e-6.
+  - State the policy for a code defect in (e), as (a) has one.
+- **N2. Bind `discover` to the runner that passed `reproduce`.** Refuse if any scientific path, 105's runner included, changed since `reproduction.json`'s commit (`require_unchanged_since`). The draft does this; §5 and §11 should say so.
+- **N3. The adapter's mechanics.**
+  - `tables`, `dla`, `arms`, `joint_detail` and `joint_per_frame` are staticmethods, and `Runner.<name>` returns the unwrapped function. Copy them from `Runner.__dict__`, or rebound methods take `self` as their first argument. Full-arity calls then raise TypeError. A call to `tables` that relies on its default `behavior_min` silently shifts `self` into `saved`; demonstrated in scratch.
+  - `__getattr__` fires only for missing names. The "reaches nothing else" test needs `__getattribute__` recording or `__slots__`.
+  - Make `setup` a minimal object holding exactly `d_split`, `thresholds` and `behavior_min`.
+  - None of the nine functions is a classmethod (103's `arm_keys` is, but it is not exposed).
+- **N4. The rehearsal's coverage.**
+  - (c) should assert discover's guards (C₂ guarded, D₂ not) and should include `reproduce`, whose pass `discover` requires.
+  - Add a known-answer test of 105's new H2 and calibration code, at no runs: apply it to (a)'s reproduced D record, used as both D and "D₂". It must give `EXACT`, identical ranks, Spearman 1, and L07.H02 coverage 0.4926.
+- **N5. G7.**
+  - State that confirm's barrier includes 105's own ledgers from `reproduce` and `discover`. The draft does this.
+  - State that 105's `reproduce` ledgers carry D frame ids, so later parsers need D's frames.
+- **N6. The alternates' ids.** State the id and numbering rule for alternates, since the ids fix the D1/D2 split. With no replacement, D1 = {303, 304, 305, 307, 308, 309, 310, 315, 316, 318, 321, 322, 323, 324, 325, 326, 333, 334}.
+- **N7. The calibration's definitions.**
+  - For ranks: the direction, ties and None entries.
+  - For the Spearman correlation over 384 heads: None handling and tie handling.
+  - L07.H02's coverage when layer 7 is not a stage on D₂.
+- **N8. Naming.** "X-T410" (T₂ against T₄₁₀) collides with the `X_…` labels (T₄₁₀'s cross-frame family). In §7, l.399, "the X family's (m = 1)" means the T₄₁₀ cross-frame family. Rename one of the two.
+- **N9. Holm counts for T₂'s members** (wins needed, in step-down order):
+  - m = 4: 26, 26, 26, 25;
+  - m = 5: 27, 26, 26, 26, 25;
+  - m = 6: 27, 27, 26, 26, 26, 25;
+  - m = 7: 27, 27, 27, 26, 26, 26, 25;
+  - m = 8: 27, 27, 27, 27, 26, 26, 26, 25.
+- **N10. Absolute position is not held fixed.** Over the 72 pairs, p_c(template 2) − p_c(template 1) is −3 in 4 pairs, −2 in 14, −1 in 23, 0 in 18, +1 in 9 and +2 in 4. Add this to §1 and §12, and to the paired analysis.
+- **N11. Numeral idioms after prepositions.**
+  - "over two" can mean more than two, "about two" approximately two, "at/past two" a time, "into two" a division, and "for two" or "in two" a duration or share.
+  - These are new to template 2. "Over one" even implies a plural.
+  - Add a flag rule ("the preposition plus the cue reads as a quantity or time expression"), or a known limit with a descriptive split. The rows are in the advisory.
+- **N12. Gate (b) needs its own loop.** `md2_rounds` runs whole rounds only. State that (b) copies its per-spec captures, replacements, G3 check and L0 check, and also compares the `g3` values and logits digests with the archive.
+- **N13. Wording.**
+  - "No verb phrase repeats" holds, but some head verbs repeat: worked (301, 337), looked (312, 329, 338), sewed (303, 384), tripped (334, 350), cut (357, 361).
+  - Template-2 frames carry `template_id = "coordinated-adjective"`. Add an explicit family field to `frames-105.json` so that reports do not mislabel them.
+
+## Verification results
+
+**How it was done:**
+- Scripts are in `/private/tmp/claude-501/-Users-gaborhorvath-ulenius-myprojects-neural-decompiler/1e9b7b17-f314-4497-8f93-aab17cd53f53/scratchpad/review105-rev2/`: `eligibility2.py` (with its `.log` and `.json`), `gate_a.py` (with its `.log`), `gate_b.py`, `inspect_archive.py` and `prefix_nouns.py`.
+- They ran with the project venv, `-I -B` and the Hugging Face hub offline. No model was loaded, no runner phase ran, and pytest was not run. Peak RSS was 417 MB.
+- I created, changed or committed nothing in the repository.
+- **The working tree changed during this review, not by me:**
+  - untracked: `experiments/105-cross-template-read/run.py`, `evidence/launch_105.py`, `evidence/self-test-2026-10-19/` and `tests/test_experiment_105_runner.py`;
+  - modified: `tests/conftest.py`.
+- I only grepped the draft runner, to see whether SA, N1, N2 and N3 are handled in code. It is not reviewed.
+
+**The code (103's `run.py`):**
+- **`self.` attributes the nine functions touch:**
+  - `md2_rounds` (1145–1227): `setup.d_split`, `setup.behavior_min`, `setup.thresholds`, `executor`, `tables`, `joint_plan`, `run_joint`, `joint_per_frame` and `joint_detail`;
+  - `analyse` (1028–1097): `setup.d_split`, `setup.thresholds`, `setup.behavior_min`, `tables`, `dla`, `joint_plan`, `joint_per_frame`, `joint_detail` and `arms`;
+  - `joint_plan`: `setup.thresholds`;
+  - `run_joint`: `joint_detail` and `executor`;
+  - `tables`, `dla`, `arms`, `joint_detail` and `joint_per_frame` are staticmethods and touch no `self.` attribute.
+- **Module globals.** The functions resolve these in 103's module, so 103's runner must be imported as a module: `md1`, `md2`, `rt`, `cr`, `rc`, `run102.layer_norm_scale`, `run102._SiteOnly`, `torch` and `IncidentError`.
+- **The design's adapter list is exactly sufficient.**
+
+**Gate (a), run empirically:**
+- **The adapter.** The adapter exposed only the listed names, through `__getattribute__` with a `__slots__` setup. `analyse` read only `setup`, `tables`, `dla`, `joint_plan`, `joint_per_frame`, `joint_detail` and `arms`.
+- **The shim.** It reproduces u_bar and gamma bitwise: the mean over one float64 row is exact. `eps` is 1e-05.
+- **The fields.** The committed fields that `analyse` does not produce are exactly {accounting, g3_max, ledgers, measurements}.
+- **The comparison.** After removing those four fields and applying `encode_nonfinite(jsonable(...))`, the canonical JSON is equal. The chain is {L07.H02, L07.H10, L17.H04}, with j = 2.
+
+**The archives:**
+- **103's `discover-p410.pt`** (sha256 `3b135725…`):
+  - accounting: R0 144, R1 17,280, J1 360, JM 72;
+  - contrasts: PLAIN 144, PROFc and PROFt 1,728 each, HEAD 13,824 (on the 18 D1 frames only);
+  - `dla_inputs` (u_bar and gamma, each float64 [1024]), `g3` (3,456 entries, max 1.53e-6), `joint` and 17,424 logits digests;
+  - three/many hold one slice each and no logits.
+- **102's `retrodict-p70-a1.pt`** (70 MB):
+  - accounting: R0 144, R1 4,338, R2 288;
+  - contrasts: PLAIN 144, PROF 864, HEAD 3,456 (on all 36 frames), and R2 JOINT 288 (MD-1's {L03.H04+H00}, {+H00+H07}, {+H07}, {+H07+H02});
+  - `g3` (864 entries, max 1.09e-6), `gradients` (the 18 D1 frames), 4,752 logits digests, and `plain` (4 prompts × 97 slices, with logits);
+  - no `joint` and no `dla_inputs`.
+- **103's `retrodict-p70-a1.pt`** (256 KB):
+  - accounting: J1 144, JM 144;
+  - `joint` only: J1 {L03.H04} and {L03.H04, L05.H07}; JM MD1P {L03.H04, L03.H07} and {L03.H04, L03.H07, L03.H02};
+  - no R0 or R1.
+- **The 70M record (`md2-record.json["models"]["p70"]`):**
+  - chain {L03.H04}: j = 1, joint_d1 0.8289, joint_d2 0.8250;
+  - checks: the joint matched the committed singleton on 36 of 36 frames, and both prefixes matched 102's round 2;
+  - measurements: 103's file `04b7bca5…` and 102's archive `c9ff9105…`;
+  - runtime: cpu, float32, 4 threads.
+- **Gate (e) is feasible with SA's exclusions.** It has 3,024 runs, all with archived counterparts. 103's pinned rehearsal reproduced the 2,736 contrasts of rounds 0–1 bit for bit.
+
+**The records:**
+- All 39 files bound by 103's discovery record are unchanged, and no package file was added.
+- The contract's G3 tolerance is 1e-4.
+- L07.H02's coverage of Δ₇ is 0.1396 / 0.2835 = 0.4926.
+- 103's robustness cell at coverage 0.3 is unmeasured.
+- 104's C₄ values are as cited: T 0.858, T − L07.H10 0.756, GREEDY+1 0.902. B-DLA and B-TOP shared both core heads, and N-BEST was 0.13 and 0.10.
+
+**The statistics:** the one-sided p is 0.0326, 0.0144, 0.0057 and 0.0020 at 24, 25, 26 and 27 wins. The Holm counts for m = 1, 2 and 3 are as stated.
+
+**The candidates:**
+- All 84 pass `ri.candidate_status` with a taken map internal to 105. The exclusions were built by `ri.exclusions_from_committed`.
+- p_c is 4 in 19 rows, 5 in 37, 6 in 22 and 7 in 6, exactly as the design states. p_t = p_c + 1 throughout.
+- **Pairing:** the order and texts equal C₃ and C₄, and all 72 paired adjective tokens are equal to their source frames'.
+- **Spares:** their adjectives are new, against earlier candidates, D's adjectives and earlier frame texts.
+- **Texts:** all are new, and no cue id occurs in any prefix.
+- **Occupations:** all distinct; none is excluded at the word level or by id. 56 are multi-token, and the token-level hits are in SD.
+- **Verb phrases:** all distinct, and no row reuses its paired verb. Twelve of the head verbs occur as some template-1 verb (descriptive).
+
+## Linguistic advisory (advice only; the user decides)
+
+**Likely:**
+- **301 (D₂)** "worked with {cue} lovely": "worked with" favours people ("two lovely ladies"; lady is a scored noun).
+- **303 (D₂)** "sewed on {cue} ragged": a particle reading ("sewed two ragged patches on"), which makes the noun phrase a direct object.
+- **357 (C₂)** "cut into {cue} dotted": "cut into two" reads as a division. Its prefix also holds " dress".
+- **360 (C₂)** "swapped in {cue} flexible": a particle, which makes the noun phrase a direct object.
+- **Spares:**
+  - 373 "dusted off", 378 "melted down" and 383 "cleaned up": particles, which make the noun phrase a direct object.
+  - 384 "sewed up {cue} conical": a particle, and a weak fit.
+  - 379 "ran out of {cue} stamped": a numeral is odd with "ran out of".
+
+**Borderline:**
+- **Tokens in the prefix:** 305 " we", 369 " arch" and 325 " black" (SD).
+- **Particle or preposition:** 342 "traded in" and 377 "painted over".
+- **An animate object is natural:**
+  - 336 "relied on {cue} speedy";
+  - 317 "arranged for {cue} pleasant" (also "arranged for X to …");
+  - 370 "tended to {cue} swollen" (a vet's patients);
+  - 306 "cared for {cue} mature" and 312 "looked after {cue} vacant" (weak).
+- **Numeral idioms:**
+  - "over" (more than): 328, 345, 350, 365 and 366;
+  - "about" (approximately): 304, 308, 310, 323 and 344;
+  - "past" (a time): 372;
+  - "at" (a time): 335, 338, 353, 355, 364 and 368 (weak).
+- **The verb with a numeral:** 351 "specialized in {cue} layered"; 367 "bargained for {cue} refined" (weak).
+- **A noun reading of the adjective:**
+  - 358 "invested in {cue} durable" ("durables", primed by "invested in");
+  - 345 "electric" and 371 "synthetic";
+  - 330 "organic" (weak).
+- **Fit:**
+  - 319 "the jeweler shopped for {cue} metallic";
+  - 350 "tripped over {cue} filled" (a bare attributive "filled");
+  - 380 "the linesman climbed up {cue} wired";
+  - 305 "the weaver stitched with" and 381 "recycler" (weak).
+- **A pronoun followed by a predicate adjective:** no likely case, because a prepositional object has no object-complement slot. Only the "with" + noun phrase + predicate pattern allows it, and only weakly: 333 "returned with {cue} burnt", 316 and 343.
+- **An adverb reading:** none found.
+
+The likely flags fall on 2 D₂ rows (301, 303), 2 C₂ rows (357, 360) and 5 of the 12 spares. The spares with no flag are 374, 375, 376, 381 and 382.
