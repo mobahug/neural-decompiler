@@ -42,3 +42,13 @@ uses included), or an adjective that reads as a noun or an adverb. How do you de
 The user chose **"I uphold all 4 ⚑ flags"**, described as: "Flag 197, 209, 228 and 233 with their noted reasons; keep
 the other 42. C₄ = spares 186–188 + the first 33 kept rows (190–196, 198–208, 210–224)." The check covered all 46 rows
 (the AI re-check's R-N6: not about 33, as the first authorization said).
+
+## A fourth answer (2026-10-19, after the AI implementation review's linguistic advisory)
+
+The assistant listed the review's advisory (spare 188 "sharpened", the verb of the flagged 209; 201 "shredded"; 203
+"sparkling"; 219 "filled"; weaker: 216, 202, 220, 224, 196) and asked (AskUserQuestion), verbatim: **"Should any of these
+kept C₄ rows be flagged before the freeze? This is the last chance; once frozen, C₄ can't change."**
+
+The user chose **"Flag 188, 201, 203, 219 (Recommended)"**, described as: "The four comparable to flags you upheld
+(sharpened, shredded, sparkling, filled). Replacements come from 225 onward (225, 226, 227, 229). The weaker ones stay
+kept."

@@ -1,10 +1,13 @@
 # Experiment 104 design: are 103's reads specific, are their heads needed, and does MD-2 select better than rankings?
 
-**Design revision 3 (2026-10-19), proposed.**
+**Design revision 4 (2026-10-19), proposed.**
 - **Revision 1** (`eb7d30c`) had an independent AI design review: **NOT READY**, 2 BLOCKERs, 9 SHOULDs and 9 NOTEs. It is
   verbatim in `2026-10-18-experiment-104-design-reviews.md`; revision 2 applies all of it (§12).
 - **Revision 2** (`d359671`, `5d2bbd6`) had a focused AI re-check: **READY WITH CHANGES**, 0 BLOCKERs, 4 SHOULDs and 9
   NOTEs (verbatim in the same file). Revision 3 applies all of it (§13).
+- **Revision 3's implementation** (`a8a0944`) had an independent AI implementation review: **READY WITH CHANGES**, 0
+  BLOCKERs, 3 SHOULDs and 13 NOTEs (verbatim in `2026-10-19-experiment-104-implementation-reviews.md`), and the user
+  answered its linguistic advisory. Revision 4 applies both (§14).
 - **Authorization:** `experiments/104-read-specificity-controls/evidence/authorization-2026-10-18.md`.
   - **"Strong controls on 410M":** the same frozen reads, tested once on new fresh frames against proper controls. No
     download; the phases run as 103's did; the human linguistic check of the new frames is the user's.
@@ -106,12 +109,13 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
   - 103's lock binds them: C₃ `84f9908d…`, the MD-2 record `7cfc95a3…`, the discovery `f46cecb4…`.
   - Nothing is re-estimated. No per-frame quantity from D or C₃ informs C₄'s words.
 - **C₄ (confirmation),** 36 frames, chosen in order and without any model:
-  - first, 103's checked spares 186, 187 and 188: the kept rows of 103's check that C₃ did not use, fresh under G7;
+  - first, 103's checked spares 186, 187 and 188 (the kept rows of 103's check that C₃ did not use), unless the user's
+    104 check withdraws one, fresh under G7;
   - then the new candidates (190 onward), kept in the user's 104 check, eligible and fresh, in number order, until C₄
     holds 36;
   - otherwise the freeze stops before anything is written (a shortfall), and the design is revised with a further batch.
 - **The new candidates.**
-  - **46 are written (190–235).** C₄ needs 33 of them, so up to 13 flags fit.
+  - **46 are written (190–235).** C₄ needs 33 or 34 of them (with 3 or 2 spares).
   - They follow 103 revision 4 §3's rules for 166–189:
     - the template is "A and B <verb> {cue} <adjective>";
     - the names are new (used by no earlier frame or candidate);
@@ -120,9 +124,17 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
     - they pass 101's tokenizer eligibility rules, continuing the taken map through 103's candidates.
   - **AI flags are advisory, as in 103.** They cover verbs that can take "one another" as an animate object (including
     figurative uses, as in the user's fourth 103 answer), and adjectives with a noun or adverb reading.
-- **The human linguistic check** covers the 46 new rows, with 103's checker instructions. Each row is `keep` or `flag`, a
-  flag needs a reason, and the check is committed before the freeze. The spares carry their 103 decisions; the freeze
-  binds 103's check by sha256.
+- **The human linguistic check** covers the 46 new rows; it records the question the user was asked as its instructions.
+  Each row is `keep` or `flag`, a flag needs a reason, and the check is committed before the freeze.
+  - The spares carry their 103 decisions, unless the check's `spares` section withdraws one (a flag with a reason). The
+    freeze binds 103's check by sha256.
+  - **What happened (2026-10-18/19).**
+    - The user upheld the 4 AI flags (197, 209, 228, 233).
+    - The AI implementation review then rated four kept rows comparable to them: spare 188 ("sharpened", the verb of 209),
+      201 ("shredded one another" in argument), 203 ("sparkling", an adverb as in "sparkling clean", like "freezing"), and
+      219 ("filled one another in"). The user flagged all four.
+    - C₄ is therefore 186, 187, 190–196, 198–200, 202, 204–208, 210–218, 220–227 and 229. The freeze recomputes this and
+      decides.
 - **Freshness (G7).** No C₄ token sequence may appear among the executed ledgers:
   - **005–025 and 101:** through `load_production_inputs`; 005–019 are not authenticated, as in 102 and 103;
   - **102:** D, C and the contract ledgers, authenticated against 102's committed accounting (12 of 13);
@@ -188,9 +200,12 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
   - Holm is conservative here: row 7's claim is an intersection, which each test at α alone would support. A model can
     therefore read `NOT_SPECIFIC` while every null was beaten at 25 wins. The report shows the raw counts.
 - **Reported, with no force:**
-  - frame-bootstrap 95 % intervals for every median (10,000 resamples, seed 20261017, nearest rank ⌈pN⌉);
-  - each null's per-frame distribution and T's rank in it;
-  - each set's measured `rec` against its preregistered proxy;
+  - frame-bootstrap 95 % intervals for every median: `rec`, `ins` and `blk` (10,000 resamples, seed 20261017, nearest
+    rank ⌈pN⌉);
+  - each null's per-frame median, 95th percentile and maximum, and T's per-frame rank among its sets (how many sets T
+    exceeds);
+  - each set's measured median `rec` against its preregistered proxy (for the null sets: the five largest measured, and
+    their proxies);
   - for each head of T, the number of frames with `rec_f(T) − rec_f(T − {h}) > 0` (a margin-0 count).
 
 ## 6. Outcomes
@@ -208,8 +223,9 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
 | 6 | `CARRIES`, random and cue-attending beaten; not `BEATS_BEST_OTHER_HEADS` | `READ_NOT_SPECIFIC_VS_BEST_OTHER_HEADS` |
 | 7 | `CARRIES` and all three nulls beaten | `READ_SET_SPECIFIC` |
 
-- **The positive-control suffix,** as in 103 S-B, applies to 410M's and 160M's rows 3–7, and to their member outcomes
-  and selection verdicts:
+- **The positive-control suffix,** as in 103 S-B, applies to 410M's and 160M's rows 3–7, and to their tested member
+  outcomes and selection verdicts (`NEEDED`, `NOT_SHOWN_NEEDED`, `BEATS`, `NOT_BEATS`; never to `COINCIDES` or
+  `NOT_TESTED`):
   - `_POSITIVE_CONTROL_FAILED` when 70M's T is evaluable and not `CARRIES`;
   - `_POSITIVE_CONTROL_NOT_EVALUABLE` when it is not evaluable.
 - **Appended to every answer from row 3 on:**
@@ -217,7 +233,8 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
   - the member family's per-head outcome (`NEEDED`, `NOT_SHOWN_NEEDED` or `NOT_TESTED`);
   - the `CARRIES` sub-label.
 - **The selection verdict,** per model and beside the specificity answer: B-DLA's and B-TOP's outcomes (`COINCIDES`,
-  `BEATS`, `NOT_BEATS` or `NOT_TESTED`). It changes no specificity label, and no specificity label changes it.
+  `BEATS`, `NOT_BEATS` or `NOT_TESTED`). It changes no specificity label, and no specificity label changes it. In rows 1
+  and 2 a coinciding set still reads `COINCIDES`, and the others `NOT_TESTED`.
 - **104's answer** is 410M's specificity label, its member outcomes, and its selection verdict.
 - **The final report** states, for each of 103's open questions Q1–Q3, 104's outcome and what remains open.
 - **Readings:**
@@ -265,13 +282,19 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
     - (c) T's `rec` with 103's committed `per_frame`, within 1e-9.
   - **The outcomes:**
     - all three hold: a pass;
-    - (a) or (b) fails: `REPRODUCE_ENVIRONMENT_MISMATCH`, not a code defect. 104 stops for a review and goes on only by a
-      committed decision;
+    - (a) or (b) fails: `REPRODUCE_ENVIRONMENT_MISMATCH`, not a code defect. The record keeps the largest differences.
+      104 stops for a review and goes on only by a design revision that states how (for example, re-deriving the
+      archives under today's environment), reviewed before any re-run;
     - (a) and (b) hold and (c) fails: a code defect, fixed by a reviewed re-run. A second ends 104;
     - an interrupted run, or one that ends in an incident, re-runs with a committed review.
   - **The smoke test.** U-OUT patches up to 381 heads at once, while 103's largest patch was 32. So `reproduce` also
     installs and blocks U-OUT on two D frames per model; the patches must land exactly and complete.
+  - `reproduce` saves its measurements (a `.pt`, bound by sha256 in its record), so its numbers recompute without a
+    re-run.
   - The lock binds `reproduction.json`, and confirm's preflight checks it.
+  - **A re-run after the lock.** Until the lock is committed and while confirm has not started, a reviewed re-run of
+    `reproduce` (or of `lock` after a runner fix) removes the uncommitted lock and its rendering first; the state's lock
+    block goes with them.
 - **The code.** Every file whose sha256 103's discovery record binds must be unchanged: its `code_sha256` lists the 37
   files of `src/neural_decompiler`, 102's runner and 103's runner.
   - `validate`, `reproduce`, `lock` and confirm's preflight check this.
@@ -289,8 +312,8 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
   - each model's results are persisted as it completes;
   - an interruption before the first confirm ledger withdraws the run;
   - every committed record gets an independent AI integrity review first.
-- **Runtime.** About 175 arms per model; distinct sets are measured once. That is about 12,700 runs: about 52 min on
-  410M, 15 on 160M and 5 on 70M (with its smaller pools), plus `reproduce`'s 432 runs. Memory and disk are fine: about
+- **Runtime.** Distinct sets are measured once: 60 for 70M, 171 for 410M and 164 for 160M. That is 4,392 + 12,384 +
+  11,880 = 28,656 confirm runs, about 70 min in all (about 50 on 410M), plus `reproduce`'s 444 runs. Memory and disk are fine: about
   10 MB of `.pt` per model. A keep-awake (`caffeinate -i`) holds during every model phase.
 
 ## 9. Gates and integrity (as in 103)
@@ -299,6 +322,10 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
 - **G7:** C₄'s freshness against every executed ledger (005–025, 101, 102, 103, and 104's own `reproduce`).
   - The guards: C₄ in every phase before `confirm`; 102's C and reserve, and 103's C₃, always.
   - A barrier in confirm's preflight.
+  - C₄ must share no sequence with 102's C or reserve or with 103's C₃ (checked with C₄'s structure).
+  - Confirm's preflight requires 102's ledgers authenticated except its contract ledger, and all of 103's.
+- **Inputs:** the digest of D's frames, labels and nouns (102's `inputs_digest`) equals 103's MD-2 record's, and the lock
+  binds it.
 - **Environment:** the pinned snapshots, 020's runtime and versions, 4 threads.
 - **Code:** the measurement modules' digests and the reproduction gate (§8).
 - **Execution safety:** the run lock; atomic, durable records; the guarded launcher with its write and model
@@ -365,4 +392,20 @@ Names avoid 103's H1–H4. Per model: **S-410**, **S-160** and **S-70** (specifi
 | R-N7 | §6: the final report answers Q1–Q3 |
 | R-N8 | §4: the six null-set digests pinned (reproduced independently) |
 | R-N9 | §8: U-OUT's smoke test in `reproduce` |
+
+## 14. Changes in revision 4
+
+| source | change |
+|---|---|
+| the user's answer to the implementation review's advisory | §3: 188, 201, 203 and 219 flagged; a spares section in the check; C₄'s composition |
+| S1: re-runs after an uncommitted lock | §8: the uncommitted lock removed before a reviewed re-run |
+| S2: the report | §5: the nulls' per-frame summaries and T's ranks, the `ins`/`blk` intervals, the proxies against the measured |
+| N1 | the preregistration names the lock's design revision |
+| N2, N3 | §6: rows 1–2 carry the selection verdict; the suffix never on `COINCIDES` or `NOT_TESTED` |
+| N4, N5, N6 | §9: the inputs digest bound; C₄ disjoint from the guarded sets; authentication enforced in the preflight |
+| N7 | §8: an environment mismatch's magnitudes, and its route (a reviewed design revision) |
+| N8, N9, N10 | the runner: absolute review paths; `validate` checks the 104 check; tests |
+| N11 | §8: `reproduce` saves its measurements |
+| N12 | §8: the runtime by model |
+| N13 | §3: the check records the question the user was asked |
 
