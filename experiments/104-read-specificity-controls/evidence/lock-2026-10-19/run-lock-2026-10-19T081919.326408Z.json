@@ -1,0 +1,68 @@
+{
+ "experiment": "104",
+ "kind": "a guarded phase launch",
+ "phase": "lock",
+ "argv": [
+  "lock"
+ ],
+ "head": "093a841697c207ca5200ccd716eae7264438d635",
+ "started": "2026-10-19T08:19:19.326408Z",
+ "launcher_sha256": "361ee344b2a9684faa5348b6217605e7afbef3cd7e537f89195669cebbcd55e5",
+ "run_py_sha256": "d203b15014c6aa4cfd8a73e18c13004e15227ee06412d836c9dccef9dc87c64d",
+ "run_103_sha256": "83df4d78e1f41edffc00eb600c810d96903691ac697e5e145a2a5b7431cc20d9",
+ "python": "3.12.13",
+ "torch": "2.14.0",
+ "torch_num_threads": 4,
+ "allowed_models": {},
+ "finished": "2026-10-19T08:19:40.366287Z",
+ "exit_code": 0,
+ "model_loads": [],
+ "allowed_writes": [
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-104/.run.lock"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/104-read-specificity-controls/.preregistration-lock.json.ic67t2km.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/104-read-specificity-controls/.preregistration-lock.json.ic67t2km.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/104-read-specificity-controls/preregistration-lock.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/104-read-specificity-controls/.preregistration.md.ryzsvsn4.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/104-read-specificity-controls/.preregistration.md.ryzsvsn4.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/104-read-specificity-controls/preregistration.md"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-104/.results.json.o4c42h9w.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-104/.results.json.o4c42h9w.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-104/results.json"
+   ]
+  ]
+ ],
+ "refused": []
+}
