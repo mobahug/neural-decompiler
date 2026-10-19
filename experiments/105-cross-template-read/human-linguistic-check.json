@@ -1,0 +1,587 @@
+{
+ "experiment": "105",
+ "kind": "human linguistic check",
+ "checker": "mobahug (gaborulenius@gmail.com), the user",
+ "date": "2026-10-19",
+ "instructions": "The question the user was asked (AskUserQuestion, 2026-10-19), verbatim: \"Human linguistic check of 105's 84 rows: which rows do you flag? (Unlisted rows are kept. Flag rules: verb phrase must naturally take a plural inanimate object described by the adjective; occupation fits; adjective not readable as noun/adverb; no pronoun+predicate reading of one/two; no particle after the NP; no quantity/time idiom.)\" It followed the 84 rows, shown as tables (D₂ 301–336, C₂ 337–372, spares 373–384) with the advisory AI flags (⚑) and the note: \"You are the checker for all 84 rows. Per design §4, please judge the sentences only, without consulting the paired template-1 per-frame results. Flags marked ⚑ are AI advice, not decisions.\" The six flag rules are design §4's. Each row is keep or flag, and a flag needs a reason (design §4). The ai_flag notes are an AI judgment, advisory only.",
+ "method": "Round 1: the user was shown the 84 rows (19 with advisory AI flags and 2, 338 and 380, with \"(rewritten: clean)\" notes, condensed by the assistant from the AI implementation review of 151a7a2 and, for 338, 349, 371 and 380, from its re-check of 43643eb) in the Claude Code session and chose \"Flag all 19 ⚑ (Recommended)\", described as: \"Strict, matching your earlier checks: 301, 314, 321, 329, 330, 336, 342, 345, 346, 349, 350, 355, 358, 362, 367, 371, 373, 378 and 382. That means 16 alternates go to a second round; spares cover any that fail.\" The other options were \"Flag 14, skip the 5 weak ones\", \"Flag only the verb-level 14\" and \"Keep all 84\". So the 19 rows were flagged with their noted reasons and the other 65 kept. Round 2: the assistant wrote one alternate per flagged paired row (16; row n's alternate is numbered n + 100), checked each with the runner's eligibility rules (candidate_frames) and freshness (G7), and obtained an independent AI linguistic advisory. Before the user saw them, two drafts that failed the eligibility rules were replaced (436 'The lifeguard swam against': p_c 8; 455 'The nurse looked toward': a scored noun), and three drafts the advisory rated likely flags were rewritten (401 'The stylist posed with', 436 'The kayaker paddled against', 445 'The guitarist fiddled with'); the advisory then re-rated the three rewrites. The user chose \"Keep 15, decline 446 (Recommended)\", described as: \"Decline only the one likely flag (446, the slang 'ripped'). Spare 374 takes row 346's place in C₂, so C₂ keeps 35 pairs. 8 spares stay in reserve.\" The other options were \"Keep all 16\" and \"Decline the 9 adjective-level\". So 446 was flagged with its noted reason and the other 15 alternates kept. The assistant built this file from the user's two answers; per 105's authorization the assistant commits it after an independent AI integrity review.",
+ "decisions": {
+  "301": {
+   "text": "The florist decorated with {cue} lovely",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 1: \"decorated\" with no object",
+   "ai_flag": "rule 1: \"decorated\" with no object",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "302": {
+   "text": "The toymaker flipped through {cue} silly",
+   "decision": "keep",
+   "reason": ""
+  },
+  "303": {
+   "text": "The climber scraped against {cue} ragged",
+   "decision": "keep",
+   "reason": ""
+  },
+  "304": {
+   "text": "The cleaner wiped with {cue} moist",
+   "decision": "keep",
+   "reason": ""
+  },
+  "305": {
+   "text": "The knitter worked with {cue} coarse",
+   "decision": "keep",
+   "reason": ""
+  },
+  "306": {
+   "text": "The lumberjack pushed against {cue} mature",
+   "decision": "keep",
+   "reason": ""
+  },
+  "307": {
+   "text": "The surveyor reported on {cue} rural",
+   "decision": "keep",
+   "reason": ""
+  },
+  "308": {
+   "text": "The critic sat through {cue} terrible",
+   "decision": "keep",
+   "reason": ""
+  },
+  "309": {
+   "text": "The botanist traveled across {cue} tropical",
+   "decision": "keep",
+   "reason": ""
+  },
+  "310": {
+   "text": "The realtor walked through {cue} humid",
+   "decision": "keep",
+   "reason": ""
+  },
+  "311": {
+   "text": "The farmer relied on {cue} fertile",
+   "decision": "keep",
+   "reason": ""
+  },
+  "312": {
+   "text": "The landlord walked toward {cue} vacant",
+   "decision": "keep",
+   "reason": ""
+  },
+  "313": {
+   "text": "The grocer cooked with {cue} canned",
+   "decision": "keep",
+   "reason": ""
+  },
+  "314": {
+   "text": "The cook garnished with {cue} grated",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 1: \"garnished\" with no object; \"grated\" mostly goes with mass nouns",
+   "ai_flag": "rule 1: \"garnished\" with no object; \"grated\" mostly goes with mass nouns",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "315": {
+   "text": "The waiter pointed toward {cue} boiled",
+   "decision": "keep",
+   "reason": ""
+  },
+  "316": {
+   "text": "The bartender reached toward {cue} peeled",
+   "decision": "keep",
+   "reason": ""
+  },
+  "317": {
+   "text": "The gardener strolled across {cue} pleasant",
+   "decision": "keep",
+   "reason": ""
+  },
+  "318": {
+   "text": "The locksmith worked on {cue} tricky",
+   "decision": "keep",
+   "reason": ""
+  },
+  "319": {
+   "text": "The jeweler searched through {cue} metallic",
+   "decision": "keep",
+   "reason": ""
+  },
+  "320": {
+   "text": "The vendor snacked on {cue} fiery",
+   "decision": "keep",
+   "reason": ""
+  },
+  "321": {
+   "text": "The electrician sorted through {cue} faulty",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 1 (weak)",
+   "ai_flag": "rule 1 (weak)",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "322": {
+   "text": "The geologist hiked across {cue} coastal",
+   "decision": "keep",
+   "reason": ""
+  },
+  "323": {
+   "text": "The hiker edged toward {cue} slippery",
+   "decision": "keep",
+   "reason": ""
+  },
+  "324": {
+   "text": "The pharmacist experimented with {cue} potent",
+   "decision": "keep",
+   "reason": ""
+  },
+  "325": {
+   "text": "The cyclist leaned against {cue} curved",
+   "decision": "keep",
+   "reason": ""
+  },
+  "326": {
+   "text": "The designer settled on {cue} vibrant",
+   "decision": "keep",
+   "reason": ""
+  },
+  "327": {
+   "text": "The mechanic stumbled across {cue} useless",
+   "decision": "keep",
+   "reason": ""
+  },
+  "328": {
+   "text": "The carpenter crawled across {cue} uneven",
+   "decision": "keep",
+   "reason": ""
+  },
+  "329": {
+   "text": "The plumber rummaged through {cue} usable",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 1: you rummage through containers, which \"usable\" does not describe",
+   "ai_flag": "rule 1: you rummage through containers, which \"usable\" does not describe",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "330": {
+   "text": "The nutritionist commented on {cue} organic",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 3 (weak): \"organic\" as a noun",
+   "ai_flag": "rule 3 (weak): \"organic\" as a noun",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "331": {
+   "text": "The chemist warned against {cue} harmful",
+   "decision": "keep",
+   "reason": ""
+  },
+  "332": {
+   "text": "The winemaker nodded toward {cue} acidic",
+   "decision": "keep",
+   "reason": ""
+  },
+  "333": {
+   "text": "The camper rested against {cue} burnt",
+   "decision": "keep",
+   "reason": ""
+  },
+  "334": {
+   "text": "The janitor stepped across {cue} soaked",
+   "decision": "keep",
+   "reason": ""
+  },
+  "335": {
+   "text": "The photographer hiked toward {cue} scenic",
+   "decision": "keep",
+   "reason": ""
+  },
+  "336": {
+   "text": "The courier raced against {cue} speedy",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 1: an animate object is the natural one (\"two speedy rivals\")",
+   "ai_flag": "rule 1: an animate object is the natural one (\"two speedy rivals\")",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "337": {
+   "text": "The engineer focused on {cue} robust",
+   "decision": "keep",
+   "reason": ""
+  },
+  "338": {
+   "text": "The appraiser dealt with {cue} genuine",
+   "decision": "keep",
+   "reason": "",
+   "ai_flag": "(rewritten: clean)",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "339": {
+   "text": "The curator bid on {cue} expensive",
+   "decision": "keep",
+   "reason": ""
+  },
+  "340": {
+   "text": "The cashier flicked through {cue} unused",
+   "decision": "keep",
+   "reason": ""
+  },
+  "341": {
+   "text": "The mailman went through {cue} damaged",
+   "decision": "keep",
+   "reason": ""
+  },
+  "342": {
+   "text": "The merchant competed against {cue} imported",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 1 (weak): an animate object is natural",
+   "ai_flag": "rule 1 (weak): an animate object is natural",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "343": {
+   "text": "The shopkeeper glanced toward {cue} woven",
+   "decision": "keep",
+   "reason": ""
+  },
+  "344": {
+   "text": "The innkeeper feasted on {cue} homemade",
+   "decision": "keep",
+   "reason": ""
+  },
+  "345": {
+   "text": "The technician tinkered with {cue} electric",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 3: \"electric\" as a noun",
+   "ai_flag": "rule 3: \"electric\" as a noun",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "346": {
+   "text": "The upholsterer hurried toward {cue} ripped",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 1 (weak): \"ripped\" can read as slang",
+   "ai_flag": "rule 1 (weak): \"ripped\" can read as slang",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "347": {
+   "text": "The collector dug through {cue} discarded",
+   "decision": "keep",
+   "reason": ""
+  },
+  "348": {
+   "text": "The sculptor labored on {cue} unfinished",
+   "decision": "keep",
+   "reason": ""
+  },
+  "349": {
+   "text": "The fisherman struggled against {cue} tangled",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 1: \"struggled against\" suggests an opponent",
+   "ai_flag": "rule 1: \"struggled against\" suggests an opponent",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "350": {
+   "text": "The porter stumbled against {cue} filled",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 1: \"filled\" standing alone before a noun",
+   "ai_flag": "rule 1: \"filled\" standing alone before a noun",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "351": {
+   "text": "The confectioner competed with {cue} layered",
+   "decision": "keep",
+   "reason": ""
+  },
+  "352": {
+   "text": "The builder braced against {cue} reinforced",
+   "decision": "keep",
+   "reason": ""
+  },
+  "353": {
+   "text": "The inspector cautioned against {cue} flawed",
+   "decision": "keep",
+   "reason": ""
+  },
+  "354": {
+   "text": "The decorator walked across {cue} painted",
+   "decision": "keep",
+   "reason": ""
+  },
+  "355": {
+   "text": "The dentist motioned toward {cue} coated",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 1: \"coated\" standing alone before a noun",
+   "ai_flag": "rule 1: \"coated\" standing alone before a noun",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "356": {
+   "text": "The illustrator gestured toward {cue} colorful",
+   "decision": "keep",
+   "reason": ""
+  },
+  "357": {
+   "text": "The seamstress cut across {cue} dotted",
+   "decision": "keep",
+   "reason": ""
+  },
+  "358": {
+   "text": "The cobbler tapped on {cue} durable",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 3 (weak): \"durable\"; rule 5 (weak): \"tapped on\"",
+   "ai_flag": "rule 3 (weak): \"durable\"; rule 5 (weak): \"tapped on\"",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "359": {
+   "text": "The farmhand chewed on {cue} fibrous",
+   "decision": "keep",
+   "reason": ""
+  },
+  "360": {
+   "text": "The installer struggled with {cue} flexible",
+   "decision": "keep",
+   "reason": ""
+  },
+  "361": {
+   "text": "The welder cut through {cue} hardened",
+   "decision": "keep",
+   "reason": ""
+  },
+  "362": {
+   "text": "The trucker backed against {cue} loaded",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 1: \"backed up against\" or \"backed into\" is the natural phrase",
+   "ai_flag": "rule 1: \"backed up against\" or \"backed into\" is the natural phrase",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "363": {
+   "text": "The hotelier strolled through {cue} luxurious",
+   "decision": "keep",
+   "reason": ""
+  },
+  "364": {
+   "text": "The skater glided across {cue} polished",
+   "decision": "keep",
+   "reason": ""
+  },
+  "365": {
+   "text": "The potter turned toward {cue} porous",
+   "decision": "keep",
+   "reason": ""
+  },
+  "366": {
+   "text": "The ranger trekked across {cue} pristine",
+   "decision": "keep",
+   "reason": ""
+  },
+  "367": {
+   "text": "The caterer fried with {cue} refined",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 1: \"refined\" suits mass nouns",
+   "ai_flag": "rule 1: \"refined\" suits mass nouns",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "368": {
+   "text": "The roofer climbed across {cue} seamless",
+   "decision": "keep",
+   "reason": ""
+  },
+  "369": {
+   "text": "The secretary sifted through {cue} shredded",
+   "decision": "keep",
+   "reason": ""
+  },
+  "370": {
+   "text": "The trapper waded across {cue} swollen",
+   "decision": "keep",
+   "reason": ""
+  },
+  "371": {
+   "text": "The manufacturer sewed with {cue} synthetic",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 3: sewing suggests the noun \"synthetics\"; rule 2 (weak): a firm \"sewed\"",
+   "ai_flag": "rule 3: sewing suggests the noun \"synthetics\"; rule 2 (weak): a firm \"sewed\"",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "372": {
+   "text": "The landscaper strode toward {cue} trimmed",
+   "decision": "keep",
+   "reason": ""
+  },
+  "373": {
+   "text": "The tinsmith toiled with {cue} heated",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 1",
+   "ai_flag": "rule 1",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "374": {
+   "text": "The physicist played with {cue} magnetic",
+   "decision": "keep",
+   "reason": ""
+  },
+  "375": {
+   "text": "The historian lectured on {cue} medieval",
+   "decision": "keep",
+   "reason": ""
+  },
+  "376": {
+   "text": "The woodcarver remarked on {cue} carved",
+   "decision": "keep",
+   "reason": ""
+  },
+  "377": {
+   "text": "The postmaster leafed through {cue} stamped",
+   "decision": "keep",
+   "reason": ""
+  },
+  "378": {
+   "text": "The recycler waded through {cue} crushed",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 1: \"waded through\" takes masses; \"recycler\" is rare",
+   "ai_flag": "rule 1: \"waded through\" takes masses; \"recycler\" is rare",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "379": {
+   "text": "The machinist knocked against {cue} molded",
+   "decision": "keep",
+   "reason": ""
+  },
+  "380": {
+   "text": "The deckhand pressed against {cue} fixed",
+   "decision": "keep",
+   "reason": "",
+   "ai_flag": "(rewritten: clean)",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "381": {
+   "text": "The architect paced across {cue} spacious",
+   "decision": "keep",
+   "reason": ""
+  },
+  "382": {
+   "text": "The waitress hurried across {cue} slick",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: rule 3: \"slick\" as a noun (\"an oil slick\")",
+   "ai_flag": "rule 3: \"slick\" as a noun (\"an oil slick\")",
+   "ai_flag_round": "the AI linguistic advisory shown with the 84 rows, 2026-10-19"
+  },
+  "383": {
+   "text": "The optician squinted toward {cue} concave",
+   "decision": "keep",
+   "reason": ""
+  },
+  "384": {
+   "text": "The mountaineer climbed toward {cue} conical",
+   "decision": "keep",
+   "reason": ""
+  }
+ },
+ "alternates": {
+  "301": {
+   "number": 401,
+   "text": "The stylist accessorized with {cue} lovely",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "clean: standard fashion use; cures 301"
+  },
+  "314": {
+   "number": 414,
+   "text": "The chef baked with {cue} grated",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "borderline: the object problem is fixed; \"grated\" still leans to mass nouns (adjective)"
+  },
+  "321": {
+   "number": 421,
+   "text": "The repairman burned through {cue} faulty",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "clean (\"burned through two faulty fuses\")"
+  },
+  "329": {
+   "number": 429,
+   "text": "The tester cycled through {cue} usable",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "borderline (mild): \"cycled through\" wants a series; \"usable\" fits loosely"
+  },
+  "330": {
+   "number": 430,
+   "text": "The buyer splurged on {cue} organic",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "borderline: rule 3, \"organic\" as a noun remains (adjective)"
+  },
+  "336": {
+   "number": 436,
+   "text": "The programmer benchmarked against {cue} speedy",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "clean (\"two speedy libraries\"); cures 336"
+  },
+  "342": {
+   "number": 442,
+   "text": "The dealer bumped against {cue} imported",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "clean: physical contact with goods"
+  },
+  "345": {
+   "number": 445,
+   "text": "The handyman fiddled with {cue} electric",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "borderline: rule 3, a weak pull toward \"electrics\" (adjective)"
+  },
+  "346": {
+   "number": 446,
+   "text": "The tailor stepped toward {cue} ripped",
+   "decision": "flag",
+   "reason": "AI flag upheld by the user: likely flag: rule 1, the slang \"ripped\" invites people (adjective)",
+   "ai_advisory": "likely flag: rule 1, the slang \"ripped\" invites people (adjective)"
+  },
+  "349": {
+   "number": 449,
+   "text": "The diver brushed against {cue} tangled",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "clean (\"two tangled nets\")"
+  },
+  "350": {
+   "number": 450,
+   "text": "The mover slumped against {cue} filled",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "borderline: a bare \"filled\" remains, softened (adjective)"
+  },
+  "355": {
+   "number": 455,
+   "text": "The physician looked toward {cue} coated",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "borderline: a bare \"coated\" remains, softened by \"coated pills\" (adjective)"
+  },
+  "358": {
+   "number": 458,
+   "text": "The outfitter insisted on {cue} durable",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "borderline: the particle problem is fixed; a weak \"durables\" reading remains (adjective)"
+  },
+  "362": {
+   "number": 462,
+   "text": "The stevedore strained against {cue} loaded",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "clean (\"two loaded carts\")"
+  },
+  "367": {
+   "number": 467,
+   "text": "The perfumer toyed with {cue} refined",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "borderline: \"refined\" leans to mass nouns, softened (adjective)"
+  },
+  "371": {
+   "number": 471,
+   "text": "The surgeon operated with {cue} synthetic",
+   "decision": "keep",
+   "reason": "",
+   "ai_advisory": "borderline: the noun reading is weaker than in 371; \"operated with\" is slightly forced"
+  }
+ },
+ "alternates_instructions": "The question the user was asked (AskUserQuestion, 2026-10-19), verbatim: \"Round 2 of 105's human check: which of the 16 alternates do you keep? A declined alternate is replaced by the next kept spare (unpaired). Same six flag rules as round 1.\" It followed a table of the 16 alternates (each keeping its row's adjective and preposition) with an independent AI advisory per alternate, the note that all 16 pass the eligibility rules and are fresh, that \"(adjective)\" marks a problem in the fixed adjective which no alternate can cure, and that declining more than the nine kept spares would leave the freeze short. The ai_advisory notes are an AI judgment, advisory only."
+}
