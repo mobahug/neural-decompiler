@@ -1,0 +1,262 @@
+{
+  "experiment": "104",
+  "kind": "human linguistic check",
+  "checker": "mobahug (gaborulenius@gmail.com), the user",
+  "date": "2026-10-18; revised 2026-10-19 (the fourth answer)",
+  "instructions": "The question the user was asked (AskUserQuestion, 2026-10-18), verbatim: \"Experiment 104's human linguistic check of the 46 new rows above (190–235; 4 with ⚑ advisory AI flags), same strict rule as 103: flag a verb that can take 'one another' as an animate object (figurative uses included), or an adjective that reads as a noun or an adverb. How do you decide?\" Each row is keep or flag, and a flag needs a reason (design revision 4 §3). The ai_flag notes are an AI judgment, advisory only.",
+  "method": "The user read the 46 new rows (190–235, with the cue 'two'; 4 with advisory AI flags) in the Claude Code session and answered (AskUserQuestion, 2026-10-18): \"I uphold all 4 ⚑ flags\", described as \"Flag 197, 209, 228 and 233 with their noted reasons; keep the other 42. C₄ = spares 186–188 + the first 33 kept rows (190–196, 198–208, 210–224).\" So the four AI-flagged rows were flagged with their noted reasons and the other 42 rows kept; the spares 186–188 then carried their decisions in 103's committed check (the fourth answer below withdraws 188). The assistant built this file from the user's answers; the user authorized the assistant to commit the records reserved for the user (104's authorization). After the AI implementation review of a8a0944 rated four kept rows comparable to the upheld flags (spare 188 'sharpened', the verb of 209; 201 'shredded'; 203 'sparkling'; 219 'filled'; weaker: 216, 202, 220, 224, 196), the assistant asked (AskUserQuestion, 2026-10-19), verbatim: \"Should any of these kept C₄ rows be flagged before the freeze? This is the last chance; once frozen, C₄ can't change.\" The user chose \"Flag 188, 201, 203, 219 (Recommended)\", described as: \"The four comparable to flags you upheld (sharpened, shredded, sparkling, filled). Replacements come from 225 onward (225, 226, 227, 229). The weaker ones stay kept.\" So 201, 203 and 219 are flagged with the review's reasons, the spares section withdraws 188, and every other decision stands. C₄ (the freeze recomputes it) = 186, 187, 190–196, 198–200, 202, 204–208, 210–218, 220–227 and 229.",
+  "decisions": {
+    "190": {
+      "text": "Barnaby and Cornelia unpacked {cue} expensive",
+      "decision": "keep",
+      "reason": ""
+    },
+    "191": {
+      "text": "Desmond and Eloise sealed {cue} unused",
+      "decision": "keep",
+      "reason": ""
+    },
+    "192": {
+      "text": "Ferdinand and Henrietta stacked {cue} damaged",
+      "decision": "keep",
+      "reason": ""
+    },
+    "193": {
+      "text": "Horace and Jeremiah polished {cue} imported",
+      "decision": "keep",
+      "reason": ""
+    },
+    "194": {
+      "text": "Katrina and Marianne folded {cue} woven",
+      "decision": "keep",
+      "reason": ""
+    },
+    "195": {
+      "text": "Leopold and Nathaniel brewed {cue} homemade",
+      "decision": "keep",
+      "reason": ""
+    },
+    "196": {
+      "text": "Winston and Sebastian rewired {cue} electric",
+      "decision": "keep",
+      "reason": ""
+    },
+    "197": {
+      "text": "Beatrix and Theodore deflated {cue} inflated",
+      "decision": "flag",
+      "reason": "AI flag upheld by the user: arguable reciprocal reading ('deflated one another', figurative)",
+      "ai_flag": "arguable reciprocal reading ('deflated one another', figurative)",
+      "ai_flag_round": "the AI flags shown with the 46 rows, 2026-10-18"
+    },
+    "198": {
+      "text": "Cassius and Valentina mended {cue} ripped",
+      "decision": "keep",
+      "reason": ""
+    },
+    "199": {
+      "text": "Felicity and Gilbert recycled {cue} discarded",
+      "decision": "keep",
+      "reason": ""
+    },
+    "200": {
+      "text": "Juliet and Kenneth sanded {cue} unfinished",
+      "decision": "keep",
+      "reason": ""
+    },
+    "201": {
+      "text": "Lucinda and Mortimer shredded {cue} printed",
+      "decision": "flag",
+      "reason": "AI flag upheld by the user: comparable to 197: 'shredded one another' (in argument)",
+      "ai_flag": "comparable to 197: 'shredded one another' (in argument)",
+      "ai_flag_round": "the AI implementation review's linguistic advisory, shown 2026-10-19"
+    },
+    "202": {
+      "text": "Nicola and Oswald untangled {cue} tangled",
+      "decision": "keep",
+      "reason": ""
+    },
+    "203": {
+      "text": "Quentin and Rebecca chilled {cue} sparkling",
+      "decision": "flag",
+      "reason": "AI flag upheld by the user: comparable to 233: 'sparkling' reads also as an adverb ('sparkling clean')",
+      "ai_flag": "comparable to 233: 'sparkling' reads also as an adverb ('sparkling clean')",
+      "ai_flag_round": "the AI implementation review's linguistic advisory, shown 2026-10-19"
+    },
+    "204": {
+      "text": "Solomon and Veronica emptied {cue} filled",
+      "decision": "keep",
+      "reason": ""
+    },
+    "205": {
+      "text": "Yvette and Augustus baked {cue} layered",
+      "decision": "keep",
+      "reason": ""
+    },
+    "206": {
+      "text": "Clarence and Edmund welded {cue} reinforced",
+      "decision": "keep",
+      "reason": ""
+    },
+    "207": {
+      "text": "Gregory and Isaiah glued {cue} flawed",
+      "decision": "keep",
+      "reason": ""
+    },
+    "208": {
+      "text": "Josephine and Lawrence varnished {cue} painted",
+      "decision": "keep",
+      "reason": ""
+    },
+    "209": {
+      "text": "Matilda and Norbert sharpened {cue} pointed",
+      "decision": "flag",
+      "reason": "AI flag upheld by the user: arguable reciprocal reading ('sharpened one another', figurative)",
+      "ai_flag": "arguable reciprocal reading ('sharpened one another', figurative)",
+      "ai_flag_round": "the AI flags shown with the 46 rows, 2026-10-18"
+    },
+    "210": {
+      "text": "Penelope and Raymond swallowed {cue} coated",
+      "decision": "keep",
+      "reason": ""
+    },
+    "211": {
+      "text": "Cyrus and Wendell ironed {cue} colorful",
+      "decision": "keep",
+      "reason": ""
+    },
+    "212": {
+      "text": "Franklin and Abraham stapled {cue} dotted",
+      "decision": "keep",
+      "reason": ""
+    },
+    "213": {
+      "text": "Harrison and Bridget laced {cue} durable",
+      "decision": "keep",
+      "reason": ""
+    },
+    "214": {
+      "text": "Imogen and Dominic boiled {cue} fibrous",
+      "decision": "keep",
+      "reason": ""
+    },
+    "215": {
+      "text": "Jonathan and Geraldine coiled {cue} flexible",
+      "decision": "keep",
+      "reason": ""
+    },
+    "216": {
+      "text": "Leonora and Kathleen chiseled {cue} hardened",
+      "decision": "keep",
+      "reason": ""
+    },
+    "217": {
+      "text": "Montgomery and Nicholas parked {cue} loaded",
+      "decision": "keep",
+      "reason": ""
+    },
+    "218": {
+      "text": "Patricia and Benedict laundered {cue} luxurious",
+      "decision": "keep",
+      "reason": ""
+    },
+    "219": {
+      "text": "Samantha and Frederick filled {cue} opaque",
+      "decision": "flag",
+      "reason": "AI flag upheld by the user: comparable to 228: 'filled one another in' (idiomatic)",
+      "ai_flag": "comparable to 228: 'filled one another in' (idiomatic)",
+      "ai_flag_round": "the AI implementation review's linguistic advisory, shown 2026-10-19"
+    },
+    "220": {
+      "text": "Victoria and Kimberly delivered {cue} polished",
+      "decision": "keep",
+      "reason": ""
+    },
+    "221": {
+      "text": "Agatha and Natalie tumbled {cue} porous",
+      "decision": "keep",
+      "reason": ""
+    },
+    "222": {
+      "text": "Charlotte and Philippa cataloged {cue} pristine",
+      "decision": "keep",
+      "reason": ""
+    },
+    "223": {
+      "text": "Douglas and Stephanie bottled {cue} refined",
+      "decision": "keep",
+      "reason": ""
+    },
+    "224": {
+      "text": "Eleanor and Beverly installed {cue} seamless",
+      "decision": "keep",
+      "reason": ""
+    },
+    "225": {
+      "text": "Georgina and Mildred melted {cue} shredded",
+      "decision": "keep",
+      "reason": ""
+    },
+    "226": {
+      "text": "Isabella and Pamela dammed {cue} swollen",
+      "decision": "keep",
+      "reason": ""
+    },
+    "227": {
+      "text": "Jeffrey and Sylvia knotted {cue} synthetic",
+      "decision": "keep",
+      "reason": ""
+    },
+    "228": {
+      "text": "Lillian and Clifford straightened {cue} tilted",
+      "decision": "flag",
+      "reason": "AI flag upheld by the user: arguable reciprocal reading ('straightened one another out', idiomatic)",
+      "ai_flag": "arguable reciprocal reading ('straightened one another out', idiomatic)",
+      "ai_flag_round": "the AI flags shown with the 46 rows, 2026-10-18"
+    },
+    "229": {
+      "text": "Ralph and Norma repotted {cue} trimmed",
+      "decision": "keep",
+      "reason": ""
+    },
+    "230": {
+      "text": "Orlando and Eugene fitted {cue} tubular",
+      "decision": "keep",
+      "reason": ""
+    },
+    "231": {
+      "text": "Richard and Vincent mashed {cue} baked",
+      "decision": "keep",
+      "reason": ""
+    },
+    "232": {
+      "text": "Virginia and Lucas tightened {cue} dripping",
+      "decision": "keep",
+      "reason": ""
+    },
+    "233": {
+      "text": "Brandon and Teresa heated {cue} freezing",
+      "decision": "flag",
+      "reason": "AI flag upheld by the user: arguable: 'freezing' reads also as an adverb ('freezing cold')",
+      "ai_flag": "arguable: 'freezing' reads also as an adverb ('freezing cold')",
+      "ai_flag_round": "the AI flags shown with the 46 rows, 2026-10-18"
+    },
+    "234": {
+      "text": "Caroline and Ernest split {cue} toasted",
+      "decision": "keep",
+      "reason": ""
+    },
+    "235": {
+      "text": "Francis and Janet poured {cue} chilled",
+      "decision": "keep",
+      "reason": ""
+    }
+  },
+  "spares": {
+    "188": {
+      "decision": "flag",
+      "reason": "AI flag upheld by the user: comparable to 209: 'sharpened one another' (figurative), the same verb",
+      "ai_flag": "comparable to 209: 'sharpened one another' (figurative), the same verb",
+      "ai_flag_round": "the AI implementation review's linguistic advisory, shown 2026-10-19"
+    }
+  }
+}
