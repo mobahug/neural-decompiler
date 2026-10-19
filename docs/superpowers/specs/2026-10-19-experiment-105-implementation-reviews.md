@@ -391,3 +391,75 @@ Scratch files are in `/private/tmp/claude-501/-Users-gaborhorvath-ulenius-myproj
 - `split_probe.py`;
 - `world_report_probe.py` (with `world/`);
 - a `.log` for each, plus the `status_*.txt` snapshots.
+
+## Review of the NOTE fixes (`fcd3524` design revision 5; `b710470` runner, launcher and tests) (2026-10-19): READY, 0 BLOCKERs, 0 SHOULDs, 1 NOTE (verbatim)
+
+The runner was not changed after this review: its one NOTE concerns the wording of a log line, and the reviewer judged that it does not justify another review cycle.
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+# Experiment 105: re-check of the NOTE fixes (`fcd3524` design rev 5; `b710470` runner, launcher, tests)
+
+**Verdict: READY.** 0 BLOCKERs, 0 SHOULDs, 1 NOTE (optional).
+
+- All seven NOTEs are applied as asked. I found no defect in them.
+- No measurement, set, statistic, threshold, guard or once-only rule changed.
+- The one new NOTE is about the wording of a single log line. It does not justify another review cycle.
+
+## NOTEs A–G
+
+| NOTE | status | evidence |
+|---|---|---|
+| A | Done, no defect | `h1_of` (`run.py:241–246`) is used by `discovery_summary` (`:1592`) and by the failed-summary path (`:2047–2052`). **Equivalence:** over 140 grid records (chain missing, None or `{}`; stop set or not; read set None, `[]`, list or tuple; `stage_layers` missing, `[]`, unordered or string layers), none differs from 43643eb's inline H1 in values, key order or the bool `found`. `discovery_summary` is canonically equal old vs new on 103's p410, p70 and p160 records and on two stopped variants. **Rendering:** no exception in 8 shapes (listed under Verification). On found, behavior-stop and NOT_REPLICATED records, the failed path's T₂, H1 and H2 lines equal the summary path's. Test: `tests:655–659`. |
+| B | Done, no defect | `render_paired` `:2111–2120` gives both medians overall, by shift and by preposition, each labelled "over the pairs used". The "−∞" sentence is accurate: `md2.guarded` uses `WORST = -inf` (`read_chain.py:316, 344–346`). No exception for: all C₂ weak or all C₄ weak (n 0, medians "—", empty groups render as ": ."); NaN/inf rows; a single pair; constant values; `paired` None; no reads. Test: `tests:587–588`. |
+| C | Done, correct | Design `:39–41` and `:641`. Recomputed with the production tokenizer and the committed C₃/C₄ frames: C₂ −2:10, −1:13, 0:12, +1:1, +2:0; D₂ 7/10/11/6/2; all 72 17/23/23/7/2. All match the design. |
+| D | Done, nothing changes for the 84 rows | **Order:** the check is read first (`:970–975`); `{}` becomes `None` at `:976`, so with no check or no alternates the call is the old one. **Rows:** `candidate_frames` processes all 84 rows before any alternate (`:828–832`), so the rows' statuses, taken map and frames cannot change. **Checks:** the count is rows-only (`:984–986`); freshness (`:979`) and `check_prompts` (`:977`) now also cover eligible alternates. **Log:** `frames[number]` is read only when eligible, exactly when it was stored (`:869–875`). A fake-runner probe (old vs new) with 4 alternate shapes (eligible fresh, eligible stale, ineligible with a reason, ineligible with no frame and no reason) gave 4 verdict lines and no error. Without a check, the output is identical to the old version. |
+| E | Done | `:337`. NOT_TESTED arises only from an incident, a failed precondition or a T₂ that does not carry (`:1925–1931`). With no T₂, the key is absent (probe). Test: `tests:869`. |
+| F | Done | `launch_105.py:1`, docstring only. No digest pins the launcher. |
+| G | Done, no defect | `as_environment` `:189–193`; except clause `:1442–1446`. I drove `gate_70`, old and new, with 11 raised exceptions: both 103 messages, other incidents, a non-L0 "G0:", a leading space, an empty message, Mismatch/EnvironmentMismatch with and without the prefix, `RuntimeError("G3:…")` and `KeyboardInterrupt`. Results were identical to 43643eb in every case. Matching messages become `EnvironmentMismatch("(e) …")`, with `__cause__` set to the original and the context suppressed. Others propagate as the same object, with the original traceback. Tests: `tests:872–882` and `:884–912`. |
+
+**Design binding.** `DESIGN` (`run.py:76`) names revision 5 and `fcd3524`. Nothing under `docs/` changed between `fcd3524` and `b710470`.
+
+**Nothing else changed.** An AST comparison (docstrings stripped) covered 251 units; 240 are unchanged.
+- **Changed:** the module docstring, `DESIGN`, `VERSUS_READINGS`, `validate`, `gate_70`, `discovery_summary`, `render_result` and `render_paired`.
+- **Added:** `as_environment` and `h1_of`.
+- **Non-render diffs:** these are exactly the `validate` reorder (with the alternates and their log), the `gate_70` except refactor, and the `h1` call in `discover`.
+- **Unchanged:** freeze, reproduce, gate (b), discover, lock, `lock_models`, `rederive_discovery`, confirm, `score_model`, `x_label`, `answer`, the paired analysis, the guards, G7 and every constant.
+- **Usage:** `VERSUS_READINGS` reaches only `render_result`. The only part of `DESIGN` that any check reads is its path, which is unchanged (`:1261`).
+
+## New finding
+
+- **NOTE 1 (optional), `run.py:979` and `:985–986`.**
+  - **What happens:** `validate`'s summary line now mixes two scopes. "candidates eligible" counts the 84 rows only, while "all fresh" also covers the eligible alternates. In my probe, one stale alternate printed "84/84; all fresh False" even though every row was fresh.
+  - **Why it is harmless:** the alternate's own line says "eligible, NOT fresh", `validate` writes nothing, and `freeze` judges every frame again.
+  - **Fix, only if the runner is touched anyway:** compute `fresh` over the rows only, or label it "all fresh (rows and alternates)".
+
+## Verification
+
+- **pytest:** `36 passed in 95.11s` (tier B 36, slow 1; three new tests). Peak RSS 0.94 GB.
+- **validate:** exit 0 in 22.8 s; peak RSS 0.98 GB. Output: "the code binding holds (39 files); candidates eligible 84/84; all fresh True; G7 48389 executed sequences; ledgers {'102': 12, '103': 12, '104': 6} authenticated; … {'p70': 60, 'p160': 164} sets". This is identical to the previous re-check. No 105 human check exists yet, so no alternate lines were printed.
+- **render_result shapes tried (NOTE A):** a result with and without `stage_layers`; a BEHAVIOR_ABSENT stop without tables; a NOT_REPLICATED stop with a candidate; an incident with an artificial summary error and no md2; the real incident shape (no section, as before); md2 None; chain None. None raised.
+- **A realistic behavior stop** (`{behavior, full_shift, chain}`, the shape 103's `analyse` returns) went cleanly through:
+  - `discovery_summary`;
+  - the production `lock_models` (103's fallback tables, 8 sets);
+  - `answer`;
+  - `render_result`, with and without a failed summary.
+
+  The new test's stopped record keeps a found record's extra keys; this probe shows those keys hide nothing.
+- **p_c counts:** 4:13, 5:44, 6:23, 7:4. C₂ has 6 of each preposition. Every paired adjective token matches its partner's.
+- **The repository is unchanged:**
+  - `git status --ignored --short` is identical before and after (36 lines), and HEAD is still `b710470`;
+  - no working-tree file is newer than the baseline, and nothing is staged or unstaged;
+  - only `.git`'s directory timestamp moved, from git's own refresh during the required `git status` calls.
+- **Operational:** free, inactive and speculative memory is 1.43 GiB, with swap at 11.0 of 12.3 GB used. The launcher would refuse `reproduce` now, since it needs 3 GiB. Free disk is 11.08 GB, just above the 10 GB bar.
+
+## Scratch files
+
+`/private/tmp/claude-501/-Users-gaborhorvath-ulenius-myprojects-neural-decompiler/1e9b7b17-f314-4497-8f93-aab17cd53f53/scratchpad/review105-impl-4/`:
+- `ast_diff.py`, `unparse_diff.py`
+- `note_a_probe.py` (A, E)
+- `note_bdg_probe.py` (B, D, G; with `validate_world/`)
+- `note_c_probe.py`
+- `stop_probe.py`
+- the compared versions: `run_43643eb.py`, `run_b710470.py`, `launch_43643eb.py`, `test_43643eb.py`
+- a `.log` for each script, `pytest.log`/`.time`, `validate.log`/`.time`, `status_before.txt`/`status_after.txt`
