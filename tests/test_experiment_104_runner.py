@@ -157,23 +157,36 @@ class World(t103.World):
         return json.loads((self.root / "outputs/experiment-104/results.json").read_text(encoding="utf-8"))
 
 
-def make_world(root: Path, *, perturb: float = 0.0) -> World:
+def make_world(root: Path, *, perturb: float = 0.0, drift: bool = False) -> World:
     """103's world with every model's planted agreement on D, C₃ and C₄; 103's records made by 103's own analysis."""
     base = t103.make_world(root)
     world = World(**{name: getattr(base, name) for name in ("root", "models", "configs", "nouns", "expected", "thresholds")})
     for index, (tag, model) in enumerate(world.models.items()):
         t103.plant_number_agreement(model, (*t103.d_frames(), *t103.c3_frames(), *c4_frames()), world.nouns, seed=10 + index)
     inputs = world.inputs(root, None)
-    records = {}
+    records, archives = {}, {}
+    paths = {"p70": run.run103.ARCHIVES["p70"], "p160": run.run103.ARCHIVES["p160"], "p410": "outputs/experiment-103/measurements/discover-p410.pt"}
     for tag in ("p70", "p160", "p410"):
-        record = t103._measure_archive(root / "rec", tag, world.models[tag], world.configs[tag], world.nouns, world.setup, inputs)["record"]
-        if perturb:  # 103's committed joints, nudged: the reproduction gate must catch it
+        made = t103._measure_archive(root / "rec", tag, world.models[tag], world.configs[tag], world.nouns, world.setup, inputs)
+        record = made["record"]
+        if perturb:  # 103's committed joints, nudged: the reproduction gate must catch it as a code defect
             key = "+".join(run.canonical_heads(record["chain"]["read_set"]))
             first = sorted(record["per_frame"][key])[0]
             record["per_frame"][key][first] += perturb
+        saved = made["saved"]
+        if drift and tag == "p410":  # the archive's plain contrast drifts: an environment mismatch, not a code defect
+            first = sorted(saved["contrasts"])[0]
+            tag_ref = md1.tag(md1.ROUND_PLAIN, "PLAIN", "ref", md1.NO_DIRECTION)
+            saved["contrasts"][first][tag_ref] = saved["contrasts"][first][tag_ref] + 1e-12
+        path = root / paths[tag]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(saved, path)
+        archives[tag] = {"path": paths[tag], "sha256": rc.file_sha256(path)}
         records[tag] = record
+    records["p410"]["measurements"] = {"file": archives["p410"]["path"], "sha256": archives["p410"]["sha256"]}
     exp103 = root / run.EXP103
-    t103._write_json(exp103 / "md2-record.json", {"models": {"p70": records["p70"], "p160": records["p160"]}})
+    t103._write_json(exp103 / "md2-record.json", {"models": {"p70": records["p70"], "p160": records["p160"]},
+                                                   "archives": {"p70": archives["p70"], "p160": archives["p160"]}})
     t103._write_json(exp103 / "discovery-410m.json", {"md2": records["p410"]})
     t103._write_json(exp103 / "confirmation-103.json", {"frames": [{**frame.to_dict(), "number": 113 + i} for i, frame in enumerate(t103.c3_frames())]})
     t103._write_json(exp103 / "human-linguistic-check.json", {"decisions": {str(n): {"decision": "keep"} for n in (186, 187, 188)}}, digest=False)
@@ -257,7 +270,7 @@ def test_a_reproduction_mismatch_is_counted_and_a_second_ends_104(tmp_path: Path
 def test_a_confirm_interrupted_before_its_first_ledger_is_withdrawn(tmp_path: Path) -> None:
     world = make_world(tmp_path)
     runner = through(world, "lock")
-    world.load_interrupt = {"p410"}  # 410M loads first
+    world.load_interrupt = {"p70"}  # 70M loads first
     with pytest.raises(KeyboardInterrupt):
         runner.confirm()
     assert "confirm" not in world.state104()["phases"] and not world.file104("confirm-result.json").exists()
@@ -275,13 +288,14 @@ def test_a_killed_confirm_is_settled_by_the_report(tmp_path: Path) -> None:
     state = runner.load_state()
     block = state["phases"]["confirm"]
     block.pop("status")
-    block["models"] = {"p410": complete["p410"]}
+    block["models"] = {"p70": complete["p70"], "p410": complete["p410"]}  # killed during 160M's runs
     block["running"] = {"run": "killed", "base": base, "commit": world.head(), "at": "t"}
     runner.write_state(state)
     assert runner.report() == 0
     result = json.loads(world.file104("confirm-result.json").read_text())
-    assert set(result["results"]) == {"p410"} and set(result["incidents"]) == {"p160", "p70"} and result["run"] == "killed"
-    assert result["answer"]["p410"]["label"].endswith("_POSITIVE_CONTROL_NOT_EVALUABLE")
+    assert set(result["results"]) == {"p70", "p410"} and set(result["incidents"]) == {"p160"} and result["run"] == "killed"
+    assert result["answer"]["p160"]["label"] == "T160_NOT_EVALUABLE_INCIDENT"
+    assert not result["answer"]["p410"]["label"].endswith("_POSITIVE_CONTROL_NOT_EVALUABLE")  # 70M completed first, so its outcome stands
 
 
 def test_the_lock_needs_the_reproduction_and_confirm_re_derives_it(tmp_path: Path) -> None:
@@ -308,3 +322,28 @@ def test_the_report_refuses_a_score_its_measurements_do_not_give(tmp_path: Path)
     t103._write_json(world.file104("confirm-result.json"), result)
     with pytest.raises(run.PhaseError, match="G0"):
         runner.report()
+
+
+def test_an_environment_mismatch_stops_for_review_and_is_not_a_code_defect(tmp_path: Path) -> None:
+    world = make_world(tmp_path, drift=True)
+    runner = freeze(world)
+    assert runner.reproduce() == 2
+    block = world.state104()["phases"]["reproduce"]
+    assert block["status"] == "environment_mismatch" and block["attempts"][-1]["outcome"] == "environment_mismatch"
+    with pytest.raises(run.PhaseError, match="--defect-review"):
+        runner.reproduce()
+    with pytest.raises(run.PhaseError, match="reproduction.json must be committed"):
+        runner.lock()
+    assert runner.reproduce(defect_review=world.review("decision.md")) == 2  # a reviewed decision, no code fix needed; the drift remains
+    assert world.state104()["phases"]["reproduce"]["status"] == "environment_mismatch"  # never counted toward the end of 104
+
+
+def test_the_reproduction_record_holds_the_three_checks_and_the_smoke_test(tmp_path: Path) -> None:
+    world = make_world(tmp_path)
+    runner = freeze(world)
+    assert runner.reproduce() == 0
+    record = json.loads(world.file104("reproduction.json").read_text())
+    for tag, model in record["models"].items():
+        assert model["plain_contrasts_equal"] and model["head_results_equal"] and model["max_difference"] <= run.MATCH_TOLERANCE
+        assert model["smoke_u_out"]["heads"] == world.configs[tag].n_layers * world.configs[tag].n_heads - len(model["T"]) and len(model["smoke_u_out"]["shares"]) == 2
+

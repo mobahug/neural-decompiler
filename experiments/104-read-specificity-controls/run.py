@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Run Experiment 104 through isolated phases (design revision 2:
+"""Run Experiment 104 through isolated phases (design revision 3:
 ``docs/superpowers/specs/2026-10-18-experiment-104-read-specificity-design.md``).
 
 - **``validate``** checks the pins, 103's committed records and their digests, the measurement modules' digests (equal to
   103's discovery record), G7's sources and the 46 new candidates' tokenizer eligibility; it writes nothing.
 - **``freeze``** builds C₄ (tokenizer only) from the committed human checks: 103's spares 186–188, then the kept new
   candidates, in number order, each fresh under G7: ``confirmation-104.json``.
-- **``reproduce``** runs, per model, T's install and block on the 36 spent D frames through confirm's own measure code;
-  each frame's recovery must equal 103's committed one within 1e-9: ``reproduction.json``.
+- **``reproduce``** runs, per model, T's install and block on the 36 spent D frames through confirm's own measure code:
+  the plain contrasts and T's head results must equal the archives' bit for bit (else an environment mismatch), and each
+  frame's recovery must equal 103's committed one within 1e-9 (else a code defect); plus U-OUT's smoke test on two
+  frames: ``reproduction.json``.
 - **``lock``** (no forward pass) binds the reads, every null set and arm, the predictions and the manifests:
   ``preregistration-lock.json`` and ``preregistration.md``.
-- **``confirm``** runs every C₄ patch once (410M, then 160M, then 70M): ``confirm-result.json``.
+- **``confirm``** runs every C₄ patch once (70M, then 410M, then 160M): ``confirm-result.json``.
 - **``report``** recomputes every score and the answer from the saved contrasts and renders ``report.md``.
 
 Integrity: 102's and 103's machinery (the Executor's ledgers and exact-once accounting, the guards, atomic records, the
@@ -70,13 +72,13 @@ from neural_decompiler.provenance import collect_versions  # noqa: E402
 
 PhaseError = rt.PhaseError
 IncidentError = rt.IncidentError
-DESIGN = {"path": "docs/superpowers/specs/2026-10-18-experiment-104-read-specificity-design.md", "revision": 2, "commit": "5d2bbd6"}
+DESIGN = {"path": "docs/superpowers/specs/2026-10-18-experiment-104-read-specificity-design.md", "revision": 3, "commit": "3d79616"}
 SCOPE = ("104 v2; the reads MD-2 v1 locked in 103 (no new discovery); coordinated one/two noun-number agreement; one template; "
          "Pythia-70M/160M/410M-deduped; joint head-output patching at the target position; specificity of each read as a set against "
          "random, cue-attending and best-ranked other heads, each head's necessity within its read, and selection against DLA and "
          "singleton rankings; not the model's algorithm; no claim of composition between the heads")
 MODELS = run103.MODELS
-MODEL_ORDER = ("p410", "p160", "p70")
+MODEL_ORDER = ("p70", "p410", "p160")  # the positive control first, then the primary model (design §8)
 FILES = {"human_check": "human-linguistic-check.json", "confirmation": "confirmation-104.json", "reproduction": "reproduction.json",
          "lock": "preregistration-lock.json", "preregistration": "preregistration.md", "confirm": "confirm-result.json", "report": "report.md"}
 DURABLE = ("confirmation", "reproduction", "lock", "confirm")
@@ -87,10 +89,12 @@ RECORDS_103 = {"md2": "md2-record.json", "discovery": "discovery-410m.json", "co
 LOCK_103_FILES = {"confirmation": "84f9908d8228873d179f3dd6600d6a8bd3b4263a4c1af967ee313db389a1ccc0",
                   "md2": "7cfc95a3e97782e63980c9ac2790c4b30da1c4eaecb7a2a9b3ba053a1119c3ec",
                   "discovery": "f46cecb4f0d4171693bcd1d7a6aa55b87047f66975ceac03f7eb29c67c61b86a"}
-MEASUREMENT_MODULES = ("src/neural_decompiler/read_transfer.py", "src/neural_decompiler/plural_mechanism.py", "src/neural_decompiler/capture.py",
-                       "src/neural_decompiler/interventions.py", "src/neural_decompiler/read_discovery.py", "src/neural_decompiler/read_chain.py",
-                       "src/neural_decompiler/models.py", "src/neural_decompiler/cue_rotation.py", "src/neural_decompiler/readout_decompilation.py",
-                       "experiments/102-blind-read-discovery-transfer/run.py", "experiments/103-multi-stage-read-discovery/run.py")
+NULL_DIGESTS = {("p70", "N-ALL"): "246f65650739a32658f170c08c345aec4a92ad5a3fdf4b18809fb44d327cc335",
+                ("p70", "N-CUE"): "e66443ea99845ba6368b3583643abfe2b30b28f836b41f43e47fe722e8029d38",
+                ("p160", "N-ALL"): "70f907028b59627c20094e39010b1ee20a84f57833c9bd33003738b836f61279",
+                ("p160", "N-CUE"): "223d0c6ec4802fe4517e4be55511a1d72a68bdc5f5392ad86ef57f700e29df5c",
+                ("p410", "N-ALL"): "472a32be9da2a6bf6fa2cf25debd4c53bdff4a3a4c33e29129a276bce534aaf0",
+                ("p410", "N-CUE"): "a6a34b0459e67ced8f2efee61afefb88972afdc1af419c53573b48db23c9b0f1"}  # design §4, pinned
 SPARES = (186, 187, 188)
 CANDIDATES = (
     (190, "Barnaby and Cornelia unpacked {cue} expensive"), (191, "Desmond and Eloise sealed {cue} unused"),
@@ -145,15 +149,22 @@ verify_snapshot = run103.verify_snapshot
 
 
 class MismatchError(IncidentError):
-    """The reproduction on spent D differs from 103's committed joints: a code defect (design §8)."""
+    """The reproduction on spent D differs from 103's committed joints while the plain runs equal the archives: a code
+    defect (design §8)."""
+
+
+class EnvironmentMismatch(IncidentError):
+    """The fresh plain runs on D differ from the archives (their contrasts or T's head results): not a code defect; 104
+    stops for a review (design §8)."""
 
 
 def scientific_changes(paths: Sequence[str]) -> list[str]:
     return sorted(path for path in paths if path.startswith("src/") or path in (RUNNER_PATH, f"{EXP103}/run.py", "experiments/102-blind-read-discovery-transfer/run.py"))
 
 
-def module_digests(root: Path = CODE_ROOT) -> dict[str, str]:
-    return {path: rc.file_sha256(root / path) for path in MEASUREMENT_MODULES}
+def module_digests(paths: Sequence[str]) -> dict[str, str]:
+    """The sha256 of each of ``paths`` (the files 103's discovery record binds), from this checkout."""
+    return {path: rc.file_sha256(CODE_ROOT / path) for path in sorted(paths)}
 
 
 # ---------------------------------------------------------------------------
@@ -450,14 +461,20 @@ class Runner:
         out["human_check"] = self.committed(self.file103("human_check"), "103's human check")
         if self.production:
             recorded = out["discovery"]["code_sha256"]
-            differing = sorted(path for path, digest in module_digests().items() if recorded.get(path) != digest)
+            differing = sorted(path for path, digest in module_digests(list(recorded)).items() if recorded[path] != digest)
             if differing:
-                raise PhaseError(f"measurement modules differ from 103's discovery record: {differing}")
+                raise PhaseError(f"files 103's discovery record binds have changed: {differing}")
         return out
+
+    def code_binding(self, records: Mapping[str, Any]) -> dict[str, str]:
+        """The digests of every file 103's discovery record binds (design §8), as they are now."""
+        return module_digests(list(records["discovery"].get("code_sha256", {}))) if self.production else {}
 
     def reads(self, records: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
         """Each model's T, its D1 tables, its greedy path, its D per-frame recovery and 103's B-ATTN, from 103's records."""
         sources = {"p70": records["md2"]["models"]["p70"], "p160": records["md2"]["models"]["p160"], "p410": records["discovery"]["md2"]}
+        archives = {"p70": records["md2"]["archives"]["p70"], "p160": records["md2"]["archives"]["p160"],
+                    "p410": {"path": records["discovery"]["md2"]["measurements"]["file"], "sha256": records["discovery"]["md2"]["measurements"]["sha256"]}}
         out = {}
         for tag, outcome in sources.items():
             if outcome["chain"]["stop"] is not None:
@@ -466,7 +483,7 @@ class Runner:
             key = "+".join(canonical_heads(t))
             out[tag] = {"T": t, "attention": outcome["attention"], "singleton_d1": outcome["singleton_d1"], "dla": outcome["dla"],
                         "greedy": [list(point["set"]) for point in outcome.get("greedy_curve", [])], "per_frame_d": outcome["per_frame"][key],
-                        "b_attn": outcome["comparison_sets"]["baselines"].get("B-ATTN")}
+                        "b_attn": outcome["comparison_sets"]["baselines"].get("B-ATTN"), "archive": archives[tag]}
         return out
 
     # -- the frames and the guards ----------------------------------------------
@@ -578,6 +595,15 @@ class Runner:
             result: dict[str, list[str]] = {"authenticated": [], "unauthenticated": []}
             for name, keys in sorted(state.get("ledgers", {}).items()):
                 result["authenticated" if ledger_digest(keys) in digests else "unauthenticated"].append(name)
+            if label == "103":  # 103's contract ledger against contract-410m.json's raw prompts (design §3)
+                contract = Path(self.root) / EXP103 / "contract-410m.json"
+                if contract.exists() and self.tracked(contract) and self.clean(contract):
+                    raw = {tuple(int(token) for token in ids) for ids in _json(contract).get("raw_prompts", {}).values()}
+                    frames = {frame_id: frame_from_entry(entry) for frame_id, entry in state.get("raw_frames", {}).items()}
+                    for name in [name for name in result["unauthenticated"] if name.startswith("contract|")]:
+                        if rt.executed_sequences(state["ledgers"][name], frames, what=name) == raw:
+                            result["unauthenticated"].remove(name)
+                            result.setdefault("authenticated_by_raw_prompts", []).append(name)
             out[label] = result
         return out
 
@@ -620,7 +646,7 @@ class Runner:
         executed = self.g7_sequences(inputs)
         authentication = self.ledgers_authentication()
         plans = {tag: self.plan_for(tag, reads[tag]) for tag in MODEL_ORDER}
-        self.log(f"pins and 103's records verified; measurement modules equal 103's; candidates eligible {sum(s['eligible'] for s in statuses)}/"
+        self.log(f"pins and 103's records verified; every file 103's discovery binds is unchanged; candidates eligible {sum(s['eligible'] for s in statuses)}/"
                  f"{len(CANDIDATES)}; spares {sorted(spares)}; G7 {len(executed)} executed sequences; ledgers authenticated "
                  f"{ {k: len(v['authenticated']) for k, v in authentication.items()} }, unauthenticated { {k: v['unauthenticated'] for k, v in authentication.items()} }; "
                  f"distinct sets per model { {tag: len(plan_arms(plan)[0]) for tag, plan in plans.items()} }")
@@ -713,7 +739,7 @@ class Runner:
                             n_heads=config.n_heads, greedy=read["greedy"], b_attn=read["b_attn"])
 
     @staticmethod
-    def arm_specs(frame: pm.Frame, sets: Mapping[str, Sequence[str]]) -> list[tuple[str | None, str, md1.PatchSpec]]:
+    def arm_specs(frame: pm.Frame, sets: Mapping[str, Sequence[str]]) -> list[tuple[str | None, str, md1.PatchSpec]]:  # noqa: D417
         """A frame's runs: the plain ``one`` and ``two`` runs, then each distinct set's install (on ``one``) and block (on ``two``)
         of every head of the set at ``p_t`` (MD-1's tag grammar, detail ``C4-<key>``)."""
         out: list[tuple[str | None, str, md1.PatchSpec]] = []
@@ -730,25 +756,32 @@ class Runner:
         prompts = one_two_prompts(frame)
         return [cr.tagged_key(prompts[spec.prompt], spec.tag) for _, _, spec in cls.arm_specs(frame, sets)]
 
-    def measure(self, ex: Any, frames: Sequence[pm.Frame], sets: Mapping[str, Sequence[str]], config: rt.ModelConfig) -> dict[str, Any]:
+    def measure(self, ex: Any, frames: Sequence[pm.Frame], sets: Mapping[str, Sequence[str]], config: rt.ModelConfig, *,
+                keep: Sequence[str] = (), extra: Mapping[str, Mapping[str, Sequence[str]]] | None = None) -> dict[str, Any]:
         """103's measure (its ``measure_c3``): each frame's plain runs capture every head's result at ``p_t``; each set's
-        install and block run once; every run's contrast vector is kept."""
-        out: dict[str, Any] = {"contrasts": {}}
+        install and block run once; every run's contrast vector is kept. ``keep`` returns those heads' plain results, and
+        ``extra`` adds sets on some frames (the reproduction gate's checks and smoke test)."""
+        out: dict[str, Any] = {"contrasts": {}, "plain": {}}
         for frame in frames:
             prompts = one_two_prompts(frame)
             sites = [(md1.head_label(layer, head), frame.p_t) for layer in range(config.n_layers) for head in range(config.n_heads)]
             plain: dict[str, pm.PromptRun] = {}
             contrasts: dict[str, torch.Tensor] = {}
-            for key, direction, spec in self.arm_specs(frame, sets):
+            frame_sets = {**dict(sets), **dict((extra or {}).get(frame.frame_id, {}))}
+            for key, direction, spec in self.arm_specs(frame, frame_sets):
                 prompt = prompts[spec.prompt]
                 if key is None:
                     plain[spec.prompt] = ex.patch(prompt, spec, capture_sites=sites)
                     contrasts[spec.tag] = ex.contrasts(plain[spec.prompt])
                     continue
                 source = "two" if direction == md1.INSTALL else "ref"
-                replacements = {(label, frame.p_t): plain[source].slices[f"{label}@{frame.p_t}"].clone() for label in sets[key]}
+                replacements = {(label, frame.p_t): plain[source].slices[f"{label}@{frame.p_t}"].clone() for label in frame_sets[key]}
                 contrasts[spec.tag] = ex.contrasts(ex.patch(prompt, spec, replacements=replacements))
             out["contrasts"][frame.frame_id] = contrasts
+            if keep:
+                out["plain"][frame.frame_id] = {cue: {label: plain[cue].slices[f"{label}@{frame.p_t}"].clone() for label in keep} for cue in ("ref", "two")}
+        if not keep:
+            out.pop("plain")
         return out
 
     @staticmethod
@@ -771,6 +804,10 @@ class Runner:
 
     @one_at_a_time
     def reproduce(self, *, defect_review: str | None = None) -> int:
+        """Design §8: per model, T's install and block on the 36 spent D frames through ``measure``. (a) The plain contrasts
+        and (b) T's head results must equal the archives' bit for bit (else an environment mismatch: a stop for review);
+        (c) T's recovery must equal 103's committed joints within 1e-9 (else a code defect; a second ends 104). U-OUT's
+        install and block run on two frames (the smoke test)."""
         self.require_committed_code()
         state = self.load_state()
         self._recover(state)
@@ -782,19 +819,27 @@ class Runner:
         if attempts:
             if block.get("status") == "ended":
                 raise PhaseError("104 has ended: a second reproduction mismatch")
-            if block.get("status") == "passed" and defect_review is None:
-                raise PhaseError("the reproduction passed; a re-run needs a committed defect review")
             if defect_review is None:
-                raise PhaseError("a reproduction re-run names --defect-review")
+                raise PhaseError("a reproduction re-run names --defect-review (a committed review or decision, written after the last attempt)")
             self.require_review(defect_review, attempts[-1]["commit"])
-            if attempts[-1]["outcome"] != "interrupted":
+            if attempts[-1]["outcome"] in ("mismatch", "passed"):
                 changed = self.changed_paths(attempts[-1]["commit"])
                 if changed is None or not scientific_changes(changed):
-                    raise PhaseError("a reproduction re-run needs a committed fix since the last attempt")
+                    raise PhaseError("a reproduction re-run after a code mismatch or a pass needs a committed fix since that attempt")
         records = self.records_103()
         reads = self.reads(records)
         inputs = self.inputs()
         frames = list(inputs.d_frames)
+        for frame in frames:  # the same token sequences as 103's D prompts (design §8), before any run
+            ours, theirs = one_two_prompts(frame), inputs.d_prompts(frame)
+            for cue in ("ref", "two"):
+                if tuple(ours[cue].token_ids) != tuple(theirs[cue].token_ids):
+                    raise PhaseError(f"{frame.frame_id}: the {cue} prompt's tokens differ from D's")
+        for tag in MODEL_ORDER:
+            archive = reads[tag]["archive"]
+            path = Path(self.root) / archive["path"]
+            if not path.exists() or rc.file_sha256(path) != archive["sha256"]:
+                raise PhaseError(f"{tag}: the archive {archive['path']} is missing or is not the committed record's")
         forbidden = self.guarded()
         runtimes = {tag: self.check_runtime(inputs, self.setup.models[tag]) for tag in MODEL_ORDER}
         for tag in MODEL_ORDER:
@@ -803,47 +848,66 @@ class Runner:
         run_id = self._begin(state, "reproduce", {"attempt": attempt})
         provenance = self.provenance()
         results: dict[str, Any] = {}
+        plain_tags = {cue: md1.tag(md1.ROUND_PLAIN, "PLAIN", cue, md1.NO_DIRECTION) for cue in ("ref", "two")}
         try:
             for tag in MODEL_ORDER:
                 config = self.setup.models[tag]
+                archive = torch.load(Path(self.root) / reads[tag]["archive"]["path"], weights_only=False)
                 model = self.load(config)
                 nouns, scorable = self.nouns_for(model, inputs)
-                sets = {"S0": canonical_heads(reads[tag]["T"])}
-                keys = [key for frame in frames for key in self.arm_keys(frame, sets)]
+                t = canonical_heads(reads[tag]["T"])
+                sets = {"S0": t}
+                u_out = [label for label in md1.all_heads(config.n_layers, config.n_heads) if label not in t]
+                extra = {frame.frame_id: {"SMOKE": u_out} for frame in frames[:2]}
+                keys = [key for frame in frames for key in self.arm_keys(frame, {**sets, **extra.get(frame.frame_id, {})})]
                 ex = self.executor(state, f"reproduce|{tag}|a{attempt}", keys, model=model, config=config, forbidden=forbidden, nouns=nouns, scorable=scorable)
-                measured = self.measure(ex, frames, sets, config)
+                measured = self.measure(ex, frames, sets, config, keep=t, extra=extra)
                 accounting = ex.finish()
+                plain_equal = all(torch.equal(measured["contrasts"][f.frame_id][plain_tags[cue]], archive["contrasts"][f.frame_id][plain_tags[cue]])
+                                  for f in frames for cue in ("ref", "two"))
+                heads_equal = all(torch.equal(measured["plain"][f.frame_id][cue][label], archive["plain"][f.frame_id][cue]["slices"][f"{label}@{f.p_t}"])
+                                  for f in frames for cue in ("ref", "two") for label in t)
                 shares = self.recoveries(measured["contrasts"], sets)["shares"]
                 committed = reads[tag]["per_frame_d"]
                 differences = {f: abs(float(shares[f]["S0"]["rec"]) - float(committed[f])) for f in committed}
                 worst = max(differences.values())
-                results[tag] = {"T": sets["S0"], "max_difference": worst, "frames": len(differences), "accounting": accounting, "runtime": runtimes[tag]}
+                smoke = {f.frame_id: self.recoveries({f.frame_id: measured["contrasts"][f.frame_id]}, {"SMOKE": u_out})["shares"][f.frame_id]["SMOKE"]
+                         for f in frames[:2]}
+                results[tag] = {"T": t, "plain_contrasts_equal": plain_equal, "head_results_equal": heads_equal, "max_difference": worst,
+                                "frames": len(differences), "smoke_u_out": {"heads": len(u_out), "shares": smoke}, "accounting": accounting,
+                                "runtime": runtimes[tag], "archive": dict(reads[tag]["archive"])}
+                if not (plain_equal and heads_equal):
+                    raise EnvironmentMismatch(f"{tag}: the fresh plain runs on D differ from the archive (contrasts equal {plain_equal}, T's head results equal "
+                                              f"{heads_equal})")
                 if set(differences) != {frame.frame_id for frame in frames} or worst > MATCH_TOLERANCE:
                     raise MismatchError(f"{tag}: T's recovery on D differs from 103's committed joints by up to {worst:.3g}")
-                model = ex = None
+                model = ex = archive = measured = None
                 gc.collect()
         except BaseException as error:  # noqa: BLE001 - after a ledger, an incident
-            if not any(name.startswith(f"reproduce|") and name.endswith(f"|a{attempt}") for name in state["ledgers"]) and not isinstance(error, MismatchError):
+            ran = any(name.startswith("reproduce|") and name.endswith(f"|a{attempt}") for name in state["ledgers"])
+            if not ran and not isinstance(error, (MismatchError, EnvironmentMismatch)):
                 self._withdraw(state, "reproduce")
                 raise
-            outcome = "mismatch" if isinstance(error, MismatchError) else "interrupted" if isinstance(error, (KeyboardInterrupt, SystemExit)) else "incident"
+            outcome = ("mismatch" if isinstance(error, MismatchError) else "environment_mismatch" if isinstance(error, EnvironmentMismatch)
+                       else "interrupted" if isinstance(error, (KeyboardInterrupt, SystemExit)) else "incident")
             block = state["phases"]["reproduce"]
             block["attempts"] = attempts + [{"attempt": attempt, "commit": provenance["protocol_commit"], "outcome": outcome, "run": run_id,
-                                             "error": f"{type(error).__name__}: {error}", "results": results}]
+                                             "error": f"{type(error).__name__}: {error}", "results": normalized(results)}]
             mismatches = sum(1 for item in block["attempts"] if item["outcome"] == "mismatch")
-            block["status"] = "ended" if mismatches >= REPRODUCE_CAP else "incident"
+            block["status"] = "ended" if mismatches >= REPRODUCE_CAP else ("environment_mismatch" if outcome == "environment_mismatch" else "incident")
             block.pop("running", None)
             self.write_state(state)
-            self.log(f"INCIDENT (reproduce): {error}")
+            self.log(f"{'STOP FOR REVIEW' if outcome == 'environment_mismatch' else 'INCIDENT'} (reproduce): {error}")
             return 2
-        self.write_file("reproduction", {"kind": "the reproduction gate: T's joint recovery on spent D through 104's measure, against 103's committed joints",
+        self.write_file("reproduction", {"kind": "the reproduction gate: T's joint recovery on spent D through 104's measure (design §8)",
                                           "tolerance": MATCH_TOLERANCE, "models": results, "attempt": attempt, **provenance, "run": run_id})
         block = state["phases"]["reproduce"]
         block["attempts"] = attempts + [{"attempt": attempt, "commit": provenance["protocol_commit"], "outcome": "passed", "run": run_id}]
         block["status"] = "passed"
         block.pop("running", None)
         self.write_state(state)
-        self.log(f"the reproduction passed: max differences { {tag: r['max_difference'] for tag, r in results.items()} }; wrote {FILES['reproduction']}")
+        self.log(f"the reproduction passed: plain runs and T's head results equal the archives; max differences "
+                 f"{ {tag: r['max_difference'] for tag, r in results.items()} }; U-OUT's smoke test landed; wrote {FILES['reproduction']}")
         return 0
 
     # -- lock -------------------------------------------------------------------
@@ -877,10 +941,15 @@ class Runner:
         frames = [frame_from_entry(entry) for entry in confirmation["frames"]]
         self.check_c4(frames)
         models = self.lock_models(confirmation, records)
+        if self.production:
+            for tag, model in models.items():
+                for null in ("N-ALL", "N-CUE"):
+                    if pm.sha256_text(pm.canonical_json(model["plan"]["nulls"][null])) != NULL_DIGESTS[(tag, null)]:
+                        raise PhaseError(f"{tag}'s {null} sets are not the ones design §4 pins")
         payload = {"kind": "Experiment 104's preregistration lock",
                    "files": {"confirmation": rc.file_sha256(self.file("confirmation")), "reproduction": rc.file_sha256(self.file("reproduction"))},
                    "files_103": {name: rc.file_sha256(self.file103(name)) for name in ("md2", "discovery", "confirmation", "human_check")},
-                   "modules": module_digests(), "runner_sha256": rc.file_sha256(CODE_ROOT / RUNNER_PATH), "models": models,
+                   "modules": self.code_binding(records), "runner_sha256": rc.file_sha256(CODE_ROOT / RUNNER_PATH), "models": models,
                    "statistics": {"alpha": str(md2.ALPHA), "carries_median": md2.CARRIES_MEDIAN, "carries_frame": md2.CARRIES_FRAME,
                                   "carries_count": md2.CARRIES_COUNT, "share_median": md2.SHARE_MEDIAN, "margin": md2.MARGIN,
                                   "precondition": self.setup.precondition, "percentile": str(PERCENTILE), "n_all": N_ALL, "n_cue": N_CUE,
@@ -987,7 +1056,7 @@ class Runner:
         for name, digest in lock["files_103"].items():
             if rc.file_sha256(self.file103(name)) != digest:
                 raise PhaseError(f"103's {RECORDS_103[name]} is not the file the lock binds")
-        if lock["modules"] != module_digests() or lock["runner_sha256"] != rc.file_sha256(CODE_ROOT / RUNNER_PATH):
+        if lock["modules"] != self.code_binding(records) or lock["runner_sha256"] != rc.file_sha256(CODE_ROOT / RUNNER_PATH):
             raise PhaseError("the code differs from the lock's digests")
         if canonical(lock["models"]) != canonical(self.lock_models(confirmation, records)):
             raise PhaseError("the lock's models are not the ones its records give")
@@ -1091,6 +1160,7 @@ class Runner:
         out["specificity"] = family({"BEATS_RANDOM_HEADS": null_values["N-ALL"], "BEATS_CUE_ATTENDING_HEADS": null_values["N-CUE"],
                                      "BEATS_BEST_OTHER_HEADS": null_values["N-BEST"]})
         out["members"] = family({label: rec(f"MEMBER-{label}") for label in plan["members"]})
+        out["members_margin0"] = {label: sum(1 for f in frames if not weak[f] and t["rec"][f] - rec(f"MEMBER-{label}")[f] > 0) for label in plan["members"]}
         out["selection"] = family({name: rec(name) for name in plan["selection"] if not plan["selection_coincides"][name]})
         out["selection_coincides"] = dict(plan["selection_coincides"])
         return out
@@ -1118,8 +1188,8 @@ class Runner:
         return {"label": label, "carries": carries,
                 "nulls": {name: ("NOT_TESTED" if not tested else ("BEATS" if holm.get(name) else "NOT_BEATS"))
                           for name in ("BEATS_RANDOM_HEADS", "BEATS_CUE_ATTENDING_HEADS", "BEATS_BEST_OTHER_HEADS")},
-                "members": {label_h: ("NOT_TESTED" if not tested else ("NEEDED" if score["members"]["holm"].get(label_h) else "NOT_SHOWN_NEEDED"))
-                            for label_h in plan["members"]},
+                "members": ({label_h: ("NOT_TESTED" if not tested else ("NEEDED" if score["members"]["holm"].get(label_h) else "NOT_SHOWN_NEEDED"))
+                             for label_h in plan["members"]} if plan["members"] else "NONE"),
                 "selection": {name: ("COINCIDES" if plan["selection_coincides"][name] else
                                      ("NOT_TESTED" if not tested else ("BEATS" if score["selection"]["holm"].get(name) else "NOT_BEATS")))
                               for name in plan["selection"]}}
@@ -1136,6 +1206,10 @@ class Runner:
         for tag in ("p410", "p160"):
             if out[tag]["label"] not in ("NOT_EVALUABLE_INCIDENT", "CONFIRMATION_NOT_EVALUABLE"):
                 out[tag]["label"] += suffix
+                if suffix:  # the suffix qualifies the member outcomes and the selection verdict too (design §6)
+                    if isinstance(out[tag].get("members"), Mapping):
+                        out[tag]["members"] = {h: value + suffix for h, value in out[tag]["members"].items()}
+                    out[tag]["selection"] = {name: value + suffix for name, value in out[tag].get("selection", {}).items()}
         for tag, prefix in (("p160", "T160_"), ("p70", "T70_")):
             out[tag]["label"] = prefix + out[tag]["label"]
         return out
