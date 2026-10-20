@@ -463,3 +463,36 @@ The runner was not changed after this review: its one NOTE concerns the wording 
 - `stop_probe.py`
 - the compared versions: `run_43643eb.py`, `run_b710470.py`, `launch_43643eb.py`, `test_43643eb.py`
 - a `.log` for each script, `pytest.log`/`.time`, `validate.log`/`.time`, `status_before.txt`/`status_after.txt`
+
+## Review of the memory-floor diff (design revision 6, `12c1d62`; the diff committed as `8ff6b71`) (2026-10-20): GO (verbatim)
+
+The three files were committed exactly as reviewed (blobs `006a409`, `fe6bf00`, `712d0b9`). The NOTEs N1–N4 were applied
+to the design's text afterwards (§19, the header and §13); no code changed after the review.
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+**Verdict: GO.** The diff needs no changes. Before launching `reproduce`, commit all three files together in one commit and confirm `git status` is clean. The reviewed blobs are `006a409` (launcher), `fe6bf00` (run.py) and `712d0b9` (tests), the same as the diff's index lines. The runner refuses to run while `run.py` is uncommitted, because `run.py` is a scientific path. It does not check the launcher, so the launcher has to go into the same commit. Otherwise the run record's HEAD will not match its `launcher_sha256`.
+
+**Checks**
+1. **Scope.** `git diff --stat` shows 3 files, 9 insertions and 9 deletions. A word-level diff shows only the listed changes. In the launcher docstring, revision 5 becomes 6 and "3 GiB" becomes "2.25 GiB (revision 6; …"; the paragraph is re-wrapped but its content is otherwise the same. The other changes are `MEMORY_MIN_BYTES`, the refusal message, the `run.py` docstring, `DESIGN` (revision 6, commit `12c1d62`) and the test docstring. Nothing is staged or untracked, and `git diff --check` is clean.
+2. **Constant.** Evaluated from the source: 2,415,919,104, which is exactly 9·2²⁸ (no float rounding). `_preflight` (line 184) refuses when `available_bytes < MEMORY_MIN_BYTES`, so exactly 2.25 GiB passes, which matches "at least". The message reads "< 2.25 GiB". `DISK_MIN_BYTES = 10 * 1000 ** 3` is unchanged. The preflight still runs before the sentinel and the run folder are created, so a refusal uses nothing up. No test or other file refers to the floor.
+3. **`DESIGN`.** `run.py` uses it in three places:
+   - the definition (line 76);
+   - `provenance()` (line 684), which only records it;
+   - `DESIGN["path"]` (line 1261), read only on a `reproduce` re-run after an environment mismatch.
+   No check reads the revision or the commit. `report` prints the lock's revision as text. `frames-105.json` keeps revision 5 and `fcd3524` from the freeze, and nothing compares that with `DESIGN`: `frames_105()` and `require_frozen()` check commit status, the content digest and the state's sha256, which matches (`acc267ec…`). The test at line 801 builds its value from `run.DESIGN`. `12c1d62` is HEAD and contains the revision 6 title and §19. The test file has 31 tests, one of them run 6 times, so 36 tests, which matches "36 passed" (I did not run them).
+4. **Consistency.** §10 and the §19 table agree on 2.25 GiB (3 GiB before), purgeable pages and swap not counted, the 10 GB disk floor unchanged, and the run-record and logging behaviour. The code matches both: `discover` logs memory at every save. The addendum matches §19 on every point: 3 GiB was never reached, 1.26–1.8 GiB for about 13 h, 2.52 GiB after closing apps, the 2.25 GiB proposal, "okey go ahead", and the date 2026-10-20. 103's discovery took 72.5 min by its record (the design says 73), and neither 103's nor 104's launcher had a memory floor. I checked the quotes against the files only, not against the session.
+5. **`reproduce` now.**
+   - The state shows only `freeze` complete, no ledgers and no attempts. This is attempt 1, on spent data only.
+   - At review time, free + inactive + speculative memory was 2.33 GiB and about 21 GiB of disk was free, so the preflight would pass, but only just.
+   - After `reproduce`, any change to a scientific path blocks `discover` (`require_unchanged_since`). Do not change the runner again before `discover`.
+
+**Notes** (optional; none blocks `reproduce`, and they can wait for a later revision)
+- **N1.** §19 says the process needs "about 2 GB at its peak" and that 2.25 GiB "keeps a margin above … measured needs". That is an estimate: 103's and 104's run records contain no peak memory figure. The code also holds:
+  - `Weights.from_model`'s fp32 copies of W_E, W_U and the block-0 MLP (about 0.4 GiB on 410M);
+  - a temporary fp64 copy of W_U in `NounSet.build` (about 0.38 GiB).
+  The likely peak is therefore about 2.5–3 GB, which is above the floor rather than below it. The floor is a check at launch, not a reserved amount. The decision really rests on 103 and 104 completing on the same code path with no floor. The claim of "similar or worse memory pressure" cannot be checked from the records.
+- **N2.** §19 gives 104's confirm as 68 min. Its record says 67.0 min, and its integrity review says "about 67".
+- **N3.** §19 names "Chrome, Kap, Godot and every godot-ai MCP server". The addendum names Chrome, Kap, two `tail` processes and the godot-ai MCP servers, with no Godot app.
+- **N4.** The design header still says "The user made two choices". §13 still lists the memory thresholds as delegated, but the floor is now user-approved.
+- **N5.** Cosmetic: the `:.2f` format prints values between 2.245 and 2.25 GiB as "2.25 GiB < 2.25 GiB". The old 3 GiB message had the same quirk.

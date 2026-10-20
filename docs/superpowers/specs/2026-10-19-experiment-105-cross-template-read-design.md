@@ -1,10 +1,12 @@
 # Experiment 105: does the blindly found read survive a different sentence frame? (design, revision 6)
 
 - **Date:** 2026-10-19.
-- **Authorization:** `experiments/105-cross-template-read/evidence/authorization-2026-10-19.md`. The user made two
+- **Authorization:** `experiments/105-cross-template-read/evidence/authorization-2026-10-19.md`. The user made three
   choices:
   - "New template, blind";
-  - after the AI review of revision 1, "Prepositional frame".
+  - after the AI review of revision 1, "Prepositional frame";
+  - on 2026-10-20, the memory floor of revision 6 ("okey go ahead"), with an overnight delegation to take the reviewed,
+    recommended option at each decision.
 - **Predecessors:**
   - 103 found T₄₁₀ = {L07.H02, L07.H10, L17.H04} blind with MD-2 v1 (closed `56ae875`).
   - 104 tested it on fresh frames (closed `999c84f`). As a set it was specific against disjoint head sets. L07.H02 and
@@ -662,7 +664,7 @@ save of its measurements. If the launcher refuses, the user is asked to close he
 - the six prepositions and their balance;
 - the reuse of 104's 160M and 70M plans;
 - the reproduction gate's subsets;
-- the memory preflight's thresholds.
+- the memory preflight's thresholds (the floor of revision 6 approved by the user).
 
 ## 14. What the user was told before the check (the review's S5)
 
@@ -768,16 +770,21 @@ Every change lands before `reproduce`. None changes a measurement, a set, a test
 
 **Why.** The 3 GiB floor was never met on this 8 GB machine while the desktop app this session runs in was open.
 - The launcher's measure stayed between 1.26 and 1.8 GiB for about 13 hours (2026-10-19 to 10-20).
-- With Chrome, Kap, Godot and every godot-ai MCP server closed, it reached 2.52 GiB (2026-10-20). What remained was
-  the desktop app (about 1.1 GB) and macOS itself.
-- 410M's process needs about 2 GB at its peak: 405M parameters in fp32 (1.51 GiB) plus the libraries. macOS
+- With Chrome and Kap quit, two leftover `tail` processes and every godot-ai MCP server stopped, and Godot no longer
+  running, it reached 2.52 GiB (2026-10-20). What remained was the desktop app (about 1.1 GB) and macOS itself.
+- 410M's process needs roughly 2.5–3 GB at its peak (an estimate; no run record holds a measured peak): 405M parameters
+  in fp32 (1.51 GiB), `Weights.from_model`'s fp32 copies (about 0.4 GiB), a temporary fp64 copy of W_U in
+  `NounSet.build` (about 0.38 GiB) and the libraries. So the floor is a check at launch, not a reserved amount: macOS
   compresses and swaps other applications' idle pages to make room, and the disk had 22.7 GB free for swap.
-- 103's 410M discovery (73 minutes) and 104's confirm (68 minutes) completed on this machine without any memory floor,
-  under similar or worse memory pressure.
+- 103's 410M discovery (72.5 minutes by its record) and 104's confirm (67 minutes) completed on this machine on the same
+  code path with no memory floor at all. Their memory pressure was not recorded.
 
 **What it costs.** A lower floor raises the chance that a run slows under swapping, and slightly raises the chance of
-an incident in a once-only phase. 2.25 GiB keeps a margin above the process's measured needs. The user approved this
-choice (the authorization's third answer, 2026-10-20).
+an incident in a once-only phase. The decision rests on 103 and 104 having completed on this machine, not on a measured
+margin. The user approved this choice (the authorization's third answer, 2026-10-20).
+
+**Corrected after the AI review of the diff (before any run):** the peak estimate (it said "about 2 GB" and "measured
+needs"), 103's and 104's durations, and the list of what was closed; the header and §13 now name the third answer.
 
 **What does not change.** No measurement, set, test, threshold, guard or once-only rule. The launcher records the
 memory numbers in every run record as before, and `discover` logs memory and swap at every save.
