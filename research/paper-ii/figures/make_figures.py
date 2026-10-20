@@ -59,7 +59,7 @@ def figure_1() -> None:
                    label=entry["comparator_label"] if key in ("C3", "C4") else None)
         for xs, values in ((i - 0.18, t), (i + 0.18, c)):
             m = statistics.median(values)
-            ax.plot([xs - 0.13, xs + 0.13], [m, m], color=INK, linewidth=2, zorder=4, solid_capstyle="round")
+            ax.plot([xs - 0.13, xs + 0.13], [m, m], color=INK, linewidth=2, zorder=2, solid_capstyle="round")
         ax.text(i - 0.34, statistics.median(t), f"{statistics.median(t):.3f}", ha="right", va="center", color=INK, fontsize=8)
     ax.set_xticks(range(len(sets)), [label for _, label in sets])
     ax.set_ylabel("rec: share of the one→two shift\ncarried by the set (per frame)")
@@ -71,7 +71,7 @@ def figure_1() -> None:
     save(fig, "F1-read-across-sets")
 
 
-def figure_2() -> None:
+def figure_4() -> None:
     """Each read's recovery on a template-2 frame (C₂) against its paired template-1 frame (C₄)."""
     colors = {"p410": BLUE, "p160": ORANGE, "p70": AQUA}
     fig, axes = plt.subplots(1, 3, figsize=(7.6, 2.9), sharex=True, sharey=True)
@@ -84,7 +84,7 @@ def figure_2() -> None:
         diff = statistics.median([y - x for x, y in zip(xs, ys)])
         below = sum(1 for x, y in zip(xs, ys) if y < x)
         ax.set_title(entry["label"], fontsize=9)
-        ax.text(1.04, 0.62, f"median C₂ − C₄ = {diff:+.3f}\nC₂ lower in {below} of {len(xs)} pairs", ha="right", va="bottom", fontsize=7.5,
+        ax.text(1.04, 0.62, f"median C₂ − C₄ = {diff:+.3f}".replace("-", "−") + f"\nC₂ lower in {below} of {len(xs)} pairs", ha="right", va="bottom", fontsize=7.5,
                 color=INK)
         ax.set_xlim(0.6, 1.05)
         ax.set_ylim(0.6, 1.05)
@@ -97,7 +97,7 @@ def figure_2() -> None:
     save(fig, "F4-paired-frames")
 
 
-def figure_3() -> None:
+def figure_2() -> None:
     """The cue-position consumption profiles R_c(l) on the discovery frames, with the read's stage layers."""
     fig, (a, b) = plt.subplots(1, 2, figsize=(7.6, 3.0), gridspec_kw={"width_ratios": [2, 1.2]})
     p1, p2 = DATA["F2"]["410M on D (template 1)"], DATA["F2"]["410M on D₂ (template 2)"]
@@ -110,7 +110,7 @@ def figure_3() -> None:
     a.set_ylabel("R_c(l): share recovered by patching\nthe residual entering layer l at the cue")
     a.set_ylim(-0.05, 1.12)
     a.legend(frameon=False, fontsize=8, loc="lower left")
-    a.set_title("410M: two drops, on both templates", fontsize=9)
+    a.set_title("410M: two large drops, on both templates", fontsize=9)
     tidy(a)
     for name, color in (("160M on D", ORANGE), ("70M on D", AQUA)):
         entry = DATA["F2"][name]
@@ -119,12 +119,12 @@ def figure_3() -> None:
     b.set_xticks(range(0, 12, 2))
     b.set_ylim(-0.05, 1.12)
     b.legend(frameon=False, fontsize=8, loc="lower left")
-    b.set_title("160M steps, 70M one drop (D)", fontsize=9)
+    b.set_title("160M: four stages\n70M: L3 and a small L5 (on D)", fontsize=9)
     tidy(b)
     save(fig, "F2-consumption-profiles")
 
 
-def figure_4() -> None:
+def figure_3() -> None:
     """410M: the read and the read without each head, on C₄ (template 1) and C₂ (template 2)."""
     labels = list(DATA["F3"])
     fig, ax = plt.subplots(figsize=(6.4, 3.2))

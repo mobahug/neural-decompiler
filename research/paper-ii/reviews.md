@@ -288,3 +288,140 @@ The draft can be committed as v0 once the seven BLOCKERs below are fixed. All se
 9. Make the traces pass the mechanical check (S14).
 10. Audit the AI-use statement as was done for the first paper, including the reviewer role for 101 and whether ChatGPT held it.
 11. Obtain a human expert review before presenting the paper, and anonymize the manuscript for TMLR.
+
+## Review of draft v1 (`83606bc`, 2026-10-21): READY WITH CHANGES
+
+Applied in the commit that follows `83606bc`: B1, B2, S1–S4 and the NOTEs N1–N6 and N8–N13. N7 was applied in part: the
+three quotes now carry their citations directly after them, and the straight quotes and the checker's reading of Table 1
+as an overview table remain for a later pass. The figure data were unchanged by the fixes: `figure-data.json` was
+rebuilt byte for byte. The figures were redrawn with the corrected titles and the drawing details. Line numbers refer to
+v1 at `83606bc`.
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+**Scope.** I reviewed `research/paper-ii/draft-v1-2026-10-21.md`, `figures/` and `reviews.md` at `83606bc` on `c004-exp102-design`. I checked them against:
+- the ten source records named in `figures/README.md`;
+- the five final reports and 105's `report.md`;
+- the designs and the integrity reviews that the draft cites.
+
+How I worked:
+- I loaded no model and used `--no-optional-locks` for every git call.
+- I wrote nothing in the repository; the working tree is still clean.
+- All scratch work is in `/private/tmp/claude-501/-Users-gaborhorvath-ulenius-myprojects-neural-decompiler/1e9b7b17-f314-4497-8f93-aab17cd53f53/scratchpad/`. It holds my own extractor (`audit.py`), scratch copies of both figure scripts, and the project checker re-pinned at `83606bc`.
+
+## Verdict: READY WITH CHANGES
+
+v1 stands once B1 and B2 are fixed; S1–S4 should go in the same pass. Every fix is a text or caption change, and none needs new analysis.
+
+- **Figures.** All 780 plotted values equal the committed records exactly. I located each head set by its head list, not by the locks' names.
+  - `figure_data.py`, re-run in scratch, reproduces `figure-data.json` byte for byte.
+  - `make_figures.py`, re-run in scratch, reproduces all four PNGs pixel for pixel. The SVGs differ only in their timestamps and random marker ids.
+  - No value falls outside the axis limits.
+  - No panel needs a computation the records lack. No panel is rejected.
+- **Joins.** Each model has 35 pairs, built from `frames-105.json` `paired` → `confirmation-104.json` `number`.
+  - In every pair the adjective token ids and the cue ids are equal.
+  - The pair set, and every value to 3 decimals, equal `report.md`'s per-pair tables.
+  - C₂ 374 and C₄ 198 are the unpaired frames.
+- **Printed numbers.**
+  - 0.850, 0.858 and 0.822 equal `carries.median_rec`.
+  - F3's eight medians equal the records' `medians` blocks.
+  - −0.051, +0.035 and +0.035, and 26, 7 and 8 of 35, equal `report.md` and the 105 final report.
+- **v0's fixes.** B1–B7 are correctly applied. I checked each against its record: 105's stages and deltas, 103's five stages, frames 401 and 101, the 35/36 pairing, the cue shifts, the prepositions, the human-check method fields, 101 design §14 and the Appendix B lines.
+- **SHOULD spot-checks.** S2, S5, S6, S7, S9 and S11 match their records, with one nit (N12).
+
+## BLOCKER
+
+**B1. Table 1 leaves out misses that the records state.** This matters because the table is presented as having "the misses kept".
+- **What the records say:**
+  - 104's final report (`@999c84f:142–152`) says the N-ALL 2× bound "is missed at the median frame in 70M, and in individual frames in every model (10, 10 and 21 of 36 frames)".
+  - The same lines say N-CUE exceeds 2× in one 70M frame.
+  - They say T − L07.H02 measured 0.535, "above the predicted range" of 0.48–0.50.
+  - They say "All four N-BEST sets measured below their proxies".
+  - v1's own §8 (lines 398–399) says T₂'s median of 0.821 was below the predicted 0.85, and that 160M's and 70M's medians were above it.
+- **What Table 1 shows:**
+  - The 104 160M and 104 70M rows show "—", though 70M is the model whose median frame missed.
+  - The 104 410M row lists only the N-ALL miss.
+  - The 105 410M C₂ row omits T₂'s median.
+  - The 105 160M and 70M rows omit their medians.
+- **Replace lines 107–109 with:**
+  - `| 104 | 410M | C₄ | `READ_SET_SPECIFIC` | L07.H02 and L17.H04 `NEEDED`; L07.H10 `NOT_SHOWN_NEEDED`; B-DLA and B-TOP `NOT_BEATS` | N-ALL above its predicted 2× range in 10 of 36 frames; T − L07.H02 0.535, above the predicted 0.48–0.50; N-BEST below its proxies (all no force) |`
+  - `| 104 | 160M | C₄ | `T160_READ_SET_SPECIFIC` | all three `NEEDED`; selection `COINCIDES` | N-ALL above its predicted 2× range in 10 of 36 frames (no force) |`
+  - `| 104 | 70M | C₄ | `T70_READ_SET_SPECIFIC` | `NONE`; selection `COINCIDES` | N-ALL above its predicted 2× range at the median frame (2.3×) and in 21 of 36 frames; N-CUE above 2× in one frame (no force) |`
+- **Replace the final cells of lines 111–113 with:**
+  - 105 410M C₂: "a smaller effect (paired −0.051); T₂'s median 0.821 against the predicted ≈ 0.85; per-frame expectation failed (no force)"
+  - 105 160M: "median 0.895 against the predicted ≈ 0.85; per-frame expectation failed (no force)"
+  - 105 70M: "median 0.888 against the predicted ≈ 0.85 (no force)"
+- **For consistency (optional).** The same rule would add 103's H3 and H4 medians, which also came out above their predictions (`@56ae875:86–88`). Either add them, or state in the caption that only shortfalls are listed.
+- **Fix the traces:**
+  - `@999c84f:29–37, 142–146` → `@999c84f:29–37, 137–152`
+  - `@ad5e7b1:32–40, 52–62` → `@ad5e7b1:33–41, 52–62, 152–154, 160–174`. Line 41 holds 70M's label.
+
+**B2. Figure 2 misstates the stages and hides the last-layer stage of each model.**
+- **What the records say:**
+  - `md2-record.json@c49984d` gives 70M two stages: L3 (Δ 0.844) and L5 (Δ 0.133, L05.H07).
+  - 103 design `@56ae875:34` says: "70M has a second, small stage too (L5, Δ 0.133 …)".
+  - `figure-data.json` itself carries `"stages": [3, 5]`.
+- **Why the stages are hidden:** MD-2 sets R_c(n_layers) := 0 (103 design `@56ae875:126`; 102 design `@fcb11c5:134`). The curves end at the last layer, so each last-layer drop is never drawn. That hides 160M's L11 stage (0.148), which holds T₁₆₀'s L11.H00, although §5 lists it.
+- **Replace the caption at lines 263–266 with:** "**Figure 2. Where the cue position stops carrying the effect.** The cue-position profile R_c(l): the median share of the one→two shift recovered by patching the residual entering layer l at the cue position, on the discovery frames. Each curve ends at the model's last layer; MD-2 defines R_c(n_layers) := 0, so each last layer's drop is a stage the curves do not draw (410M L23, 0.060 on both templates; 160M L11, 0.148; 70M L5, 0.133). Left: 410M on D (template 1, 103) and on D₂ (template 2, 105), both with their two large drops at L7 and L17 (shaded) and smaller stages of 0.05–0.06 (L21–L23 on D; L15 and L23 on D₂). Right: 160M on D, with stages at L3, L7, L10 and L11 (MD-1 stopped), and 70M on D, with a large drop at L3 (0.844) and a small stage at L5 (0.133). Values from the committed discovery records (figures/README.md)."
+- **Change the panel titles in `make_figures.py` `figure_3()`:**
+  - `"410M: two drops, on both templates"` → `"410M: two large drops, on both templates"`
+  - `"160M steps, 70M one drop (D)"` → `"160M: four stages; 70M: L3 and a small L5 (D)"`
+
+## SHOULD
+
+**S1. The Figure 1 caption and the figures README say "each set's preregistered comparator", which is not accurate.**
+- 103's decisive family was R and B-1L. B-1L, the best single-layer triple, has median 0.475 and is not plotted.
+- C₄ had three nulls; only N-BEST is plotted.
+- **Replace the caption at lines 119–122 with:** "**Figure 1. The blind 410M read on three sets of fresh frames.** Per-frame `rec` of T₄₁₀ = {L07.H02, L07.H10, L17.H04} on C₃ (103) and C₄ (104), both template 1, and on C₂ (105), template 2, each beside one of its preregistered comparators: on C₃ the same-layer control R, which was one forced set (103's other decisive comparator, the best single-layer triple B-1L, median 0.475, is not shown); on C₄ and C₂ the best-ranked disjoint heads N-BEST (on C₄ the per-frame larger of two sets; on C₂ one set; C₄'s random and cue-attending nulls, medians 0.003 and 0.047, are not shown). Bars mark medians. Values from the committed confirmation records (figures/README.md)."
+- **In the README's F1 row,** replace "with each set's preregistered comparator: … or the best-ranked disjoint heads N-BEST (104, 105)" with: "with one preregistered comparator per set: the forced same-layer control R (103; B-1L not shown) or the best-ranked disjoint heads N-BEST (104, 105; N-ALL and N-CUE not shown)".
+
+**S2. The §8 trace at line 331 points to text that contradicts the sentence it supports.**
+- Design `@522a487:52–53` holds the pre-check florist example, which the human check flagged.
+- Design `@522a487:75` says C₂ "uses all 36 adjectives of 104's C₄".
+- **Replace the trace with:** `<!-- (docs/superpowers/specs/2026-10-19-experiment-105-cross-template-read-design.md@522a487:45–48, 57–61, 69–71, 635–640) --><!-- (experiments/105-cross-template-read/evidence/freeze-2026-10-19/integrity-review.md@d073751:47–55) --><!-- (experiments/105-cross-template-read/evidence/final-report-2026-10-21.md@ad5e7b1:29–31) -->`.
+- **Put each example's citation directly after its quote:** `…lovely”<!-- (experiments/105-cross-template-read/frames-105.json@d073751:1) -->` and `…lovely”<!-- (experiments/103-multi-stage-read-discovery/confirmation-103.json@56ae875:1) -->`.
+
+**S3. Contribution 2 (lines 77–78) claims more than the records support.**
+- "in every fresh frame" is too broad. T₄₁₀ faced random and cue-attending nulls only on C₄. On C₃ its controls were R and B-1L; on C₂ only N-BEST (`@ad5e7b1:194–195`).
+- **Replace with:** "As a set, the read beats random, cue-attending and best-ranked disjoint head sets in every frame of C₄".
+
+**S4. The Conclusion (lines 516–519) drops the weak-null qualifier.** It also says "(less for 410M)" about heads that are 410M's.
+- **Replace with:** "…and those heads kept most of that share when the sentence frame changed (a median 0.822 against 0.858; paired median −0.051): on a second frame they still carried most of the effect, beat the best-ranked disjoint heads (a weak null) in every frame, and the same two of them were each needed."
+
+## NOTE
+
+- **N1. The figure scripts' description of N-BEST is inaccurate.** The `figure_data.py` docstring and the README's "Note on F1" say a per-frame maximum is taken. The code takes no maximum; it reads the stored values. In 105 both rankings give one set.
+  - **Replace with:** "N-BEST's per-frame values are read as the records store them: 104's `null_values.N-BEST` is the per-frame larger of its two best-ranked sets; in 105 both of D₂'s rankings give one set, {L22.H11, L23.H11, L23.H13} (`x.n_best`)."
+- **N2. The README's list of printed medians is incomplete.** Append: "; and F3's 0.86/0.82, 0.53/0.53, 0.76/0.69 and 0.34/0.32 (C₄/C₂), equal to the `medians` blocks of 104's and 105's `confirm-result.json`."
+- **N3. The script names are crossed.** In `figure_data.py`, the variable `f2` holds F4's data and `f4` holds F3's. In `make_figures.py`, `figure_2()` draws F4, `figure_3()` draws F2 and `figure_4()` draws F3. Rename them to match.
+- **N4. Two drawing details.**
+  - F1: C₃'s 36 R diamonds, all within ±0.006 of 0, are hidden under the median bar. Draw the bar below the points (a lower zorder).
+  - F4 prints "-0.051" with a hyphen. Use "−".
+- **N5. Table 1 details.**
+  - 101: "head-only share about 0.89" → "head-only shares 0.894 (installation) and 0.882 (removal)".
+  - 103 160M and 70M: add "B-DLA and B-TOP `COINCIDES` (no force)", matching the 104–105 rows.
+- **N6. The §9 Localization trace is incomplete.** Add `experiments/104-read-specificity-controls/evidence/final-report-2026-10-19.md@999c84f:124–127` and `report.md@ad5e7b1:99`. Line 99 is X:U-OUT, 381 heads, 0.277; line 92's 0.277 is T₂'s U-OUT over 380 heads.
+- **N7. The project checker reports 34 failures on v1.** I re-pinned a scratch copy at `83606bc`. All 68 citation groups and 25 labels resolve. The failures:
+  - 20 arise because Table 1 is parsed as an overview table, whose labels the checker expects in the experiments' READMEs.
+  - 11 are straight-quoted strings.
+  - 3 are quotes without a citation directly after them: the two example frames, and “partly predictable from C₄”, whose citation follows the sentence.
+- **N8. The header overstates what v1 adds.**
+  - Lines 3–5 → "It is [draft v0](…) with item 3 of v0's review's v1 list (Table 1) and three of item 6's four figures plus a figure of the members, all drawn only from committed records; the protocol and data timeline and the rest of that list are still to do."
+  - Lines 10–11 → "v0's AI review and its list for v1 are in reviews.md; v1's own AI review is pending."
+- **N9.** The body text never cites Table 1 or Figures 1–4. Add in-text references.
+- **N10. The AI-use statement does not cover the figures.** Change "drafted the reports and this manuscript" to "drafted the reports and this manuscript, and wrote and ran the scripts that draw its figures from the committed records".
+- **N11. §2 says the models "run deterministically".** The records show `deterministic_algorithms: false`; the bit-for-bit reproduction gates are what establish reproducibility. Replace with "run on CPU in float32 with four threads; reruns reproduced archived values bit for bit (the reproduction gates)", traced to the 102 design `@fcb11c5:87–89`.
+- **N12. One detail of MD-2's rule is missing (line 247).** Change "fills each stage to its top 3 candidates" to "fills each stage to its top 3 candidates with a positive single-head recovery" (`@56ae875:144–146`).
+- **N13. "The Heads That Carry" in the title suggests a complete set.** The read is "neither complete nor unique" (`@999c84f:214–215`). Consider "Finding, Blind, Heads That Carry Most of a Number Cue's Effect: …".
+
+## Figure-data audit
+
+| panel | status | evidence |
+|---|---|---|
+| F1 (C₃, C₄, C₂) | VERIFIED | All 216 values match the records. **C₃:** 103 `per_frame.T.rec`, and `random_rec`, which equals R0…R9 (the ten sets are identical). **C₄:** 104 `per_set.S0.rec`, and `null_values.N-BEST`, which I recomputed as the per-frame maximum of S151 and S152 (it matches). **C₂:** 105 `per_set.S154.rec`, and `x.n_best`, which equals S170. Printed medians equal `carries.median_rec`. Caption: S1. |
+| F2 left (410M on D and D₂) | VERIFIED | 48 values equal `md2.profiles.r_c` in `discovery-410m.json@759d4ef` and `discovery-105.json@1a9a11a`. The shading at L7 and L17 matches T's stage layers in both records. Caption: B2. |
+| F2 right (160M and 70M on D) | VERIFIED (data) | 18 values equal `md2-record.json@c49984d` `models.{p160,p70}.profiles.r_c`. The record's stages are [3, 7, 11, 10] and [3, 5], which the caption and title contradict (B2). |
+| F3 (members) | VERIFIED | 288 values match. Sets located by their heads: 104 S0, S153, S154, S155; 105 S154, S171, S161, S172. The eight printed medians equal the `medians` blocks. Removing L07.H10 lowers `rec` in 36 of 36 frames on both C₄ and C₂, so the caption holds. |
+| F4 410M | VERIFIED | 35 pairs joined by `paired` → `number`. Adjective and cue ids are equal in each pair, and every value equals `report.md`'s per-pair table to 3 decimals. Median difference −0.0511; lower in 26 of 35. |
+| F4 160M | VERIFIED | Same join and checks. Median difference +0.0347; lower in 7 of 35. |
+| F4 70M | VERIFIED | Same join and checks. Median difference +0.0350; lower in 8 of 35. |

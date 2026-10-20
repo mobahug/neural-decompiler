@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Extract every value the paper II figures plot from committed records only (``git show <commit>:<path>``).
 
-Each value set records its source (path, commit, key path). No value is computed beyond selecting, joining by the
-records' own frame pairing, and taking the per-frame maximum that the records define (N-BEST = the larger of the two
-best-ranked sets, as 104's and 105's scores define it). Run from the repository root:
+Each value set records its source (path, commit, key path). No value is computed beyond selecting and joining by the
+records' own frame pairing. N-BEST's per-frame values are read as the records store them: 104's `null_values.N-BEST` is
+the per-frame larger of its two best-ranked sets; in 105 both of D₂'s rankings give one set, {L22.H11, L23.H11, L23.H13}
+(`x.n_best`). Run from the repository root:
 
     .venv/bin/python research/paper-ii/figures/figure_data.py
 
@@ -71,16 +72,16 @@ def main() -> None:
     # F4: the paired comparison, C₂ against C₄, joined by frames-105.json's `paired` numbers and confirmation-104.json.
     number_to_c4 = {int(e["number"]): e["frame_id"] for e in rec["confirmation_104"]["frames"]}
     pairs = [(e["frame_id"], number_to_c4[int(e["paired"])], int(e["number"]), int(e["paired"])) for e in rec["frames_105"]["c2"] if e.get("paired") is not None]
-    f2 = {}
+    f4 = {}
     for tag, label in (("p410", "410M: T₄₁₀"), ("p160", "160M: T₁₆₀"), ("p70", "70M: T₇₀")):
         k5 = rec["lock_105"]["models"][tag]["names"]["X:T" if tag == "p410" else "T"]
         k4 = rec["lock_104"]["models"][tag]["names"]["T"]
         c2 = rec["confirm_105"]["results"][tag]["score"]["per_set"][k5]["rec"]
         c4 = rec["confirm_104"]["results"][tag]["score"]["per_set"][k4]["rec"]
-        f2[tag] = {"label": label, "points": [{"c2_frame": a, "c4_frame": b, "c2_row": n, "c4_number": m, "c2": c2[a], "c4": c4[b]} for a, b, n, m in pairs],
+        f4[tag] = {"label": label, "points": [{"c2_frame": a, "c4_frame": b, "c2_row": n, "c4_number": m, "c2": c2[a], "c4": c4[b]} for a, b, n, m in pairs],
                    "provenance": [provenance("confirm_105", f"results.{tag}.score.per_set.{k5}.rec"), provenance("confirm_104", f"results.{tag}.score.per_set.{k4}.rec"),
                                   provenance("frames_105", "c2[].paired"), provenance("confirmation_104", "frames[].number")]}
-    data["F4"] = f2
+    data["F4"] = f4
 
     # F2: the cue-position consumption profiles R_c(l) and the stages each discovery formed.
     def profile(md2: dict[str, Any]) -> list[float]:
@@ -101,13 +102,13 @@ def main() -> None:
 
     # F3: 410M's members: T and T − {h} on C₄ (104) and C₂ (105), per frame.
     n104, n105 = rec["lock_104"]["models"]["p410"]["names"], rec["lock_105"]["models"]["p410"]["names"]
-    f4 = {}
+    f3 = {}
     for name4, name5, label in (("T", "X:T", "T₄₁₀"), ("MEMBER-L07.H02", "X:MEMBER-L07.H02", "T₄₁₀ − L07.H02"),
                                 ("MEMBER-L07.H10", "X:MEMBER-L07.H10", "T₄₁₀ − L07.H10"), ("MEMBER-L17.H04", "X:MEMBER-L17.H04", "T₄₁₀ − L17.H04")):
-        f4[label] = {"C4": s104["per_set"][n104[name4]]["rec"], "C2": s105["per_set"][n105[name5]]["rec"],
+        f3[label] = {"C4": s104["per_set"][n104[name4]]["rec"], "C2": s105["per_set"][n105[name5]]["rec"],
                      "provenance": [provenance("confirm_104", f"results.p410.score.per_set.{n104[name4]}.rec"),
                                     provenance("confirm_105", f"results.p410.score.per_set.{n105[name5]}.rec")]}
-    data["F3"] = f4
+    data["F3"] = f3
     OUT.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)}")
 
