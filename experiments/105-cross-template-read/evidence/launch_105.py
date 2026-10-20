@@ -1,4 +1,4 @@
-"""Guarded launcher for Experiment 105's phases (design revision 5 §10–§11; adapted from 104's ``launch_104.py``).
+"""Guarded launcher for Experiment 105's phases (design revision 6 §10–§11; adapted from 104's ``launch_104.py``).
 
 The runner holds the phase rules, the ledgers, exact-once accounting, the guards, the digests, the run lock and the
 recovery. This launcher adds:
@@ -12,9 +12,9 @@ recovery. This launcher adds:
 - **A model allow-list per phase:** the freeze, the lock and `report` load none; `reproduce` loads 70M and 410M,
   `discover` 410M alone, and `confirm` 70M, 160M and 410M, at their pinned revisions.
 - **A memory and disk preflight** before `reproduce`, `discover` and `confirm` (design §10): macOS's free, inactive and
-  speculative pages must add up to at least 3 GiB (purgeable pages overlap the other counts and are recorded only; free swap
-  is not counted: macOS grows swap on demand), and at least 10 GB of disk must be free; the numbers and
-  `kern.memorystatus_level` go into the run record.
+  speculative pages must add up to at least 2.25 GiB (revision 6; purgeable pages overlap the other counts and are
+  recorded only; free swap is not counted: macOS grows swap on demand), and at least 10 GB of disk must be free; the
+  numbers and `kern.memorystatus_level` go into the run record.
 - **A sentinel per (model phase or freeze, HEAD),** created with `O_EXCL` before the runner is imported.
 - **A run record** (`run-<phase>-<utc>.json` in the evidence folder): the phase, its arguments, HEAD, the sha256 of this
   launcher and `run.py`, the versions, the start and end, the exit code, the model loads and every allowed write.
@@ -48,7 +48,7 @@ OUTPUTS = ROOT / "outputs/experiment-105"
 RECORD_PATTERNS = ("frames-105.json", "reproduction.json", "discovery-105.json", "preregistration-lock.json", "preregistration.md", "confirm-result.json",
                    "report.md")
 MODEL_PHASES = ("reproduce", "discover", "confirm")
-MEMORY_MIN_BYTES = 3 * 1024 ** 3
+MEMORY_MIN_BYTES = int(2.25 * 1024 ** 3)  # design revision 6 §10 (3 GiB before)
 DISK_MIN_BYTES = 10 * 1000 ** 3
 # The models each phase may load, by tag; the ids and revisions come from the runner's pinned configurations once the
 # hook is installed (102's first launch with hand-written ids refused the pinned 160M, fail-closed).
@@ -182,7 +182,7 @@ def _preflight(phase: str) -> dict[str, Any] | None:
     numbers = memory_and_disk()
     problems = []
     if numbers["available_bytes"] < MEMORY_MIN_BYTES:
-        problems.append(f"free, inactive and speculative memory {numbers['available_bytes'] / 1024 ** 3:.2f} GiB < 3 GiB: close heavy "
+        problems.append(f"free, inactive and speculative memory {numbers['available_bytes'] / 1024 ** 3:.2f} GiB < 2.25 GiB: close heavy "
                         "applications first")
     if numbers["disk_free_bytes"] < DISK_MIN_BYTES:
         problems.append(f"free disk {numbers['disk_free_bytes'] / 1000 ** 3:.1f} GB < 10 GB")

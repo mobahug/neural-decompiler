@@ -1,4 +1,4 @@
-"""Experiment 105's runner (design revision 5), tier B: the strict adapter and the pure parts, and, on TinyPlural worlds
+"""Experiment 105's runner (design revision 6), tier B: the strict adapter and the pure parts, and, on TinyPlural worlds
 (103's fakes, with fake 102/103/104 records made by MD-2's own round code and 104's plans), every phase's state machine:
 the reproduction gate (a, b, e), the blind discovery through the adapter (the review's S2c rehearsal), the lock, the
 one-shot confirm, its recovery and the report's G0."""

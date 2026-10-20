@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Experiment 105 through isolated phases (design revision 5:
+"""Run Experiment 105 through isolated phases (design revision 6:
 ``docs/superpowers/specs/2026-10-19-experiment-105-cross-template-read-design.md``).
 
 - **``validate``** checks the pins, 103's and 104's committed records and their digests, the code binding (every file
@@ -73,7 +73,7 @@ from neural_decompiler.provenance import collect_versions  # noqa: E402
 
 PhaseError = rt.PhaseError
 IncidentError = rt.IncidentError
-DESIGN = {"path": "docs/superpowers/specs/2026-10-19-experiment-105-cross-template-read-design.md", "revision": 5, "commit": "fcd3524"}
+DESIGN = {"path": "docs/superpowers/specs/2026-10-19-experiment-105-cross-template-read-design.md", "revision": 6, "commit": "12c1d62"}
 SCOPE = ("105 v1; MD-2 v1 (frozen) blind on Pythia-410M-deduped over a second sentence frame (a prepositional object); 103's reads "
          "(T410, T160, T70) across frames; the cue directly before the adjective (held fixed by the frozen code); coordinated one/two "
          "noun-number agreement; joint head-output patching at the target position; invariance of the localization to the sentence "
