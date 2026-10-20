@@ -37,3 +37,24 @@ change than the subject alone. I'd rewrite the sentences (keeping the paired adj
 your check."
 
 The other options were "Keep the current frame" and "Stop 105 here".
+
+## A third answer (2026-10-20, the memory floor) and the overnight delegation
+
+The launcher's memory floor (3 GiB of free, inactive and speculative pages; design §10) was never met: the measure
+stayed between 1.26 and 1.8 GiB for about 13 hours. At the user's request the assistant quit Chrome and Kap, stopped
+two leftover `tail` processes from earlier sessions, and stopped every godot-ai MCP server (the user: "you can stop mcp
+servers, i can restart them just name which project you stop"). Free memory then reached 2.52 GiB. The assistant
+proposed, verbatim: "My proposal: lower the floor from 3 GiB to **2.25 GiB**. The 410M run needs about 2 GB at peak:
+1.5 GiB of weights plus the libraries. That means a design revision 6 (§10), a one-line launcher change, a quick AI
+review and a commit, about 15 minutes. Then `reproduce` starts." and asked "Shall I do that, or would you rather keep
+3 GiB and wait?"
+
+The user answered, verbatim: **"okey go ahead"**.
+
+The user then set the session goal, verbatim: **"do it work all night until its done , i go to sleep so if there is a
+decision to make check carefully and review choose recommended one and lets have a break through to finish finally
+this project to have something paper to show up"**.
+
+So 105's remaining phases run overnight as before. At each decision the assistant checks carefully, gets an independent
+AI review, and takes the recommended option, recording each decision. The standing rules still hold: no push; no
+claim registered or upgraded; every committed record reviewed first.

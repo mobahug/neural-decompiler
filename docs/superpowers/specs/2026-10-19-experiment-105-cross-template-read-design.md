@@ -1,4 +1,4 @@
-# Experiment 105: does the blindly found read survive a different sentence frame? (design, revision 5)
+# Experiment 105: does the blindly found read survive a different sentence frame? (design, revision 6)
 
 - **Date:** 2026-10-19.
 - **Authorization:** `experiments/105-cross-template-read/evidence/authorization-2026-10-19.md`. The user made two
@@ -12,7 +12,7 @@
 - **Reviews.** Every review of this design is an AI review unless a human is named. The review of revision 1 and the
   re-check of revision 2 are verbatim in `2026-10-19-experiment-105-design-reviews.md`. The review of revision 3 with its
   implementation (`151a7a2`) and the re-check of revision 4 with its implementation (`43643eb`) are verbatim in
-  `2026-10-19-experiment-105-implementation-reviews.md`. §15–§18 list what changed.
+  `2026-10-19-experiment-105-implementation-reviews.md`. §15–§19 list what changed.
 
 ## 1. Why 105
 
@@ -597,8 +597,8 @@ The final report states Q4 and Q5, and what remains open.
 - no runner change runs before it is reviewed (104's process lesson).
 
 **Memory (the re-check's SF).** Before `reproduce`, `discover` and `confirm`, the launcher refuses unless both hold:
-- macOS's free, inactive and speculative pages add up to at least 3 GiB. Purgeable pages overlap these counts, so
-  they are recorded and not counted (revision 4). Free swap is not counted: macOS
+- macOS's free, inactive and speculative pages add up to at least 2.25 GiB (revision 6; 3 GiB before). Purgeable
+  pages overlap these counts, so they are recorded and not counted (revision 4). Free swap is not counted: macOS
   grows swap on demand, so the swap left in its files bounds nothing;
 - at least 10 GB of disk is free, since dynamic swap grows into it.
 
@@ -759,6 +759,28 @@ Every change lands before `reproduce`. None changes a measurement, a set, a test
 | E | NOT_TESTED's reading names the incident case |
 | F | the launcher's docstring |
 | G | tests of a stopped discovery through `lock`, `confirm` and `report`, and of gate (e)'s mapping of both 103 messages |
+
+## 19. Changes in revision 6 (2026-10-20: the memory floor, with the user's approval)
+
+| what | change |
+|---|---|
+| §10's memory floor | 2.25 GiB of free, inactive and speculative pages, instead of 3 GiB. The disk floor (10 GB) is unchanged. |
+
+**Why.** The 3 GiB floor was never met on this 8 GB machine while the desktop app this session runs in was open.
+- The launcher's measure stayed between 1.26 and 1.8 GiB for about 13 hours (2026-10-19 to 10-20).
+- With Chrome, Kap, Godot and every godot-ai MCP server closed, it reached 2.52 GiB (2026-10-20). What remained was
+  the desktop app (about 1.1 GB) and macOS itself.
+- 410M's process needs about 2 GB at its peak: 405M parameters in fp32 (1.51 GiB) plus the libraries. macOS
+  compresses and swaps other applications' idle pages to make room, and the disk had 22.7 GB free for swap.
+- 103's 410M discovery (73 minutes) and 104's confirm (68 minutes) completed on this machine without any memory floor,
+  under similar or worse memory pressure.
+
+**What it costs.** A lower floor raises the chance that a run slows under swapping, and slightly raises the chance of
+an incident in a once-only phase. 2.25 GiB keeps a margin above the process's measured needs. The user approved this
+choice (the authorization's third answer, 2026-10-20).
+
+**What does not change.** No measurement, set, test, threshold, guard or once-only rule. The launcher records the
+memory numbers in every run record as before, and `discover` logs memory and swap at every save.
 
 ## Appendix: the 84 candidates
 
