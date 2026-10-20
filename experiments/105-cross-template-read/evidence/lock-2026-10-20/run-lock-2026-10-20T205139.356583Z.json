@@ -1,0 +1,70 @@
+{
+ "experiment": "105",
+ "kind": "a guarded phase launch",
+ "phase": "lock",
+ "argv": [
+  "lock"
+ ],
+ "head": "1a9a11a779d04764244f346525dd74378657dce9",
+ "started": "2026-10-20T20:51:39.356583Z",
+ "launcher_sha256": "28eeed741f288e03fa81aab2e7c4d226038e4d7f032ccd91a79bca2f949a2019",
+ "run_py_sha256": "a713796be1309683f037bdddde72e0b7ac67d59e217c3370a1ff4baa833958e8",
+ "run_104_sha256": "d203b15014c6aa4cfd8a73e18c13004e15227ee06412d836c9dccef9dc87c64d",
+ "run_103_sha256": "83df4d78e1f41edffc00eb600c810d96903691ac697e5e145a2a5b7431cc20d9",
+ "preflight": null,
+ "python": "3.12.13",
+ "torch": "2.14.0",
+ "torch_num_threads": 4,
+ "allowed_models": {},
+ "finished": "2026-10-20T20:51:58.888420Z",
+ "exit_code": 0,
+ "model_loads": [],
+ "allowed_writes": [
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-105/.run.lock"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/105-cross-template-read/.preregistration-lock.json.w4h4pap_.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/105-cross-template-read/.preregistration-lock.json.w4h4pap_.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/105-cross-template-read/preregistration-lock.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/105-cross-template-read/.preregistration.md.1kfrsv18.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/105-cross-template-read/.preregistration.md.1kfrsv18.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/105-cross-template-read/preregistration.md"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-105/.results.json.xl2ri035.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-105/.results.json.xl2ri035.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-105/results.json"
+   ]
+  ]
+ ],
+ "refused": []
+}
