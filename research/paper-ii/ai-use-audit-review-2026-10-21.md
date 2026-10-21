@@ -372,3 +372,232 @@ None.
   - Each of §7's fourteen items has a question.
 - **Unchanged parts still hold.** 132 commits, 130 of them with the trailer; the 16 answers, 12 of them marked; the four check tallies; the five locks committed before their confirmations; the statement identical at both pins.
 - **Privacy.** No e-mail address or personal path appears. The git user name appears twice (lines 81 and 132), as §1's conventions now say.
+
+# Final check of research/paper-ii/ai-use-audit-2026-10-21.md, revision 3, and of draft v3's statement and method text
+
+The final read-only check of the audit's revision 3 (its step 2), and in part of the draft that took text from it (step 4), kept as returned. Revision 4 of the audit applies its findings on the audit (see the audit's *Review*, *Revision 4*); its findings on the draft were applied to draft v3 in the same commit series.
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+**Scope.** This is the audit's step 2 (`ai-use-audit-2026-10-21.md@091d537:673`) and, in part, its step 4 (`:678`). It covers:
+- **The audit, revision 3.** It has 837 lines. It entered the repository whole in `091d537`, whose parent is `b7a5ebc`, and it is unchanged at HEAD `7dfc213` on `c004-exp102-design`. I checked it against the record and against the re-check of revision 2 (`ai-use-audit-review-2026-10-21.md@091d537:226–374`).
+- **Draft v3 at `bf5091d`,** unchanged at HEAD: its statement on AI tools (lines 47–71), §3 (240–288) and Appendix B (861–887).
+
+Line numbers below are the files' own.
+
+What I did:
+- I read the audit in full and checked each of the re-check's findings in the text itself, not in its *Review* section.
+- Revision 2 was never committed, so I located revision 3's changes from its *Review* section and from the counts. By my count it has 223 path@commit references and 21 message citations (14 commits); the re-check counted 217 and 19 (13). I opened every changed or added citation and the commits behind them.
+- I re-derived the timing facts that the new text rests on.
+- I tested item 6's list of exceptions for completeness against every review file in the evidence of 101–105, and against the last design and implementation revision of each of 102–105.
+- I matched each of §8's 19 brackets against §9.
+- I compared the draft's statement with §8 sentence by sentence, and its §3 and Appendix B with item 6, opening all 33 hidden traces in those parts.
+- I read the search record and its verification as committed in `58b3417`.
+- I ran the project checker on the audit and the paper II checker on the draft.
+
+Every git call used `--no-optional-locks`, and no model was loaded. Nothing was written in the repository: the one scratch script is in the scratchpad's `audit-final/`, and the paper II checker ran with `-B`.
+
+Not read:
+- `outputs/`;
+- any session transcript;
+- the uncommitted files that other work created while this check ran: `research/paper-ii/author-answers-2026-10-21.md`, `research/paper-ii/expert-review-packet-2026-10-21.md`, and the changes under `research/paper-ii/tmlr-build/`.
+
+So the author's answers (step 1) are not considered. Independence is limited: this check ran as a subagent of the same Claude Code session as the drafter and both earlier reviews.
+
+## Verdict: PASS WITH NOTES
+
+**The audit.**
+- Revision 3 resolves every finding of the re-check (S1–S3, N1–N6) in its text.
+- Every citation it adds holds at its lines, it adds no quotation, and the checker passes.
+- §8 does not turn any decision that the record gives to the project's reviewer or to the assistant into the authors'.
+- Every bracket labelled with a question names a question of §9 that asks for what the bracket waits for.
+- One sentence of §8 that depends on the author still stands outside any bracket: the authors' declaration of responsibility (S1).
+
+**Draft v3.** Its statement takes §8's text faithfully, and every bracket of §8 is now a pending marker. The exception is the search clause: the committed records now meet its condition, so it is no longer bracketed. §3 and Appendix B carry every exception that the audit's step 3 names. No unmarked sentence there claims an act, check or decision that the audit shows the record does not support, with two qualifications:
+- §3's "Two committed records had no recorded review" is broader than the record (S3).
+- Several unmarked sentences give *the authors* the user's acts. The audit makes those wait for question 11, and the statement itself marks that part pending (S2).
+
+The notes concern wording, bracket labels, traces and one timing detail in Appendix B (N8).
+
+## Findings
+
+### BLOCKER
+
+None.
+
+### SHOULD
+
+**S1. Audit §8, lines 608–609: the authors' declaration of responsibility is outside any bracket.**
+- **The audit says:** "No human expert has reviewed the work. The authors take full responsibility for the manuscript."
+- **The record:**
+  - No record gives this declaration to the user.
+  - §8's rule covers only acts that the records give to the user: "Every sentence that gives an act to the authors gives them what the records give to *the user*, and so also waits for question 11." (583–584).
+  - Question 12 asks "do you adopt the replacement in §8, with the variant that fits, as yours?" (718–719), but no bracket in §8 names question 12.
+  - Draft v3 already marks the sentence pending (draft-v3:70–71), after its review's S4 (`research/paper-ii/reviews.md@bf5091d:720–731`).
+- **Fix:**
+  - Lines 608–609 → "No human expert has reviewed the work. [question 12: The authors take full responsibility for the manuscript.]".
+  - At the end of §8's introduction (line 585), add "The statement as a whole waits for question 12."
+
+**S2. Draft v3, lines 51, 249, 251–252 and 885–886: the user's recorded acts are given to *the authors* without a pending mark, though the statement marks the same part pending.**
+- **The draft says:**
+  - "the options put to the authors" (51);
+  - "The authors authorized 102–105 and decided the options put to them" (249);
+  - "with the authors' keep-or-flag decisions (the human linguistic check): in each of 102–105 the authors flagged exactly the rows the assistant offered as flags" (251–252);
+  - "revision 6 lowered the launcher's memory floor from 3 to 2.25 GiB with the authors' approval" (885–886).
+- **The same draft elsewhere:**
+  - The statement marks this part "[pending: the authors' part: their priority, authorizations, choices among the options offered, human linguistic checks and commits, and Experiment 101's reviewer.]" (68–69).
+  - Appendix B's 101 entry keeps the records' term: "by the records' account, the user committed the lock and the stage-1 files" (864).
+- **The record:**
+  - Each of these acts is the user's: 102's authorization (`experiments/102-blind-read-discovery-transfer/evidence/authorization-2026-10-17.md@fcb11c5:17–26`); the method fields of the four check files, which name the user; and "With the user's approval, revision 6 set it to 2.25 GiB." (`experiments/105-cross-template-read/evidence/final-report-2026-10-21.md@ad5e7b1:251`).
+  - The audit makes every such sentence wait for question 11 (583–584): "Is *the user* of the records the paper's only author, and did anyone else act as the user?" (717). Neither the draft's header (3–13) nor the statement's preamble (47–49) says so.
+  - The same use of *the authors* occurs outside the parts checked here, for example at lines 229, 372 and 464.
+  - Appendix B's 102 entry says "the assistant committed the five records reserved for the user" (870). Question 9's last part asks the author to confirm or correct exactly this account (audit:713–714). Unlike the 101 entry, it is not marked as the records' account.
+- **Fix:**
+  - In the statement's preamble after "frozen before then" (line 49), and in the header, add: "Throughout, *the authors* stands for *the user* of the records, and each act given to them waits for the audit's question 11."
+  - Line 870 → "by the records' account (audit question 9), the assistant committed the five records reserved for the user: …".
+
+**S3. Draft v3, line 270: "Two committed records had no recorded review" is broader than the record.**
+- **The draft says:** "Two committed records had no recorded review, 102's human check and 101's rendered report; …".
+- **The record:** the audit's item 6 lists other committed records that had no review:
+  - 102's two exploratory notes (messages of `fb2d02e` and `fc7acf9`; audit:445);
+  - 101's critical assessment, its post-hoc checks and the 102 surveys, all in `b821773` (446–448);
+  - the literature-search protocol `418f676` (435–437).
+
+  As written, the sentence implies that every other committed record was reviewed. That is the universal claim the audit found contradicted in v2 (544–547). The paragraph is about phase records (268).
+- **Fix:** "Two committed phase records had no recorded review, 102's human check and 101's rendered report; …".
+
+### NOTE
+
+- **N1. Audit §8, lines 594–595: "after the lock" attaches to every phase.**
+  - "ran every phase of every experiment, including each single confirmation run, after that experiment's preregistration lock had been committed" can be read as saying that every phase ran after the lock.
+  - The freezes, calibrations, retrodictions, discoveries and the locks themselves ran before it (item 4, 357–360).
+  - The v3 review raised this for the draft (`reviews.md@bf5091d:784`). The draft now reads "ran every phase of every experiment, each single confirmation run after that experiment's preregistration lock had been committed" (55–56).
+  - **Fix:** take the draft's wording into §8.
+- **N2. Audit 617 and 648–649, and draft 249: "decided the design questions put to them" and "decided the options put to them" can be read as covering 102's §14.**
+  - 102's design put §14 to the user: "Nothing here runs until the user decides §14" (`docs/superpowers/specs/2026-10-15-experiment-102-blind-read-discovery-transfer-design.md@b7a5ebc:17`).
+  - The user did not decide it: "its §14 items are not decided by the user" (102 plan@b7a5ebc:46), and "The user did not answer these individually" (102 authorization@b7a5ebc:39, covering "design §14 decisions D1–D13" at :46).
+  - The AI part's "made the design choices that the designs and authorizations list" keeps these choices Claude's. So this is a question of wording, not of attribution.
+  - **Fix:** "and answered the questions Claude asked them" at 617, at 648–649 and at draft line 249.
+- **N3. Audit §8: some brackets do not name what they wait for, although the introduction says "Each bracket names what it waits for" (581).**
+  - "[The authors' part, below.]" (608) and variant B's "[ChatGPT]" (630) name nothing.
+  - The question-10 bracket (624) leaves out the title, which question 10 asks about ("its title and framing, and its venue", 715).
+  - "[question 1: Experiment 101, variant A or B]" (649) has no place for variant C.
+  - "or, for Experiment 101, to the project's reviewer" (590) reads as someone other than the authors; variant A (627) would make that wrong.
+  - **Fix:**
+    - "[the authors' part, below; each of its brackets names its question]";
+    - "[question 1: ChatGPT, or the tool the author names]";
+    - "[question 10: who decided to write this paper, its title and framing, and its venue.]";
+    - "[question 1: Experiment 101, variant A or B; under C, to be settled first]";
+    - "or, for Experiment 101, to the project's reviewer [question 1]".
+- **N4. Audit lines 3–4, 678 and 733: the reviews are called "independent".**
+  - Lines 3–4 and 733 say "an independent read-only review", and line 678 says "An independent read-only check".
+  - §1 says of the drafter and the first review: "Neither is independent of the work it audits." (48–49).
+  - **Fix:** "a separate read-only review" at 3–4 and 733, and "A separate read-only check" at 678. The draft's statement already says "separate".
+- **N5. Audit *Review*, *Revision 2*, S1 (752–753): an outdated claim.**
+  - It still reads "the three fixes with only the operator's checks", although the section's opening says that this part was found wrong (736–738).
+  - **Fix:** append "(wrong for `f96d969`; corrected in revision 3, S2)".
+- **N6. Draft 58–61: the search clause, no longer bracketed, carries only the audit's trace (71).**
+  - Its condition holds: both records were committed in `58b3417`, before `bf5091d`, and they say what the clause says.
+  - The audit asks that the records "should be cited by path and commit, and the reading note re-read" (659–660).
+  - **Fix:** after "checked." add `<!-- (research/paper-ii/literature-review/review-2026-10-21.md@58b3417:3–10, 221–224) --><!-- (research/paper-ii/literature-review/verification-2026-10-21.md@58b3417:3–6, 12) -->`.
+- **N7. Draft pending markers (50, 53–54, 68–69, 70–71) name no question.** The v3 review's fix had the form "[pending, question 14: …]".
+  - The first marker no longer names ChatGPT and Codex (audit:588).
+  - The list in the authors'-part marker leaves out the series' question (question 3), the decision to write the paper (question 10) and 101's frames (question 15).
+  - §3's "with no human linguistic check recorded" (243) is the sentence that the audit brackets to question 15 (622–623).
+  - **Fix:**
+    - "[pending, questions 1–2: whether ChatGPT, Codex or any other AI tool contributed, and to what]";
+    - "[pending, question 14: …]";
+    - "[pending, questions 1, 3–11, 13 and 15: the authors' part: …, who set the series' question, … and who decided to write this paper]";
+    - "[pending, question 12: …]";
+    - at line 243, "with no human linguistic check recorded (audit question 15)".
+- **N8. Draft 876–877: "three launcher defects were each refused before any model ran".**
+  - The record says "All three were found before any model ran in the affected launch" (`experiments/102-blind-read-discovery-transfer/evidence/final-report-2026-10-17.md@fcb11c5:61`).
+  - The third defect, the missing verify entry that `f96d969` fixed, came after the contract had loaded 160M (sentinel 06:52:37Z; contract README@b7a5ebc:12–13) and after the retrodiction had run 70M (06:54:01–06:57:32Z; retrodict integrity-review@b7a5ebc:55).
+  - **Fix:** "three launcher defects were each found before any model ran in the affected launch".
+- **N9. Draft 249–250 and Appendix B 863–865 leave out part of item 18.**
+  - The draft says "101's authorization and design decisions are recorded as the project's reviewer's".
+  - Item 18 adds that the records "name no authorizer for its freeze, calibration and lock runs" (520–521); question 13 asks about this (720–721).
+  - Step 3 asks that §3 be brought into line with item 18 (674–675).
+  - **Fix:** in Appendix B's 101 entry, after "and the confirmation", add "; no record names who authorized its freeze, calibration and lock runs (audit question 13)".
+- **N10 (optional). Audit 604–608 and 645–648 (draft 64–68): the exception clause names no report.**
+  - Item 6 lists 101's closure and 102's final report as having no review of their own (439–444). The draft's §3 (273) and Appendix B (866, 875) say so.
+  - **Fix:** add "and Experiment 101's closure and Experiment 102's final report had no review of their own" to the exception clause of the statement and of the method text.
+- **N11 (optional). Audit 601–603 (draft 61–64): "Separate read-only Claude agents … reviewed the designs".**
+  - 101's design reviews name no model: "all by one independent agent. The harness blocked writing to the scratchpad, so each came back as a message." (`docs/superpowers/specs/2026-10-01-experiment-101-design-reviews.md@b7a5ebc:3–4`).
+  - The attribution to Claude rests on that form, as §5 says for 101's plan and implementation (335).
+  - **Fix:** "(…; for Experiment 101, the design reviews are kept condensed and name no model, and for its plan and implementation only the reviews' verdicts are recorded)".
+
+## Checks that passed
+
+- **The re-check's findings are resolved in revision 3's text:**
+  - **S1.** Item 6 adds 101's rendered report under phase records, with the reports of 102–105 for contrast (392–400). The statement (605–606) and the method text (645–647) carry the re-check's replacement word for word. Step 3 adds the report (676–677). *Revision 2*, B1, no longer claims a complete list (743–744).
+  - **S2.** Item 6 now says:
+    - only `b002ba8` and `50ff09c` rested on the operator's own checks;
+    - `f96d969` was read by the independent retrodiction integrity review only after its use;
+    - later reviews read parts of the launcher, none of them before its first use (406–414).
+
+    The *Revision 2* opening records the correction (736–738).
+  - **S3.** Placeholders for questions 2 (589), 3 (614–615), 7 (621–622) and 10 (624), and the introduction's sentence (582–583).
+  - **N1–N6:**
+    - N1 at 415–417;
+    - N2 at 592–593, with the recorded act outside the bracket;
+    - N3 at 713–714;
+    - N4 at 602–603 and 642–643;
+    - N5 at 599–601 and 651–660, with §1 at 41–43;
+    - N6 at 615–616.
+- **Revision 3's citations hold.**
+  - Six path@commit references are new:
+    - report-2026-10-14/README.md@b7a5ebc:8–10;
+    - confirmation-review-2026-10-14/REVIEW.md@b7a5ebc:335;
+    - closure-2026-10-14.md@b7a5ebc:154–155;
+    - 102 confirm-2026-10-17/integrity-review.md@b7a5ebc:1;
+    - 102 retrodict-2026-10-17/integrity-review.md@b7a5ebc:55, 65–67;
+    - 102 lock-2026-10-17/integrity-review.md@b7a5ebc:53.
+  - Two message citations are new (`1cf99b4` and `a87e284`), and three messages are cited in the prose (`56ae875`, `999c84f`, `dfaa8bd`).
+  - I opened each one, and each says what the audit says. Revision 3 adds no quotation.
+- **The facts behind those citations hold:**
+  - The confirmation review recomputed the state `1e3eaeb3…` (REVIEW.md:76). The report phase then moved the state to `c803fe97…` (report README:10; the production run started at 18:21:50Z). So the report was rendered after the review.
+  - `56ae875`, `999c84f` and `dfaa8bd` each commit report.md together with its integrity review.
+  - `f96d969` was committed at 06:57:55Z and verify ran 06:58:02–06:58:24Z. The retrodiction review's NOTE 3 reads the commit's one hunk.
+  - No review read the changes of `b002ba8` or `50ff09c` before their use. Later reviews compare digests, and the lock review's NOTE-4 reads the model table, which predates `50ff09c`.
+  - `1cf99b4` was committed as "revision 1 as reviewed", with "review 1 verbatim". `a87e284` follows "Three independent read-only reviews".
+- **Item 6 is complete where §8 relies on it.**
+  - Among all the review files in the evidence of 101–105, only three are the operator's: 102's freeze and calibration REVIEW.md (line 3) and its contract README (line 15).
+  - The last revisions were reviewed:
+    - 103: `5a313d9`, verified with `9c18253` (GO);
+    - 104: the re-check of `41f39e7` (GO);
+    - 105: `fcd3524` and `b710470` (READY), and revision 6's diff (GO);
+    - 102's plan: revision 10's `e2b8d12`, by a focused check.
+
+    Only 102's design revisions 4–5 were not, as item 6 says.
+  - No 103 code changed between `4177a69` and `56ae875`, so "103's last code fixes" (draft 272) holds.
+- **§8 as a whole.**
+  - No sentence turns a decision that the record gives to the reviewer or to the assistant into the authors'.
+  - The §14 choices, and those taken under *do your thing*, stay Claude's. 101's decisions stay the reviewer's or depend on question 1.
+  - Every act given to the authors is one that the records give to the user.
+  - Of the 19 brackets, 16 name questions (1–10 and 13–15). Each of those questions exists in §9 and asks for what its bracket waits for. One bracket names the search's records, and two are placeholders (N3). Question 11 is named in the introduction.
+- **The search bracket's condition is met.**
+  - The search record committed in `58b3417` says that it is an AI search run by the assistant, under the protocol committed at `418f676` before any result was read (review:3–7).
+  - It says that the verification passed the search with corrections, all of them applied (review:7–10).
+  - It says that pages were read through a tool that answers targeted questions about them (review:221–224).
+  - The verification says that the tool "answers questions about a fetched page with a small model" (verification:12).
+- **Nothing has changed since the pins.** The audit and the review file are identical at `091d537` and at HEAD; draft v3 is identical at `bf5091d` and at HEAD. The census still holds: 132 commits from `a87e284` to `b7a5ebc`, 130 of them with the Claude trailer, and the two without it are `961e814` and `59d8ec4`.
+- **The draft.**
+  - **Statement.** Every unmarked sentence is §8's text, except the intended rewording of "every phase" (N1) and the search clause, now resolved (N6). The sentence on responsibility is pending.
+  - **Exceptions.** §3 and Appendix B carry every exception that step 3 names:
+    - 102's operator reviews, its human check, its launcher with the plan's rule and the fixes, and its design revisions 4–5;
+    - 101's rendered report;
+    - 103's V-fixes as a lapse, with "No deviation" kept.
+
+    They also carry 101's freeze, 104's fixes, 101's closure and 102's final report.
+  - **Items 15, 18 and 20** are applied, apart from N9.
+  - **Wording.** The singular *the author* survives only in the internal header and in the statement's draft preamble (audit:549–550).
+  - **Traces.** I opened all 33 hidden traces in these parts. Each supports its sentence, apart from N8 and line 886 (S2).
+  - **Other claims checked:**
+    - "verbatim for 102–105": every review file of 102–105 that I opened marks its reviews verbatim;
+    - "until no blocking finding remained": the last review of each design had no blocker;
+    - 105's cue shifts run from −3 to +2.
+- **Checkers.**
+  - `check_source_map.py` on the audit printed "checked 104 quotes, 222 citation groups, 57 commit hashes and 0 labels in 1 file(s), against d7c5e62 unless a citation names another commit" and PASS, and exited 0. No citation is unversioned: 191 are at `b7a5ebc`, 29 at `3863fa9`, 2 at `1cf99b4` and 1 at `53b1458`.
+  - `check_paper_ii.py --pin bf5091d` on draft v3, run with `-B`, printed "checked 7 quotes, 129 citation groups, 7 commit hashes and 26 labels" and PASS.
+- **Privacy.** Neither the audit nor the checked parts of the draft reproduce an e-mail address or a personal path. The git user name appears twice in the audit (83, 134), as its conventions say (52–53), and not in the draft.

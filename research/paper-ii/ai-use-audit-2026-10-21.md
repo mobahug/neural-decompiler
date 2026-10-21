@@ -1,8 +1,9 @@
 # Audit of paper II's statement on AI tools, 2026-10-21
 
-**Status:** revision 3, a read-only audit drafted by the assistant (Claude) from the records. Revision 1 failed an
-independent read-only review on two blockers; revision 2 applied every finding, and revision 2 passed its re-check with
-notes, which revision 3 applies (see *Review*). The audit changes no record. It checks the statement on AI tools in
+**Status:** revision 4, a read-only audit drafted by the assistant (Claude) from the records. Revision 1 failed a
+separate read-only review on two blockers; revision 2 applied every finding, and revision 2 passed its re-check with
+notes, which revision 3 applies; revision 3 passed the final check of *What follows*, step 2, with notes, which
+revision 4 applies (see *Review*). The audit changes no record. It checks the statement on AI tools in
 paper II's draft v2 against the records of Experiments 101–105 and of the paper, and proposes a replacement. The
 replacement statement cannot be completed until the author answers the questions in §9, and the statement must not be
 frozen before then.
@@ -582,17 +583,17 @@ This follows the record. Each bracket names what it waits for: a question of §9
 search's records. The answers to questions 2, 3, 7 and 10 may add sentences to the AI part or to the authors' part, and
 their placeholder brackets mark where. Every sentence that gives an act to the authors gives them what the records give
 to *the user*, and so also waits for question 11. None of the variants for 101 is the record's account until the
-author answers question 1.
+author answers question 1. The statement as a whole waits for question 12.
 
 > **Use of AI tools.** Generative AI tools were used extensively in this work: Anthropic's Claude (Claude Opus 5.5),
 > through the Claude Code agent[questions 1–2: , and OpenAI's ChatGPT and Codex, if the author's answers confirm
 > them]. [question 2: what any other AI tool contributed, and to what.] Claude proposed each experiment's design and
-> the options put to the authors or, for Experiment 101, to the project's reviewer. It drafted the designs, including
+> the options put to the authors or, for Experiment 101, to the project's reviewer [question 1]. It drafted the designs, including
 > the two discovery procedures tested here and their thresholds, the preregistrations and the decision rules, and it
 > made the design choices that the designs and authorizations list[question 14: as taken under the authors' general
 > instruction to continue the research, which the authors did not decide individually]. It wrote the candidate
-> sentences, the analysis code, the tests and the guarded launchers; ran every phase of every experiment, including each
-> single confirmation run, after that experiment's preregistration lock had been committed; ran the exploratory
+> sentences, the analysis code, the tests and the guarded launchers; ran every phase of every experiment, each single
+> confirmation run after that experiment's preregistration lock had been committed; ran the exploratory
 > diagnostics and surveys that preceded later designs; drafted the experiment reports, this manuscript and this
 > statement; and wrote and ran the scripts that draw the figures from the committed records. The related-work summaries
 > rest on a literature review that AI agents performed, reading the sources partly through a page-summarizing tool, and
@@ -600,13 +601,15 @@ author answers question 1.
 > committed before any result was read, reading the pages through a tool that answers questions about them with a small
 > model, and that an AI verification pass checks]. Separate read-only Claude agents, briefed and launched by the
 > operating session, reviewed the designs and the implementations revision by revision (usually after each revision was
-> committed; for Experiment 101's plan and implementation, only the reviews' verdicts are recorded) and each
-> experiment's phase records before their commits. Appendix B lists the exceptions: the operating session reviewed three
-> records of Experiment 102 itself; Experiment 102's human linguistic check and Experiment 101's rendered report had no
-> recorded review, and Experiment 102's guarded launcher had none of its own before its first use; revisions 4 and 5 of
-> Experiment 102's design were not re-reviewed as a whole; and some code fixes and records were committed, or used by a
-> phase, before their review. [The authors' part, below.] No human expert has reviewed the work. The authors take full
-> responsibility for the manuscript.
+> committed; for Experiment 101, the design reviews are kept condensed and name no model, and for its plan and
+> implementation only the reviews' verdicts are recorded) and each experiment's phase records before their commits.
+> Appendix B lists the exceptions: the operating session reviewed three records of Experiment 102 itself; Experiment
+> 102's human linguistic check and Experiment 101's rendered report had no recorded review, and Experiment 102's guarded
+> launcher had none of its own before its first use; revisions 4 and 5 of Experiment 102's design were not re-reviewed
+> as a whole; Experiment 101's closure and Experiment 102's final report had no review of their own; and some code
+> fixes and records were committed, or used by a phase, before their review. [the authors' part, below; each of its
+> brackets names its question] No human expert has reviewed the work. [question 12: The authors take full
+> responsibility for the manuscript.]
 
 The authors' part for 102–105, as the records give it:
 
@@ -614,20 +617,20 @@ The authors' part for 102–105, as the records give it:
 > and shown to generalize, and that individual predictions be assessed, not only aggregates.] [question 3: who set the
 > second series' question and chose Experiment 101 as its first test.] The authors authorized Experiments 102–105 to be
 > designed, implemented and run (and, for 103–105, AI-reviewed), each phase when its gate passed[questions 5 and 8: ;
-> no design was approved as a whole], and decided the design questions put to them. [question 6: They chose among the
+> no design was approved as a whole], and answered the questions Claude asked them. [question 6: They chose among the
 > options Claude offered; in every recorded case in which Claude marked an option as recommended, they chose it.] For
 > the last phases of Experiment 105 they delegated each decision to the reviewed, recommended option. They made the
 > keep-or-flag decisions of the human linguistic checks of Experiments 102–105, each time flagging the rows Claude
 > offered as flags (in its designs, its application of the check's rules and its advisory reviews)[question 7: whether
 > each check judged the rows one by one or adopted the offered flags]. [question 15: No human linguistic check of
 > Experiment 101's frames is recorded.] [question 9: Claude committed the records reserved for the authors in 102–105,
-> on their authorization.] [question 10: who decided to write this paper, its framing and its venue.]
+> on their authorization.] [question 10: who decided to write this paper, its title and framing, and its venue.]
 
 The variants for 101 (question 1):
 - **A. If 101's reviewer is the author.** *The authors also authorized Experiment 101, decided its design questions and
   the form of its integrity gate, authorized its stage 1 and its single confirmation run [question 13: and its freeze,
   calibration and lock runs], and [question 9: committed its preregistration lock and prediction table].*
-- **B. If 101's reviewer is an AI assistant the author consulted.** *For Experiment 101, [ChatGPT], which the authors
+- **B. If 101's reviewer is an AI assistant the author consulted.** *For Experiment 101, [question 1: ChatGPT, or the tool the author names], which the authors
   consulted as a reviewer, proposed the decisions that the records give to the project's reviewer (authorizing the
   experiment, its design decisions and the form of its integrity gate), and the authors adopted them; the authors
   authorized its stage 1 and its single confirmation run [question 13: and its freeze, calibration and lock runs], and
@@ -640,13 +643,15 @@ The method text, for the draft's §3:
 > The project used AI assistants throughout (see the statement on AI tools). Claude, through Claude Code, drafted each
 > design, implemented it and ran every phase. Separate read-only Claude agents, briefed and launched by the operating
 > session, reviewed the designs and the implementations revision by revision (usually after each revision was
-> committed; for Experiment 101's plan and implementation, only the reviews' verdicts are recorded) and each
-> experiment's phase records before their commits; the operating session reviewed Experiment 102's freeze, contract and
-> calibration records itself. Appendix B lists the other exceptions: Experiment 102's human linguistic check and
-> Experiment 101's rendered report had no recorded review, and Experiment 102's guarded launcher had none of its own
-> before its first use; revisions 4 and 5 of Experiment 102's design were not re-reviewed as a whole; and some code
-> fixes and records were committed, or used by a phase, before their review. The authors authorized Experiments 102–105
-> and decided the options put to them; [question 1: Experiment 101, variant A or B].
+> committed; for Experiment 101, the design reviews are kept condensed and name no model, and for its plan and
+> implementation only the reviews' verdicts are recorded) and each experiment's phase records before their commits; the
+> operating session reviewed Experiment 102's freeze, contract and calibration records itself. Appendix B lists the
+> other exceptions: Experiment 102's human linguistic check and Experiment 101's rendered report had no recorded review,
+> and Experiment 102's guarded launcher had none of its own before its first use; revisions 4 and 5 of Experiment 102's
+> design were not re-reviewed as a whole; Experiment 101's closure and Experiment 102's final report had no review of
+> their own; and some code fixes and records were committed, or used by a phase, before their review. The authors
+> authorized Experiments 102–105 and answered the questions Claude asked them; [question 1: Experiment 101, variant A
+> or B; under C, to be settled first].
 
 **The search's records.** The targeted search has run since the pin. Its record,
 research/paper-ii/literature-review/review-2026-10-21.md, and the AI verification pass run on it,
@@ -670,12 +675,12 @@ usual double-blind form; the de-anonymized version should give the true number.
 
 **What follows.**
 1. The author answers §9.
-2. A final read-only check of this revision, as independent as the session allows (§1).
+2. A final read-only check of this revision, as separate as the session allows (§1).
 3. The statement is written from this section and the answers, and replaces draft v2's. The method text of §3 and the
    other passages §6 lists are brought into line with items 6, 15, 18 and 20 of §6. Appendix B adds item 6's
    exceptions: 102's operator reviews, its human check, its launcher and its design's revisions 4 and 5; 101's rendered
    report; and 103's V-fixes, as a process lapse (103's statement that no phase deviated from the design can stay).
-4. An independent read-only check compares the final statement and method text with this audit.
+4. A separate read-only check compares the final statement and method text with this audit.
 5. The de-anonymized version gives the true number of authors.
 
 ## 9. Questions for the author
@@ -730,7 +735,7 @@ Only the author can answer these. The statement must not be frozen before they a
 
 ### Revision 2
 
-Revision 1 had an independent read-only review on 2026-10-21, kept as returned in
+Revision 1 had a separate read-only review on 2026-10-21, kept as returned in
 [ai-use-audit-review-2026-10-21.md](ai-use-audit-review-2026-10-21.md), uncommitted when this audit was drafted. It
 ran as a subagent of the same session, so its independence is limited, as it says. Its verdict was FAIL, on two
 blockers, B1 and B2; it also raised seven SHOULDs and seventeen notes. Every cited record was re-read for revision 2,
@@ -750,7 +755,7 @@ S1 wrong, the claim that `f96d969` had only the operator's checks, and revision 
   records, and analyses with no review of their own. It adds 103's V-fixes (`4177a69`), used by the freeze before
   review; drafts v1 and v2 and the search protocol; 101's closure, 102's final report and exploratory notes, and the
   critical assessment, post-hoc checks and surveys; and, for 102's launcher, the plan's rule and the three fixes with
-  only the operator's checks. *What follows*, step 3, adds 103 to Appendix B as a process lapse.
+  only the operator's checks (wrong for `f96d969`; corrected in revision 3, S2). *What follows*, step 3, adds 103 to Appendix B as a process lapse.
 - **S2** (the priority). §4 now gives both forms of the record: revision 1's quotation of the first part
   (`1cf99b4`) and the paraphrase from revision 2 on (`53b1458`), and the review's line on specificity controls. Item 7
   and question 4 follow.
@@ -835,3 +840,24 @@ none was found wrong:
   103–105, AI-reviewed.
 
 The pins stay at `b7a5ebc`, which is still HEAD.
+
+### Revision 4
+
+Revision 3 had the final read-only check that *What follows*, step 2, calls for, on 2026-10-21, kept as returned in
+[ai-use-audit-review-2026-10-21.md](ai-use-audit-review-2026-10-21.md). It ran as a subagent of the same session, so
+its independence is limited, as it says. Its verdict was PASS WITH NOTES, with no blocker. It also checked, in part
+(step 4), the statement and method text that draft v3 took from this audit; its findings on the draft were applied to
+the draft. Here:
+- **S1** (the declaration). *The authors take full responsibility for the manuscript* is now bracketed to question 12,
+  and §8's introduction says that the statement as a whole waits for question 12.
+- **N1.** "ran every phase of every experiment, each single confirmation run after that experiment's preregistration lock
+  had been committed", as the draft words it.
+- **N2.** The authors' part and the method text now say that the authors answered the questions Claude asked them, not
+  that they decided the design questions or options put to them, since 102's §14 was put to the user and not decided by
+  the user.
+- **N3.** Every bracket names what it waits for: the authors'-part placeholder, variant B's tool (question 1), question
+  10's title, variant C in the method text, and the project's reviewer (question 1).
+- **N4.** The reviews and checks are called separate, not independent.
+- **N5.** *Revision 2*, S1, now notes that its account of `f96d969` was corrected in revision 3.
+- **N10** and **N11** (optional, applied). The exception clause of the statement and of the method text names 101's
+  closure and 102's final report, and says that 101's design reviews are kept condensed and name no model.
