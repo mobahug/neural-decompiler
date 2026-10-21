@@ -1,0 +1,59 @@
+{
+ "experiment": "106",
+ "kind": "a guarded phase launch",
+ "phase": "freeze",
+ "argv": [
+  "freeze"
+ ],
+ "head": "1d250f43c8f4f25ef2a20a2fb4016bcfc7825fd2",
+ "started": "2026-10-21T22:41:53.391981Z",
+ "launcher_sha256": "574f05c52e6ce46b89c72e890cd6f2bdd9f9907ef3a63c6cfdccc52bdbc58fe3",
+ "run_py_sha256": "f4591cc90929ce10c74bee37b87c4609372a384014690cb7dafedd5ff057fa08",
+ "position_test_sha256": "f6adc81d0af6e0f2f78c248fa66a1b81c556402931fe5d9cc5b18199a5571e4f",
+ "run_105_sha256": "a713796be1309683f037bdddde72e0b7ac67d59e217c3370a1ff4baa833958e8",
+ "run_104_sha256": "d203b15014c6aa4cfd8a73e18c13004e15227ee06412d836c9dccef9dc87c64d",
+ "run_103_sha256": "83df4d78e1f41edffc00eb600c810d96903691ac697e5e145a2a5b7431cc20d9",
+ "preflight": null,
+ "python": "3.12.13",
+ "torch": "2.14.0",
+ "torch_num_threads": 4,
+ "allowed_models": {},
+ "finished": "2026-10-21T22:42:25.231650Z",
+ "exit_code": 0,
+ "model_loads": [],
+ "allowed_writes": [
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.run.lock"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/106-position-test/.frames-106.json.kykopsop.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/106-position-test/.frames-106.json.kykopsop.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/106-position-test/frames-106.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.6h2bhj67.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.6h2bhj67.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/results.json"
+   ]
+  ]
+ ],
+ "refused": []
+}
