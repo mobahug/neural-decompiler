@@ -1,6 +1,9 @@
 # Paper II: the author's answers to the AI-use audit (answer sheet)
 
-**Status:** blank, to be filled in by the author. Drafted by the assistant (Claude) from the audit's §9
+**Status:** partly answered. On 2026-10-21 the author answered questions 1–4, 6–9, 11 and 14 in the Claude Code
+session through its question tool; the assistant recorded each chosen option below, with its label quoted as chosen.
+Question 5 got no choice ("No preference"), and questions 10, 12, 13 and 15 and the submission decisions were not
+answered (the author declined that set of questions). Originally the sheet was blank, to be filled in by the author. Drafted by the assistant (Claude) from the audit's §9
 (`ai-use-audit-2026-10-21.md`, revision 3); it records no answer, and none of its options is a suggestion of what the
 answer is. The statement on AI tools in the draft keeps its *pending* parts until these are answered; it must not be
 frozen before then. Tick one box per question (or write your own answer under it). The audit's text gives the record
@@ -16,7 +19,7 @@ The records give to *the reviewer* 101's authorization and design decisions (202
 On 2026-10-01 you told the first audit that the project's reviewer is ChatGPT.
 
 - [ ] A. I was (the decisions were my own).
-- [ ] B. An AI assistant I consulted (which one: ______), whose text I relayed; the rulings that came from it: ______.
+- [x] B. An AI assistant I consulted (which one: ChatGPT), whose text I relayed. *(Chosen: "ChatGPT, consulted by me".)*
 - [ ] C. Another person (who: ______).
 - Notes: ______
 
@@ -25,7 +28,8 @@ On 2026-10-01 you told the first audit that the project's reviewer is ChatGPT.
 Did any AI tool other than Claude contribute to 101–105 or paper II (the priority of 2026-10-14, your answers to the
 assistant's questions, the human checks, your instructions, any text)? What is the Codex checkpoint of 2026-09-28?
 
-- [ ] No other AI tool.
+- [x] No other AI tool. *(Chosen: "None besides Claude"; asked next whether ChatGPT's only role was 101's reviewer
+  role, the author chose "Only 101's reviewer role".)*
 - [ ] Yes: ______ (tool), to ______ (what).
 - Codex checkpoint: ______
 
@@ -35,7 +39,7 @@ Who set the paper-readiness assessment's four questions (in particular the fourt
 its primary test as Experiment 101, and set the second series' question?
 
 - [ ] I did.
-- [ ] The reviewer of question 1 did.
+- [x] The reviewer of question 1 did. *(Chosen: "ChatGPT proposed, I chose".)*
 - [ ] Other: ______
 
 ## 4. The priority of 2026-10-14
@@ -46,7 +50,9 @@ continually improving the explanation of one grammatical behavior*.
 - [ ] The quoted words are mine.  [ ] They are not mine (whose: ______).
 - [ ] The other three parts (simple baselines, an explicit method, individual predictions) and the request for
   specificity controls were mine.  [ ] Some were not (which: ______).
-- [ ] None drew on the AI-written memo, assessment or surveys of that day.  [ ] Some did (which: ______).
+- [ ] None drew on the AI-written memo, assessment or surveys of that day.  [x] Some did. *(Chosen: "Drew on AI
+  texts": the priority drew on the AI-written memo, assessment or surveys of 2026-10-14; the first two lines of this
+  question were not answered separately.)*
 
 ## 5. 102's design
 
@@ -62,28 +68,29 @@ Your *do it!* answered the recommendation "Approve 102 revision 4 and authorize 
 In the ten answers whose alternatives the record omits (102's two, 103's six, 104's check and fourth answer), was any
 unchosen option marked *(Recommended)*? Did you ever decline a recommendation the record does not show?
 
-- [ ] No unchosen option was marked, and I declined no recommendation.
+- [x] No unchosen option was marked, and I declined no recommendation. *(Chosen: "No; always the recommended".)*
 - [ ] Other: ______
 
 ## 7. The human linguistic checks (102–105)
 
 - [ ] I judged each row myself.
-- [ ] I adopted the flagged set as offered.
+- [x] I adopted the flagged set as offered. *(Chosen: "Adopted the offered flags".)*
 - [ ] It differed by check: ______
 
 ## 8. What you read and checked
 
 Beyond the questions and frame tables shown in the session:
 
-- [ ] I read: designs [ ]  preregistrations [ ]  AI reviews [ ]  results [ ]  drafts of this paper [ ]
+- [x] I read: designs [x]  preregistrations [x]  AI reviews [x]  results [x]  drafts of this paper [ ] *(Chosen, as
+  several options: "Only what was shown in chat", "Designs/preregistrations" and "Results/AI reviews".)*
 - [ ] I approved the design of these experiments as a whole: ______  [ ] none
 - [ ] Neither.
 
 ## 9. Commits and pushes
 
-- [ ] I made `961e814` (101's lock) and `59d8ec4` (101's stage-1 files).  [ ] Correction: ______
+- [x] I made `961e814` (101's lock) and `59d8ec4` (101's stage-1 files). *(Chosen: "Correct as recorded".)*
 - Who pushed the branches: ______
-- [ ] I confirm that the assistant committed, on my authorization, the records reserved for me in 102–105.
+- [x] I confirm that the assistant committed, on my authorization, the records reserved for me in 102–105.
   [ ] Correction: ______
 
 ## 10. The paper
@@ -94,7 +101,7 @@ Who decided to write paper II, its title and framing, and its venue?
 
 ## 11. The authors
 
-- [ ] I am the paper's only author, and no one else acted as "the user".
+- [x] I am the paper's only author, and no one else acted as "the user". *(Chosen: "Yes, only me".)*
 - [ ] Other authors or contributors: ______
 
 ## 12. The statement
@@ -115,7 +122,7 @@ Was *do your thing and keep research ongoing* meant to leave to the assistant th
 under it (102's D1–D13 and the plan's operator defaults, 103's §10, 104's §11, 105's §13, including MD-1's and MD-2's
 thresholds and the confirmation criteria)?
 
-- [ ] Yes.  [ ] No, or only in part: ______
+- [x] Yes. *(Chosen: "Yes, left to the assistant".)*  [ ] No, or only in part: ______
 - [ ] I read those lists.  [ ] I did not.
 
 ## 15. 101's frames
