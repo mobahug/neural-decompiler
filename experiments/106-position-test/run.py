@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Run Experiment 106 through isolated phases (design revision 2: ``docs/superpowers/specs/2026-10-21-experiment-106-position-test-design.md``).
+"""Run Experiment 106 through isolated phases (design revision 3: ``docs/superpowers/specs/2026-10-21-experiment-106-position-test-design.md``).
 
 - **``validate``** checks the pins, 103's records and the read sets, the code binding, every candidate's eligibility in
   both forms and G7's sources; it writes nothing.
-- **``freeze``** builds E₆ (C₃'s gradable frames at distance 2), C₆ (36 kept rows, both distances) and the gate's frames
-  from the tokenizer and the committed linguistic check: ``frames-106.json``.
+- **``freeze``** builds E₆ (C₃'s gradable frames at distance 2), C₆ (36 kept rows, both distances), the ordered spares and
+  the gate's frames from the tokenizer and the committed linguistic check: ``frames-106.json``.
 - **``reproduce``** is the gate on spent data: (a) two C₃ frames per model at distance 1, whose plain runs and T's whole
   patch must equal 103's archive bit for bit, with the split's identity check and the all-sources split against the
   whole patch; (b) two D frames per model at distance 2, the gap path's identity and all-sources checks:
   ``reproduction.json``.
 - **``explore``** runs E₆ at distance 2 on every model once (two rounds): ``exploration-106.json``.
-- **``lock``** (no forward pass) binds the sets, the thresholds and E₆'s predictions: ``preregistration-lock.json`` and
-  ``preregistration.md``.
+- **``lock``** (no forward pass), after the user's committed check of C₆ (``user-check.json``), binds the final C₆, the
+  sets, the thresholds and E₆'s predictions: ``preregistration-lock.json`` and ``preregistration.md``.
 - **``confirm``** runs C₆ at both distances on every model once: ``confirm-result.json``.
 - **``report``** recomputes every score and label from the saved contrasts and attention rows and renders ``report.md``.
 
@@ -79,15 +79,17 @@ from neural_decompiler.provenance import collect_versions  # noqa: E402
 
 PhaseError = rt.PhaseError
 IncidentError = rt.IncidentError
-DESIGN = {"path": "docs/superpowers/specs/2026-10-21-experiment-106-position-test-design.md", "revision": 2, "commit": "a9b56d2"}
+DESIGN = {"path": "docs/superpowers/specs/2026-10-21-experiment-106-position-test-design.md", "revision": 3, "commit": "4e1a9f0"}
 SCOPE = ("106 v1; coordinated one/two noun-number agreement on Pythia-70M/160M/410M-deduped; 103's frozen reads (T70, T160, T410); "
          "the cue directly before the adjective (distance 1) against one inserted word, \" very\" (distance 2); joint head-output patching "
-         "at the target, whole and split by source position (the cue, the inserted word, the rest); where the read heads take the number "
-         "from at distance 2, not the model's algorithm; no claim beyond the inserted word, the template and the three models")
+         "at the target, whole and split by source position (the cue, the inserted word, the target, the prefix; joint and value only); "
+         "where the read heads take the cue's information from at distance 2, not the model's algorithm; no claim beyond the inserted "
+         "word, the template and the three models")
 MODELS = run103.MODELS
 MODEL_ORDER = ("p70", "p160", "p410")
 READ_SETS = {"p70": ("L03.H04",), "p160": ("L03.H01", "L07.H07", "L11.H00"), "p410": ("L07.H02", "L07.H10", "L17.H04")}
-FILES = {"check": "linguistic-check.json", "frames": "frames-106.json", "reproduction": "reproduction.json", "exploration": "exploration-106.json",
+FILES = {"check": "linguistic-check.json", "user_check": "user-check.json", "frames": "frames-106.json", "reproduction": "reproduction.json",
+         "exploration": "exploration-106.json",
          "lock": "preregistration-lock.json", "preregistration": "preregistration.md", "confirm": "confirm-result.json", "report": "report.md"}
 DURABLE = ("frames", "reproduction", "exploration", "lock", "confirm")
 PHASES = ("validate", "freeze", "reproduce", "explore", "lock", "confirm", "report")
@@ -220,7 +222,7 @@ class Arm:
 
     name: str
     heads: tuple[str, ...] = ()
-    part: str = "whole"  # whole | cue | mid | rest | all (heads); p_c | p_m (a residual)
+    part: str = "whole"  # whole | cue | mid | self | prefix | all | cueV | midV | prefixV (heads); p_c | p_m (a residual)
     layer: int | None = None
 
     @property
@@ -254,6 +256,17 @@ def profile_arms(n_layers: int) -> list[Arm]:
     """§4's residual profiles at distance 2: the residual entering each layer at ``p_c`` (RC) and at ``p_m`` (RM)."""
     return [Arm(f"RC-L{layer:02d}", part="p_c", layer=layer) for layer in range(int(n_layers))] + \
            [Arm(f"RM-L{layer:02d}", part="p_m", layer=layer) for layer in range(int(n_layers))]
+
+
+def is_t_arm(tag: str) -> bool:
+    """A tag of T's arms or of a T head's own arms (not a second-round head's, ``P6-X-…``, nor a profile's)."""
+    detail = md1.parse_tag(tag)["detail"]
+    return detail.startswith("P6-") and not detail.startswith(("P6-X-", "P6-RC-", "P6-RM-"))
+
+
+def first_outside(read_set: Sequence[str], n_layers: int, n_heads: int) -> str:
+    """The first head in layer order outside T: the rehearsal's second-round head (design §7, step 4)."""
+    return next(label for layer in range(int(n_layers)) for head in range(int(n_heads)) if (label := md1.head_label(layer, head)) not in set(read_set))
 
 
 def round2_arms(heads: Sequence[str]) -> list[Arm]:
@@ -296,7 +309,7 @@ def head_inputs(plain: Mapping[str, pm.PromptRun], heads: Sequence[str], p_t: in
     return {cue: {head: ptest.HeadInputs.from_slices(run.slices, head, p_t) for head in heads} for cue, run in plain.items()}
 
 
-def identity_errors(programs: Mapping[int, atp.LayerProgram], inputs: Mapping[str, Mapping[str, ptest.HeadInputs]]) -> dict[str, float]:
+def identity_errors(programs: Mapping[int, ptest.ValueProgram], inputs: Mapping[str, Mapping[str, ptest.HeadInputs]]) -> dict[str, float]:
     """§5.6: every split head's recomputed result against its captured one, in both plain runs."""
     out = {}
     for cue, by_head in inputs.items():
@@ -307,7 +320,7 @@ def identity_errors(programs: Mapping[int, atp.LayerProgram], inputs: Mapping[st
 
 
 def replacements_for(arm: Arm, frame: pm.Frame, plain: Mapping[str, pm.PromptRun], recipient: str, donor: str,
-                     programs: Mapping[int, atp.LayerProgram], inputs: Mapping[str, Mapping[str, ptest.HeadInputs]]) -> dict[tuple[str, int], torch.Tensor]:
+                     programs: Mapping[int, ptest.ValueProgram], inputs: Mapping[str, Mapping[str, ptest.HeadInputs]]) -> dict[tuple[str, int], torch.Tensor]:
     if not arm.heads:
         position = frame.p_c if arm.part == "p_c" else getattr(frame, "p_m")
         key = f"RESID_PRE.L{arm.layer}"
@@ -323,7 +336,7 @@ def replacements_for(arm: Arm, frame: pm.Frame, plain: Mapping[str, pm.PromptRun
     return out
 
 
-def run_arms(ex: Any, frame: pm.Frame, plain: Mapping[str, pm.PromptRun], arms: Sequence[Arm], programs: Mapping[int, atp.LayerProgram],
+def run_arms(ex: Any, frame: pm.Frame, plain: Mapping[str, pm.PromptRun], arms: Sequence[Arm], programs: Mapping[int, ptest.ValueProgram],
              tolerance: float) -> dict[str, Any]:
     """Each arm's install and block once. A split arm whose heads fail §5.6's identity check in this frame is void (accounted,
     never run)."""
@@ -351,8 +364,13 @@ def attention_rows(plain: Mapping[str, pm.PromptRun], frame: pm.Frame, n_layers:
             for layer in range(int(n_layers))}
 
 
-def programs_for(model: Any, layers: Sequence[int], loader: Callable[[Any, int], atp.LayerProgram]) -> dict[int, atp.LayerProgram]:
-    return {int(layer): loader(model, int(layer)) for layer in sorted({int(layer) for layer in layers})}
+def programs_for(model: Any, heads: Sequence[str], loader: Callable[[Any, int, Sequence[int]], ptest.ValueProgram]) -> dict[int, ptest.ValueProgram]:
+    """The value programs of the given heads, one per layer, holding only those heads (design §5.4; the review's S2)."""
+    by_layer: dict[int, set[int]] = {}
+    for label in heads:
+        layer, head = md1.label_parts(label)
+        by_layer.setdefault(layer, set()).add(head)
+    return {layer: loader(model, layer, sorted(chosen)) for layer, chosen in sorted(by_layer.items())}
 
 
 def layers_of(heads: Sequence[str]) -> list[int]:
@@ -418,8 +436,8 @@ WHERE = {"d1": {"cue": lambda frame: frame.p_c, "offset2": lambda frame: frame.p
 
 def distance_score(measured: Mapping[str, Any], frames: Sequence[pm.Frame], arms: Sequence[Arm], attention: Mapping[str, Any], heads: Sequence[str],
                    where: Mapping[str, Callable[[pm.Frame], int]], *, scaled: bool) -> dict[str, Any]:
-    """One distance: per-frame values, weak frames, each arm's summary, the attention medians (non-weak frames) and T's
-    per-frame attention, and T's ``carries`` when its whole patch ran there."""
+    """One distance: per-frame values, weak frames, each arm's summary, the attention medians (non-weak frames) and the
+    per-frame attention of each head and of T, and T's ``carries`` when its whole patch ran there."""
     ids = [frame.frame_id for frame in frames]
     weak = {frame: md1.weak(measured["full"][frame]) for frame in ids}
     values = {arm.name: per_arm(measured, ids, arm.name) for arm in arms}
@@ -428,7 +446,7 @@ def distance_score(measured: Mapping[str, Any], frames: Sequence[pm.Frame], arms
                            "count": sum(1 for frame in ids if not weak[frame]), "per_arm": values,
                            "summaries": {name: summary(value, weak, ids) for name, value in values.items()},
                            "attention": {name: {who: ptest.nonweak_median(per_frame, weak, ids) for who, per_frame in by.items()} for name, by in att.items()},
-                           "attention_T": {name: by["T"] for name, by in att.items()}}
+                           "attention_per_frame": att}
     whole = values.get("T-whole")
     if whole is not None:
         out["carries"] = (ptest.carries_scaled if scaled else md2.carries)(whole["rec"], whole["ins"], whole["blk"], weak, ids)
@@ -438,8 +456,8 @@ def distance_score(measured: Mapping[str, Any], frames: Sequence[pm.Frame], arms
 def score_pairs(contrasts: Mapping[str, Any], attention: Mapping[str, Any], pairs: Sequence[tuple[pm.Frame, pm.Frame]], read_set: Sequence[str], *,
                 d1_arms: Sequence[Arm], d2_arms: Sequence[Arm], scaled: bool) -> dict[str, Any]:
     """§6 on paired frames (a distance-1 and a distance-2 form): the precondition per distance (``⌈(30/36) n⌉``); at
-    distance 2, when its precondition holds, the source label, the whole read and both qualifiers; the paired differences
-    of ``rec(T)`` and ``rec_cue``; every arm's summary and the attention medians."""
+    distance 2, when its precondition holds, the source label, the whole read and both qualifiers (T's, and each head's,
+    descriptive); the paired differences of ``rec(T)`` and ``rec_cue``; every arm's summary and the attention medians."""
     by_name: dict[str, Arm] = {}
     for arm in (*d1_arms, *d2_arms):
         by_name.setdefault(arm.name, arm)
@@ -454,16 +472,24 @@ def score_pairs(contrasts: Mapping[str, Any], attention: Mapping[str, Any], pair
     weak2 = {frame: frame in set(d2["weak"]) for frame in d2["frames"]}
     id_pairs = [(f2.frame_id, f1.frame_id) for f1, f2 in pairs]
     if out["precondition"]["d2_met"]:
-        cue, mid, mid_value = d2["per_arm"].get("T-cue"), d2["per_arm"].get("T-mid"), d2["per_arm"].get("T-midV")
+        parts = {name: d2["per_arm"].get(arm) for name, arm in (("cue", "T-cue"), ("mid", "T-mid"), ("self", "T-self"), ("prefix", "T-prefix"),
+                                                                ("whole", "T-whole"))}
         carries = (d2.get("carries") or {}).get("label")
-        if cue is None or mid is None:
-            out["source"] = {"label": "SPLIT_NOT_EVALUABLE"}
+        if any(value is None for value in parts.values()):
+            out["source"] = {"label": "SPLIT_NOT_EVALUABLE", "void_parts": sorted(name for name, value in parts.items() if value is None)}
         else:
-            label = ptest.source_label(cue["rec"], mid["rec"], weak2, d2["frames"], carries=carries)
+            label = ptest.source_label({name: value["rec"] for name, value in parts.items()}, weak2, d2["frames"], carries=carries)
             out["source"] = {key: value for key, value in label.items() if key != "p_values"}
             out["source_p"] = {key: str(value) for key, value in label["p_values"].items()}
         out["distance_label"] = ptest.distance_label(d2.get("carries") or {})
-        out["cue_qualifier"] = ptest.cue_qualifier(d2["attention_T"]["cue"], d2["attention_T"]["mid"], d1["attention_T"]["offset2"], weak2, weak1, id_pairs)
+        a1, a2 = d1["attention_per_frame"], d2["attention_per_frame"]
+
+        def qualifier(who: str) -> dict[str, Any]:
+            return ptest.cue_qualifier(a2["cue"][who], a2["mid"][who], a1["cue"][who], a1["offset2"][who], weak2, weak1, id_pairs)
+
+        out["cue_qualifier"] = qualifier("T")
+        out["cue_qualifier_heads"] = {head: qualifier(head) for head in read_set}
+        mid, mid_value = parts["mid"], d2["per_arm"].get("T-midV")
         out["relay_qualifier"] = (ptest.relay_qualifier(mid_value["rec"], mid["rec"], weak2, d2["frames"]) if mid_value is not None and mid is not None
                                   else {"qualifier": None})
     out["paired"] = {name: (ptest.paired_difference(d2["per_arm"][name]["rec"], d1["per_arm"][name]["rec"], weak2, weak1, id_pairs)
@@ -477,28 +503,33 @@ def qualifier_of(score: Mapping[str, Any]) -> str | None:
         return (score.get("cue_qualifier") or {}).get("qualifier")
     if label == "RELAY_READ":
         return (score.get("relay_qualifier") or {}).get("qualifier")
+    if label == "READ_VIA_OTHER_SOURCES":
+        return "+".join((score.get("source") or {}).get("via") or []) or None
     return None
 
 
-def answer_of(score: Mapping[str, Any] | None, incident: str | None, prediction: Mapping[str, Any] | None) -> dict[str, Any]:
+CHECKED = {"user": "C₆ checked by the user, AI flags advisory", "waiver": "C₆ checked by an AI agent only (the user waived the check)"}
+
+
+def answer_of(score: Mapping[str, Any] | None, incident: str | None, prediction: Mapping[str, Any] | None, checked: str) -> dict[str, Any]:
     """A model's labels (design §6), the first that applies: an incident; the precondition at distance 2; else the source
     label with its qualifier, the whole read at distance 2 and the distance-1 control (a failure there qualifies the
-    distance-2 labels), and whether E₆'s predicted label recurred."""
-    qualifier_text = "C₆ checked by an AI agent only"
+    distance-2 labels), and whether E₆'s predicted label recurred (None when there was no prediction)."""
     if incident is not None or score is None:
-        return {"label": "NOT_EVALUABLE_INCIDENT", "incident": incident, "checked": qualifier_text}
+        return {"label": "NOT_EVALUABLE_INCIDENT", "incident": incident, "checked": checked}
     pre = score["precondition"]
     if not pre["d2_met"]:
-        return {"label": "PRECONDITION_FAILED", "precondition": pre, "checked": qualifier_text}
+        return {"label": "PRECONDITION_FAILED", "precondition": pre, "checked": checked}
     d1_carries = (score["d1"].get("carries") or {}).get("label") if pre["d1_met"] else "PRECONDITION_FAILED_AT_D1"
     out = {"label": score["source"]["label"], "qualifier": qualifier_of(score), "distance_label": score.get("distance_label"), "d1_control": d1_carries,
-           "qualified_by_d1": d1_carries != "CARRIES", "checked": qualifier_text}
+           "qualified_by_d1": d1_carries != "CARRIES", "checked": checked}
     if prediction is not None:
-        out["predicted"] = prediction.get("source_label")
+        predicted = prediction.get("source_label")
+        out["predicted"] = predicted
         out["predicted_qualifier"] = prediction.get("qualifier")
-        out["prediction_met"] = prediction.get("source_label") == out["label"]
+        out["prediction_met"] = None if predicted in (None, "NONE") else predicted == out["label"]
         out["distance_predicted"] = prediction.get("distance_label")
-        out["distance_prediction_met"] = prediction.get("distance_label") == out["distance_label"]
+        out["distance_prediction_met"] = None if prediction.get("distance_label") in (None, "NONE") else prediction.get("distance_label") == out["distance_label"]
     return out
 
 
@@ -551,7 +582,7 @@ class Runner:
     inputs_loader: Callable[[Path, Callable[[Path], bool]], Any] | None = None
     snapshot_verifier: Callable[[rt.ModelConfig], Any] = verify_snapshot
     weights_loader: Callable[[Any], pm.Weights] = pm.Weights.from_model
-    program_loader: Callable[[Any, int], atp.LayerProgram] = atp.LayerProgram.from_model
+    program_loader: Callable[[Any, int, Sequence[int]], ptest.ValueProgram] = ptest.ValueProgram.from_model
     tracked: Callable[[Path], bool] = run102._git_tracked
     clean: Callable[[Path], bool] = run102._git_clean
     head: Callable[[], str] = run102._git_head
@@ -568,7 +599,7 @@ class Runner:
             injected += [name for name, value, default in (
                 ("model_loader", self.model_loader, load_model), ("tokenizer_loader", self.tokenizer_loader, run102._load_tokenizer),
                 ("snapshot_verifier", self.snapshot_verifier, verify_snapshot), ("weights_loader", self.weights_loader, pm.Weights.from_model),
-                ("program_loader", self.program_loader, atp.LayerProgram.from_model), ("tracked", self.tracked, run102._git_tracked),
+                ("program_loader", self.program_loader, ptest.ValueProgram.from_model), ("tracked", self.tracked, run102._git_tracked),
                 ("clean", self.clean, run102._git_clean), ("head", self.head, run102._git_head), ("changed_paths", self.changed_paths, run102._git_changed_paths),
                 ("uncommitted", self.uncommitted, run102._git_uncommitted), ("versions", self.versions, collect_versions)) if value != default]
             if self.inputs_loader is not None:
@@ -710,6 +741,7 @@ class Runner:
         taken: dict[int, int] = {}
         statuses, frames = [], {}
         d_adjectives = {int(frame.suffix_ids[0]) for frame in inputs.d_frames}
+        excluded = set(exclusions.target_form_ids) | set(exclusions.prior_noun_ids) | set(exclusions.earlier_cue_ids)
         for number, text in CANDIDATES:
             entry, frame = ri.candidate_status(tokenizer, number, text, exclusions, ri.PRODUCTION, ids025, taken)
             reasons = list(entry["reasons"])
@@ -721,6 +753,9 @@ class Runner:
             if frame is not None:
                 if int(frame.suffix_ids[0]) in d_adjectives:
                     reasons.append("the adjective is a D frame's")
+                hits = [pm._decode(tokenizer, [int(i)]) for i in frame.prefix_ids if int(i) in excluded]
+                if hits:
+                    reasons.append(f"prefix tokens are excluded types: {hits}")  # 105's rule (its run.py:850–854)
                 d1 = pm.Frame(pm.COORDINATED_TEMPLATE, FORMATS["c6_d1"].format(number=number), frame.prefix_ids, frame.suffix_ids, dict(CUE_IDS),
                               text, origin="extension")
                 d2 = ptest.gap_frame(d1, INSERT_ID, FORMATS["c6_d2"].format(number=number), d2_text(text))
@@ -761,21 +796,25 @@ class Runner:
 
     def frames_106(self, *, require_committed: bool = True) -> dict[str, Any]:
         payload = self.committed(self.file("frames"), FILES["frames"]) if require_committed else _json(self.file("frames"))
-        return {"e6": [ptest.frame_from_entry(entry) for entry in payload["e6"]],
-                "c6": [{"number": int(entry["number"]), "d1": ptest.frame_from_entry(entry["d1"]), "d2": ptest.frame_from_entry(entry["d2"])}
-                       for entry in payload["c6"]],
+
+        def pairs(entries: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+            return [{"number": int(entry["number"]), "d1": ptest.frame_from_entry(entry["d1"]), "d2": ptest.frame_from_entry(entry["d2"])} for entry in entries]
+
+        return {"e6": [ptest.frame_from_entry(entry) for entry in payload["e6"]], "c6": pairs(payload["c6"]), "spares": pairs(payload["spares"]),
                 "gate_d": [ptest.frame_from_entry(entry) for entry in payload["gate"]["d"]], "gate_c3": [int(n) for n in payload["gate"]["c3"]]}
 
     def own_sequences(self, frames: Mapping[str, Any]) -> dict[str, dict[tuple[int, ...], str]]:
+        rows = [*frames["c6"], *frames.get("spares", [])]
         return {"e6": {seq: f"E6 {name}" for seq, name in all_cue_sequences(frames["e6"]).items()},
-                "c6": {seq: f"C6 {name}" for seq, name in all_cue_sequences([f for pair in frames["c6"] for f in (pair["d1"], pair["d2"])]).items()},
+                "c6": {seq: f"C6 {name}" for seq, name in all_cue_sequences([f for pair in rows for f in (pair["d1"], pair["d2"])]).items()},
                 "gate_d": {seq: f"gate D {name}" for seq, name in all_cue_sequences(frames["gate_d"]).items()}}
 
     def check_frames(self, frames: Mapping[str, Any], spent: "External") -> None:
         c6 = frames["c6"]
-        if len(c6) != self.setup.n_frames or len({pair["number"] for pair in c6}) != len(c6):
-            raise PhaseError(f"C₆ must hold {self.setup.n_frames} distinct rows")
-        for pair in c6:
+        rows = [*c6, *frames.get("spares", [])]
+        if len(c6) != self.setup.n_frames or len({pair["number"] for pair in rows}) != len(rows):
+            raise PhaseError(f"C₆ must hold {self.setup.n_frames} distinct rows, distinct from the spares")
+        for pair in rows:
             d1, d2 = pair["d1"], pair["d2"]
             if type(d1) is not pm.Frame or d1.p_t != d1.p_c + 1 or dict(d1.cue_ids) != CUE_IDS:
                 raise PhaseError(f"{d1.frame_id}: not a distance-1 one/two frame")
@@ -836,6 +875,53 @@ class Runner:
             gradable[int(key)] = entry["verdict"]
         return decisions, notes, gradable
 
+    @staticmethod
+    def validate_user_check(record: Mapping[str, Any], c6: Sequence[int], spares: Sequence[int]) -> tuple[dict[int, str], bool]:
+        """The user's check of C₆ before the lock (design §2): a keep or flag (a flag with a reason) for every frozen C₆ row
+        and for any spare the user was shown, or the user's explicit waiver, quoted verbatim."""
+        if record.get("experiment") != EXPERIMENT or record.get("kind") != "user check of C6":
+            raise PhaseError("not Experiment 106's user check of C₆")
+        for key in ("checker", "date", "instructions"):
+            if not str(record.get(key, "")).strip():
+                raise PhaseError(f"the user check records no {key}")
+        waiver = record.get("waiver")
+        rows = record.get("decisions") or {}
+        if waiver is not None:
+            if not str((waiver or {}).get("text", "")).strip() or rows:
+                raise PhaseError("a waiver quotes the user's words and carries no decisions")
+            return {}, True
+        numbers = {int(key) for key in rows}
+        if not set(int(n) for n in c6) <= numbers or not numbers <= set(int(n) for n in (*c6, *spares)):
+            raise PhaseError("the user check must decide every frozen C₆ row, and only C₆ rows and spares")
+        decisions = {}
+        for key, entry in rows.items():
+            if entry.get("decision") not in ("keep", "flag") or (entry["decision"] == "flag" and not str(entry.get("reason", "")).strip()):
+                raise PhaseError(f"row {key}: keep, or flag with a reason")
+            decisions[int(key)] = entry["decision"]
+        return decisions, False
+
+    def final_c6(self, frames: Mapping[str, Any], *, require_committed: bool = True) -> tuple[list[int], str, str]:
+        """C₆ as the lock takes it: the frozen rows the user keeps, filled to 36 from the spares in their frozen order (each one
+        the user decided and kept); every frozen row after a waiver. Returns the numbers, the qualifier and the record's sha256."""
+        path = self.file("user_check")
+        record = self.committed(path, FILES["user_check"]) if require_committed else _json(path)
+        c6 = [pair["number"] for pair in frames["c6"]]
+        spares = [pair["number"] for pair in frames["spares"]]
+        decisions, waived = self.validate_user_check(record, c6, spares)
+        if waived:
+            return sorted(c6), CHECKED["waiver"], rc.file_sha256(path)
+        kept = [n for n in c6 if decisions[n] == "keep"]
+        for number in spares:
+            if len(kept) >= self.setup.n_frames:
+                break
+            if number not in decisions:
+                raise PhaseError(f"the spare {number} is needed but the user check does not decide it")
+            if decisions[number] == "keep":
+                kept.append(number)
+        if len(kept) < self.setup.n_frames:
+            raise PhaseError(f"C₆ falls short after the user check ({len(kept)} < {self.setup.n_frames}); 106 stops for a reviewed revision")
+        return sorted(kept), CHECKED["user"], rc.file_sha256(path)
+
     def validate(self) -> int:
         inputs = self.inputs()
         for config in self.setup.models.values():
@@ -885,19 +971,23 @@ class Runner:
             self.log(f"freeze shortfall: {len(ordered)} kept, eligible and fresh rows < {self.setup.n_frames}; nothing was written (design §2)")
             return 3
         chosen = ordered[: self.setup.n_frames]
+        spares = ordered[self.setup.n_frames:]
         e6, rejected_e6 = self.e6_frames(tokenizer, spent, gradable)
         stale = sorted(name for seq, name in all_cue_sequences(e6).items() if seq in executed)
         if stale:
             raise PhaseError(f"E₆'s distance-2 sequences were executed before: {stale[:3]}")
         gate_d = self.gate_d_frames(tokenizer, inputs)
         c6 = [{"number": n, "d1": frames[n][0], "d2": frames[n][1]} for n in sorted(chosen)]
-        built = {"e6": e6, "c6": c6, "gate_d": gate_d, "gate_c3": list(self.setup.gate_c3)}
+        spare_pairs = [{"number": n, "d1": frames[n][0], "d2": frames[n][1]} for n in spares]
+        built = {"e6": e6, "c6": c6, "spares": spare_pairs, "gate_d": gate_d, "gate_c3": list(self.setup.gate_c3)}
         self.check_frames(built, spent)
         if set(self.setup.gate_c3) & {int(frame.frame_id.rsplit("-", 1)[1]) for frame in e6} or not set(self.setup.gate_c3) <= set(spent.c3_frames):
             raise PhaseError("the gate's C₃ frames must be C₃ frames outside E₆")
         payload = {"kind": "Experiment 106's frames E₆, C₆ and the gate's, frozen from the tokenizer, the text rules and the committed linguistic check alone; no model output",
                    "e6": [{**frame.to_dict(), "number": int(frame.frame_id.rsplit("-", 1)[1]), "adjective": pm._decode(tokenizer, [frame.suffix_ids[1]]).strip()} for frame in e6],
                    "c6": [{"number": pair["number"], "note": notes[pair["number"]], "d1": pair["d1"].to_dict(), "d2": pair["d2"].to_dict()} for pair in c6],
+                   "spares": [{"number": pair["number"], "note": notes[pair["number"]], "d1": pair["d1"].to_dict(), "d2": pair["d2"].to_dict()}
+                              for pair in spare_pairs],
                    "gate": {"c3": list(self.setup.gate_c3), "d": [frame.to_dict() for frame in gate_d]},
                    "order": ordered, "chosen": sorted(chosen), "e6_rejected": {str(k): v for k, v in rejected_e6.items()},
                    "candidates": statuses, "check_sha256": rc.file_sha256(self.file("check")), "g7_executed_sequences": len(executed),
@@ -906,7 +996,7 @@ class Runner:
         state["frames_sha256"] = rc.file_sha256(written)
         state["phases"]["freeze"] = {"status": "complete", "commit": self.head(), "frames_sha256": state["frames_sha256"]}
         self.write_state(state)
-        self.log(f"froze C₆ {sorted(chosen)} and E₆ ({len(e6)} frames); wrote {written.name} for review and commit")
+        self.log(f"froze C₆ {sorted(chosen)}, the spares {spares} and E₆ ({len(e6)} frames); wrote {written.name} for review and commit")
         return 0
 
     # -- run marks ----------------------------------------------------------------
@@ -984,7 +1074,7 @@ class Runner:
                 raise PhaseError("a reproduction re-run after a mismatch or a pass needs a committed fix since that attempt")
         spent = self.spent()
         inputs = self.inputs()
-        runtimes = {tag: self.check_runtime(inputs, self.setup.models[tag]) for tag in self.setup.model_order}
+        runtimes, archives = self.preflight(spent, inputs)  # every snapshot and archive before the mark (the review's S4)
         attempt = len(attempts) + 1
         run_id = self._begin(state, "reproduce", {"attempt": attempt})
         provenance = self.provenance()
@@ -992,7 +1082,7 @@ class Runner:
         saved: dict[str, Any] = {}
         try:
             for tag in self.setup.model_order:
-                results[tag] = self.gate(state, attempt, tag, frames=frames, spent=spent, inputs=inputs, saved=saved)
+                results[tag] = self.gate(state, attempt, tag, frames=frames, spent=spent, inputs=inputs, saved=saved, archive=archives[tag])
                 results[tag]["runtime"] = runtimes[tag]
         except BaseException as error:  # noqa: BLE001 - after a ledger, an incident
             if not self._ran(state, "reproduce", {"attempt": attempt}) and not isinstance(error, (MismatchError, EnvironmentMismatch)):
@@ -1032,55 +1122,69 @@ class Runner:
                  f"wrote {FILES['reproduction']}")
         return 0
 
+    def preflight(self, spent: "External", inputs: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Every model's snapshot, runtime and 103 archive, checked before a model phase's mark."""
+        runtimes, archives = {}, {}
+        for tag in self.setup.model_order:
+            self.snapshot_verifier(self.setup.models[tag])
+            runtimes[tag] = self.check_runtime(inputs, self.setup.models[tag])
+            archives[tag] = spent.archive(tag)
+        return runtimes, archives
+
     def gate(self, state: dict[str, Any], attempt: int, tag: str, *, frames: Mapping[str, Any], spent: "External", inputs: Any,
-             saved: dict[str, Any]) -> dict[str, Any]:
-        """One model's gate: (a) the C₃ gate frames at distance 1 (plain, T whole, T all-sources split) against 103's archive;
-        (b) the gate's D frames at distance 2 (plain, T whole, all, cue, mid). The identity check and the all-sources split
-        against the whole patch on every frame."""
+             saved: dict[str, Any], archive: Mapping[str, Any]) -> dict[str, Any]:
+        """One model's gate (design §7, step 4): (a) the C₃ gate frames at distance 1 (plain, T whole, T all-sources split)
+        against 103's archive; (b) the gate's D frames at distance 2, every distance-2 path explore will use: T whole and
+        the joint and value-only parts, one head of a multi-head T alone, one head outside T alone (a second-round arm),
+        ``R_m(0)`` and the value-only prefix part (both bit for bit: they change nothing). The identity check, and the
+        all-sources split against the whole patch, on every frame."""
         config = self.setup.models[tag]
         read_set = list(self.setup.read_sets[tag])
         tolerance = float(spent.tolerances[tag])
         c3 = [spent.c3_frames[number] for number in frames["gate_c3"]]
         gate_d = list(frames["gate_d"])
+        outside = first_outside(read_set, config.n_layers, config.n_heads)
         arms_a = head_arms("T", read_set, ("whole", "all"))
-        arms_b = head_arms("T", read_set, ("whole", "all", "cue", "mid")) + [Arm("RM-L00", part="p_m", layer=0)]
+        arms_b = head_arms("T", read_set, ("whole", "all", "cue", "mid", "self", "prefix", "cueV", "midV", "prefixV")) + [Arm("RM-L00", part="p_m", layer=0)]
+        if len(read_set) > 1:
+            arms_b += head_arms(canonical_heads(read_set)[0], (canonical_heads(read_set)[0],), ("whole", "cue", "mid"))
+        arms_b += round2_arms([outside])
         keys = [key for frame in c3 for key in plan_keys(frame, arms_a)] + [key for frame in gate_d for key in plan_keys(frame, arms_b)]
         allowed = {seq for frame in c3 for seq in (frame.prompt_ids(CUES["ref"]), frame.prompt_ids(CUES["two"]))}
         allowed |= {seq for frame in gate_d for seq in (frame.prompt_ids(CUES["ref"]), frame.prompt_ids(CUES["two"]))}
         forbidden = {seq: name for seq, name in self.forbidden(frames, spent).items() if seq not in allowed}
         model = self.load(config)
         nouns, scorable = self.nouns_for(model, inputs)
-        programs = programs_for(model, layers_of(read_set), self.program_loader)
+        programs = programs_for(model, [*read_set, outside], self.program_loader)
         ex = self.executor(state, f"reproduce|{tag}|a{attempt}", keys, model=model, config=config, forbidden=forbidden, nouns=nouns, scorable=scorable)
-        archive = spent.archive(tag)
-        out: dict[str, Any] = {"frames": {}, "differing": []}
+        out: dict[str, Any] = {"frames": {}, "differing": [], "not_bitwise": [], "outside_head": outside}
         contrasts_all: dict[str, Any] = {}
         identity_max, all_max = 0.0, 0.0
         for frame, arms in [*[(frame, arms_a) for frame in c3], *[(frame, arms_b) for frame in gate_d]]:
-            sites = ptest.capture_sites(frame, n_layers=config.n_layers, n_heads=config.n_heads, value_layers=layers_of(read_set),
+            sites = ptest.capture_sites(frame, n_layers=config.n_layers, n_heads=config.n_heads, value_layers=layers_of([*read_set, outside]),
                                         profile=isinstance(frame, ptest.GapFrame))  # R_m(0) needs the input of layer 0 at p_m
             plain, contrasts = run_plain(ex, frame, sites)
             measured = run_arms(ex, frame, plain, arms, programs, tolerance)
             contrasts.update(measured["contrasts"])
             contrasts_all[frame.frame_id] = contrasts
             errors = measured["identity"]
-            identity_max = max([identity_max, *errors.values()])
             if measured["identity_failed"]:
                 raise MismatchError(f"({tag}) the split's identity check failed on {frame.frame_id}: {measured['identity_failed']}")
-            ref = float(contrasts[plain_tag("ref")].mean())
+            identity_max = max([identity_max, *errors.values()])
             gaps = {}
             for direction in (md1.INSTALL, md1.BLOCK):
                 whole = float(contrasts[arm_tag(Arm("T-whole").detail, direction)].mean())
                 every = float(contrasts[arm_tag(Arm("T-all").detail, direction)].mean())
                 gaps[direction] = abs(every - whole)
+            if not all(math.isfinite(gap) and gap <= ALL_SPLIT_TOLERANCE for gap in gaps.values()):
+                raise MismatchError(f"({tag}) the all-sources split differs from the whole patch on {frame.frame_id}: {gaps} > {ALL_SPLIT_TOLERANCE} nat")
             all_max = max([all_max, *gaps.values()])
-            entry = {"identity": errors, "all_split_gap": gaps, "full": float(contrasts[plain_tag("two")].mean()) - ref}
-            if isinstance(frame, ptest.GapFrame):  # R_m(0): " very" is the same token in both runs, so the patch changes nothing
-                rm0 = {direction: torch.equal(contrasts[arm_tag(Arm("RM-L00").detail, direction)], contrasts[plain_tag("ref" if direction == md1.INSTALL else "two")])
-                       for direction in (md1.INSTALL, md1.BLOCK)}
-                entry["rm0_bitwise"] = rm0
-                if not all(rm0.values()):
-                    out["differing_rm0"] = out.get("differing_rm0", []) + [frame.frame_id]
+            entry = {"identity": errors, "all_split_gap": gaps, "full": float(contrasts[plain_tag("two")].mean()) - float(contrasts[plain_tag("ref")].mean())}
+            if isinstance(frame, ptest.GapFrame):  # R_m(0) and the prefix's value-only part change nothing: bit for bit
+                bitwise = {f"{name}|{direction}": torch.equal(contrasts[arm_tag(Arm(name).detail, direction)], contrasts[plain_tag("ref" if direction == md1.INSTALL else "two")])
+                           for name in ("RM-L00", "T-prefixV") for direction in (md1.INSTALL, md1.BLOCK)}
+                entry["bitwise"] = bitwise
+                out["not_bitwise"] += [f"{frame.frame_id}|{key}" for key, equal in bitwise.items() if not equal]
             if frame.frame_id in {f.frame_id for f in c3}:
                 reference = archive.get(frame.frame_id, {})
                 compared = {plain_tag("ref"): plain_tag("ref"), plain_tag("two"): plain_tag("two"),
@@ -1096,13 +1200,11 @@ class Runner:
         gc.collect()
         if out["differing"]:
             raise EnvironmentMismatch(f"({tag}) {len(out['differing'])} contrasts differ from 103's archive, e.g. {out['differing'][:3]}")
-        if out.get("differing_rm0"):
-            raise MismatchError(f"({tag}) R_m(0) does not reproduce the plain contrasts bit for bit on {out['differing_rm0']}")
-        if all_max > ALL_SPLIT_TOLERANCE:
-            raise MismatchError(f"({tag}) the all-sources split differs from the whole patch by {all_max:.3g} nat > {ALL_SPLIT_TOLERANCE}")
+        if out["not_bitwise"]:
+            raise MismatchError(f"({tag}) a patch that changes nothing did not reproduce the plain contrasts bit for bit: {out['not_bitwise'][:4]}")
         return out
 
-    def forbidden(self, frames: Mapping[str, Any], spent: "External") -> dict[tuple[int, ...], str]:
+    def forbidden(self, frames: Mapping[str, Any], spent: "External") -> dict[tuple[int, ...], str]:  # design §2's guards
         """Every spent set (102's C and reserve, C₃, C₄, 105's D₂ and C₂) and 106's own frames; a phase lifts only its own
         one/two prompts (design §2)."""
         out = dict(spent.guarded)
@@ -1130,7 +1232,7 @@ class Runner:
         inputs = self.inputs()
         e6 = list(frames["e6"])
         rt.assert_fresh(all_cue_sequences(e6), spent.executed | self.own_executed(state, frames), what="the explore barrier")
-        runtimes = {tag: self.check_runtime(inputs, self.setup.models[tag]) for tag in self.setup.model_order}
+        runtimes, archives = self.preflight(spent, inputs)  # every snapshot and archive before the mark (the review's S4)
         base = {"kind": "Experiment 106's exploration on E₆ at distance 2 (descriptive; it sets the lock's predictions)",
                 "frames_sha256": rc.file_sha256(self.file("frames")), "reproduction_sha256": rc.file_sha256(self.file("reproduction")), "runtimes": runtimes,
                 **self.provenance()}
@@ -1140,7 +1242,7 @@ class Runner:
         interrupted: BaseException | None = None
         for index, tag in enumerate(self.setup.model_order):
             try:
-                block["models"][tag] = self.explore_model(state, tag, frames=frames, spent=spent, inputs=inputs)
+                block["models"][tag] = self.explore_model(state, tag, frames=frames, spent=spent, inputs=inputs, archive=archives[tag])
                 self.write_state(state)
             except BaseException as error:  # noqa: BLE001 - an incident voids this model's exploration
                 if not any(name.startswith("explore|") for name in state["ledgers"]):
@@ -1162,17 +1264,20 @@ class Runner:
         block.pop("running", None)
         self.write_state(state)
         record = _json(written)
-        self.log(f"explore complete; E₆'s labels: { {tag: (entry.get('predictions') or {}).get('source_label') for tag, entry in record['models'].items()} }; wrote {written.name}")
-        return 2 if interrupted is not None or any(entry["status"] != "complete" for entry in block["models"].values()) else 0
+        stops = exploration_stops(record)
+        self.log(f"explore complete; E₆'s labels: { {tag: (entry.get('predictions') or {}).get('source_label') for tag, entry in record['models'].items()} }; "
+                 f"wrote {written.name}" + (f"; 106 STOPS before the lock: {stops}" if stops else ""))
+        return 2 if interrupted is not None or stops or any(entry["status"] != "complete" for entry in block["models"].values()) else 0
 
     def e6_pairs(self, frames: Mapping[str, Any], spent: "External") -> list[tuple[pm.Frame, ptest.GapFrame]]:
         """E₆'s frames paired with their distance-1 forms, C₃'s frames (design §2)."""
         return [(spent.c3_frames[int(frame.frame_id.rsplit("-", 1)[1])], frame) for frame in frames["e6"]]
 
-    def explore_model(self, state: dict[str, Any], tag: str, *, frames: Mapping[str, Any], spent: "External", inputs: Any) -> dict[str, Any]:
-        """E₆ on one model (design §4): round 1 runs each frame's distance-1 plain runs (C₃'s spent prompts, for the attention
-        baseline) and, at distance 2, the plain runs, T's arms and the residual profiles; round 2 the cue-attending heads
-        outside T, alone."""
+    def explore_model(self, state: dict[str, Any], tag: str, *, frames: Mapping[str, Any], spent: "External", inputs: Any,
+                      archive: Mapping[str, Any]) -> dict[str, Any]:
+        """E₆ on one model (design §4): round 1 runs each frame's distance-1 plain runs (C₃'s spent prompts, for the d1 weak
+        flags and the attention baseline; compared with 103's archive) and, at distance 2, the plain runs, T's arms and the
+        residual profiles; round 2 the cue-attending heads outside T, alone. Each round loads only its heads' value programs."""
         config = self.setup.models[tag]
         read_set = list(self.setup.read_sets[tag])
         tolerance = float(spent.tolerances[tag])
@@ -1183,9 +1288,8 @@ class Runner:
         keys1 = [key for d1, d2 in pairs for key in (*plan_keys(d1, []), *plan_keys(d2, arms1))]
         model = self.load(config)
         nouns, scorable = self.nouns_for(model, inputs)
-        programs = programs_for(model, range(config.n_layers), self.program_loader)
+        programs = programs_for(model, read_set, self.program_loader)
         ex = self.executor(state, f"explore|{tag}|r1", keys1, model=model, config=config, forbidden=forbidden, nouns=nouns, scorable=scorable)
-        archive = spent.archive(tag)
         contrasts: dict[str, dict[str, torch.Tensor]] = {}
         attention: dict[str, Any] = {}
         identity: dict[str, Any] = {}
@@ -1209,6 +1313,8 @@ class Runner:
             void += measured["void"]
             plains[d2.frame_id] = plain
         accounting1 = ex.finish()
+        programs = None
+        gc.collect()
         e6 = [d2 for _, d2 in pairs]
         measured1 = recoveries({frame.frame_id: contrasts[frame.frame_id] for frame in e6}, [])
         weak = {frame.frame_id: md1.weak(measured1["full"][frame.frame_id]) for frame in e6}
@@ -1222,6 +1328,7 @@ class Runner:
         accounting2 = None
         if arms2:
             keys2 = [key for frame in e6 for key in plan_keys(frame, arms2, plain=False)]
+            programs = programs_for(model, chosen, self.program_loader)
             ex = self.executor(state, f"explore|{tag}|r2", keys2, model=model, config=config, forbidden=forbidden, nouns=nouns, scorable=scorable)
             for frame in e6:
                 measured = run_arms(ex, frame, plains[frame.frame_id], arms2, programs, tolerance)
@@ -1234,10 +1341,11 @@ class Runner:
         path = self.output_dir / "explore" / f"{tag}.pt"
         _save_durably({"contrasts": contrasts, "attention": attention, "identity": identity}, path)
         score = self.score_explore(tag, contrasts, attention, pairs, read_set, chosen, config.n_layers, config.n_heads)
+        t_void = [tag_ for tag_ in void if is_t_arm(tag_)]
         return {"status": "complete", "measurements": {"file": str(path.relative_to(Path(self.root))), "sha256": rc.file_sha256(path)},
-                "accounting": {"r1": accounting1, "r2": accounting2}, "round2_heads": chosen, "void": void, "d1_plain_equal_103": d1_equal,
+                "accounting": {"r1": accounting1, "r2": accounting2}, "round2_heads": chosen, "void": void, "t_void": t_void, "d1_plain_equal_103": d1_equal,
                 "identity_max": max((value for by_frame in identity.values() for value in by_frame.values()), default=None),
-                "score": normalized(score), "predictions": normalized(predictions_of(score, void=bool(void)))}
+                "score": normalized(score), "predictions": normalized(predictions_of(score, void=bool(t_void)))}
 
     @staticmethod
     def score_explore(tag: str, contrasts: Mapping[str, Any], attention: Mapping[str, Any], pairs: Sequence[tuple[pm.Frame, ptest.GapFrame]],
@@ -1273,8 +1381,8 @@ class Runner:
 
     def _write_model_record(self, phase: str, models: Mapping[str, Any], base: Mapping[str, Any], run: str | None) -> Path:
         if phase == "explore":
-            entries = {tag: {key: entry[key] for key in ("measurements", "accounting", "round2_heads", "void", "d1_plain_equal_103", "identity_max", "score",
-                                                     "predictions")}
+            entries = {tag: {key: entry[key] for key in ("measurements", "accounting", "round2_heads", "void", "t_void", "d1_plain_equal_103", "identity_max",
+                                                     "score", "predictions")}
                        if entry.get("status") == "complete" else {"status": "incident", "message": entry.get("message"), "predictions": predictions_of(None)}
                        for tag, entry in models.items()}
             return self.write_file("exploration", {**dict(base), "models": entries, "run": run})
@@ -1282,23 +1390,32 @@ class Runner:
         results = {tag: {key: entry[key] for key in ("measurements", "accounting", "void", "identity_max", "score")} for tag, entry in models.items()
                    if entry.get("status") == "complete"}
         incidents = {tag: entry["message"] for tag, entry in models.items() if entry.get("status") != "complete"}
-        answers = {tag: answer_of((results.get(tag) or {}).get("score"), incidents.get(tag), (lock.get("predictions") or {}).get(tag)) for tag in self.setup.model_order}
+        split_incidents = {tag: f"the split's identity check failed in confirm: {len(entry['void'])} void runs" for tag, entry in results.items() if entry["void"]}
+        checked = str(lock.get("checked") or CHECKED["waiver"])
+        answers = {tag: answer_of((results.get(tag) or {}).get("score"), incidents.get(tag), (lock.get("predictions") or {}).get(tag), checked) for tag in self.setup.model_order}
         family = holm_family({tag: entry["score"] for tag, entry in results.items()})
-        return self.write_file("confirm", {**dict(base), "results": results, "incidents": incidents, "answer": answers, "holm": family, "run": run})
+        return self.write_file("confirm", {**dict(base), "results": results, "incidents": incidents, "split_incidents": split_incidents, "answer": answers,
+                                           "holm": family, "run": run})
 
     # -- lock ---------------------------------------------------------------------
 
-    def lock_payload(self, frames: Mapping[str, Any], exploration: Mapping[str, Any]) -> dict[str, Any]:
+    def c6_pairs(self, frames: Mapping[str, Any], numbers: Sequence[int]) -> list[dict[str, Any]]:
+        """The final C₆'s rows (frozen rows and spares) by number, in number order."""
+        by_number = {pair["number"]: pair for pair in (*frames["c6"], *frames["spares"])}
+        return [by_number[int(n)] for n in sorted(int(n) for n in numbers)]
+
+    def lock_payload(self, frames: Mapping[str, Any], exploration: Mapping[str, Any], numbers: Sequence[int]) -> dict[str, Any]:
         models = {}
+        c6 = self.c6_pairs(frames, numbers)
         for tag in self.setup.model_order:
             read_set = list(self.setup.read_sets[tag])
-            manifest = sorted(key for pair in frames["c6"] for key in (*plan_keys(pair["d1"], t_arms(read_set, gap=False, per_head=False)),
-                                                                        *plan_keys(pair["d2"], t_arms(read_set, gap=True, per_head=True))))
+            manifest = sorted(key for pair in c6 for key in (*plan_keys(pair["d1"], t_arms(read_set, gap=False, per_head=False)),
+                                                            *plan_keys(pair["d2"], t_arms(read_set, gap=True, per_head=True))))
             models[tag] = {"T": read_set, "arms_d1": [arm.to_json() for arm in t_arms(read_set, gap=False, per_head=False)],
                            "arms_d2": [arm.to_json() for arm in t_arms(read_set, gap=True, per_head=True)], "manifest": manifest,
                            "manifest_sha256": pm.sha256_text(pm.canonical_json(manifest))}
-        predictions = {tag: (exploration["models"].get(tag) or {}).get("predictions") for tag in self.setup.model_order}
-        return {"models": models, "predictions": predictions}
+        predictions = {tag: (exploration["models"].get(tag) or {}).get("predictions") or predictions_of(None) for tag in self.setup.model_order}
+        return {"models": models, "predictions": predictions, "c6": [pair["number"] for pair in c6]}
 
     @one_at_a_time
     def lock(self) -> int:
@@ -1314,28 +1431,33 @@ class Runner:
             raise PhaseError("the lock needs the committed exploration record of the explore run")
         if exploration.get("frames_sha256") != rc.file_sha256(self.file("frames")) or exploration.get("reproduction_sha256") != rc.file_sha256(self.file("reproduction")):
             raise PhaseError("the exploration record does not bind the committed frames and reproduction")
-        voided = {tag: entry.get("void") for tag, entry in exploration["models"].items() if entry.get("void")}
-        if voided:
-            raise PhaseError(f"the exploration had split-identity failures ({voided}); 106 stops for a reviewed revision (design §5.6)")
+        stops = exploration_stops(exploration)
+        if stops:
+            raise PhaseError(f"the exploration stops 106 before the lock ({stops}); a reviewed revision decides (design §5.6, §7)")
         if "confirm" in state["phases"] or any(self.tracked(self.file(name)) for name in ("lock", "preregistration")):
             raise PhaseError("the lock is committed (or confirm has started); it is never rewritten")
+        numbers, checked, user_check_sha256 = self.final_c6(frames)  # the user's check (or waiver), committed (design §2)
         self.rederive_exploration(exploration, frames)
         spent = self.spent()
-        payload = {"kind": "Experiment 106's preregistration lock", **self.lock_payload(frames, exploration),
-                   "files": {name: rc.file_sha256(self.file(name)) for name in ("check", "frames", "reproduction", "exploration")},
-                   "records": dict(spent.record_pins), "modules": {**module_digests([MODULE_PATH]), **spent.code_binding},
-                   "runner_sha256": rc.file_sha256(CODE_ROOT / RUNNER_PATH),
+        payload = {"kind": "Experiment 106's preregistration lock", **self.lock_payload(frames, exploration, numbers), "checked": checked,
+                   "files": {name: rc.file_sha256(self.file(name)) for name in ("check", "user_check", "frames", "reproduction", "exploration")},
+                   "records": dict(spent.record_pins), "modules": self.modules(spent), "runner_sha256": rc.file_sha256(CODE_ROOT / RUNNER_PATH),
                    "statistics": {"precondition": self.setup.precondition, "count_fraction": ptest.COUNT_FRACTION, "source_median": ptest.SOURCE_MEDIAN,
-                                  "margin": ptest.SOURCE_MARGIN, "carries_median": md2.CARRIES_MEDIAN, "carries_frame": md2.CARRIES_FRAME,
-                                  "carries_count": md2.CARRIES_COUNT, "share_median": md2.SHARE_MEDIAN, "alpha": str(md2.ALPHA),
-                                  "bootstrap_seed": md2.BOOTSTRAP_SEED, "bootstrap_resamples": md2.BOOTSTRAP_RESAMPLES, "tolerances": dict(spent.tolerances)},
-                   "c6": [pair["number"] for pair in frames["c6"]], "reproduction_run": reproduction.get("run"), **self.provenance()}
+                                  "margin": ptest.SOURCE_MARGIN, "content_margin": ptest.CONTENT_MARGIN, "value_share": ptest.VALUE_SHARE,
+                                  "carries_median": md2.CARRIES_MEDIAN, "carries_frame": md2.CARRIES_FRAME, "carries_count": md2.CARRIES_COUNT,
+                                  "share_median": md2.SHARE_MEDIAN, "alpha": str(md2.ALPHA), "bootstrap_seed": md2.BOOTSTRAP_SEED,
+                                  "bootstrap_resamples": md2.BOOTSTRAP_RESAMPLES, "tolerances": dict(spent.tolerances)},
+                   "user_check_sha256": user_check_sha256, "reproduction_run": reproduction.get("run"), **self.provenance()}
         written = self.write_file("lock", payload)
         _write_atomic(self.file("preregistration"), self.render_preregistration(_json(written)))
         state["phases"]["lock"] = {"status": "written", "commit": payload["protocol_commit"]}
         self.write_state(state)
         self.log(f"wrote the lock (predictions { {tag: (p or {}).get('source_label') for tag, p in payload['predictions'].items()} }); it is committed after an AI integrity review")
         return 0
+
+    def modules(self, spent: "External") -> dict[str, str]:
+        """The digests the lock binds: the new module, 103's code binding, and 104's and 105's runners (the review's N2)."""
+        return {**module_digests([MODULE_PATH, f"{EXP104}/run.py", f"{EXP105}/run.py"]), **spent.code_binding}
 
     def rederive_exploration(self, exploration: Mapping[str, Any], frames: Mapping[str, Any]) -> None:
         """G0 for the exploration: every complete model's score and predictions recompute from its saved measurements."""
@@ -1349,7 +1471,7 @@ class Runner:
                                        entry["round2_heads"], config.n_layers, config.n_heads)
             saved = None
             if canonical(normalized(score)) != canonical(entry["score"]) or \
-                    canonical(normalized(predictions_of(score, void=bool(entry.get("void"))))) != canonical(entry["predictions"]):
+                    canonical(normalized(predictions_of(score, void=bool(entry.get("t_void"))))) != canonical(entry["predictions"]):
                 raise PhaseError(f"G0: {tag}'s exploration does not re-derive from its saved measurements")
 
     def require_measurements(self, record: Mapping[str, Any], what: str) -> Path:
@@ -1363,11 +1485,12 @@ class Runner:
     def render_preregistration(lock: Mapping[str, Any]) -> str:
         lines = ["# Experiment 106: preregistration (rendered from the lock)", "",
                  f"Lock content sha256: `{lock['content_sha256']}`; protocol commit `{lock['protocol_commit']}`; design revision {lock['design']['revision']}.", "",
-                 f"Scope: {lock['scope']}", "", f"C₆: {lock['c6']}.", ""]
+                 f"Scope: {lock['scope']}", "", f"C₆: {lock['c6']} ({lock['checked']}).", ""]
         for tag, model in lock["models"].items():
             prediction = lock["predictions"].get(tag) or {}
             lines += [f"## {tag}", "", f"- T = {model['T']}; manifest {len(model['manifest'])} keys (sha256 `{model['manifest_sha256']}`).",
-                      f"- Predicted from E₆: source label `{prediction.get('source_label')}`, whole read at distance 2 `{prediction.get('distance_label')}`; "
+                      f"- Predicted from E₆: source label `{prediction.get('source_label')}` (qualifier {prediction.get('qualifier')}), whole read at distance 2 "
+                      f"`{prediction.get('distance_label')}`; "
                       f"medians rec(T) {prediction.get('median_rec_T')}, rec_cue {prediction.get('median_rec_cue')}, rec_mid {prediction.get('median_rec_mid')}.", ""]
         lines += [f"Statistics and labels: design revision {lock['design']['revision']} §6, bound by the lock's digest and the protocol commit.", ""]
         return "\n".join(lines)
@@ -1391,14 +1514,14 @@ class Runner:
             if rc.file_sha256(self.file(name)) != digest:
                 raise PhaseError(f"{FILES[name]} is not the file the lock binds")
         spent = self.spent()
-        if dict(lock["records"]) != dict(spent.record_pins) or lock["modules"] != {**module_digests([MODULE_PATH]), **spent.code_binding} \
-                or lock["runner_sha256"] != rc.file_sha256(CODE_ROOT / RUNNER_PATH):
+        if dict(lock["records"]) != dict(spent.record_pins) or lock["modules"] != self.modules(spent) or lock["runner_sha256"] != rc.file_sha256(CODE_ROOT / RUNNER_PATH):
             raise PhaseError("the code or the records differ from the lock's digests")
         exploration = self.committed(self.file("exploration"), FILES["exploration"])
-        if canonical(self.lock_payload(frames, exploration)) != canonical({key: lock[key] for key in ("models", "predictions")}):
-            raise PhaseError("the lock's models and predictions are not the ones its records give")
+        numbers, checked, _ = self.final_c6(frames)
+        if canonical(self.lock_payload(frames, exploration, numbers)) != canonical({key: lock[key] for key in ("models", "predictions", "c6")}) or checked != lock["checked"]:
+            raise PhaseError("the lock's models, predictions and C₆ are not the ones its records give")
         inputs = self.inputs()
-        c6 = list(frames["c6"])
+        c6 = self.c6_pairs(frames, lock["c6"])
         c6_frames = [f for pair in c6 for f in (pair["d1"], pair["d2"])]
         rt.assert_fresh(all_cue_sequences(c6_frames), spent.executed | self.own_executed(state, frames), what="the confirm barrier")
         runtimes = {}
@@ -1411,7 +1534,8 @@ class Runner:
         block = state["phases"]["confirm"]
         block["models"] = {}
         interrupted: BaseException | None = None
-        forbidden = {seq: name for seq, name in self.forbidden(frames, spent).items() if seq not in set(all_cue_sequences(c6_frames))}
+        allowed = {frame.prompt_ids(CUES[cue]) for frame in c6_frames for cue in ("ref", "two")}  # one/two only (design §2)
+        forbidden = {seq: name for seq, name in self.forbidden(frames, spent).items() if seq not in allowed}
         for index, tag in enumerate(self.setup.model_order):
             try:
                 block["models"][tag] = self.confirm_model(state, tag, lock=lock, c6=c6, spent=spent, inputs=inputs, forbidden=forbidden)
@@ -1450,7 +1574,7 @@ class Runner:
             raise IncidentError(f"{tag}: the confirm keys are not the lock's manifest")
         model = self.load(config)
         nouns, scorable = self.nouns_for(model, inputs)
-        programs = programs_for(model, layers_of(read_set), self.program_loader)
+        programs = programs_for(model, read_set, self.program_loader)
         ex = self.executor(state, f"confirm|{tag}", ordered, model=model, config=config, forbidden=forbidden, nouns=nouns, scorable=scorable)
         contrasts: dict[str, dict[str, torch.Tensor]] = {}
         attention: dict[str, Any] = {}
@@ -1508,23 +1632,33 @@ class Runner:
             exploration = self.committed(self.file("exploration"), FILES["exploration"])
             self.rederive_exploration(exploration, frames)
             scores = {}
+            c6 = self.c6_pairs(frames, lock["c6"])
             for tag, entry in result["results"].items():
                 path = self.require_measurements(entry, f"{tag}'s confirmation")
                 saved = torch.load(path, weights_only=False)
-                score = self.score_model(tag, saved["contrasts"], saved["attention"], frames["c6"], list(self.setup.read_sets[tag]), int(lock["statistics"]["precondition"]))
+                read_set = list(self.setup.read_sets[tag])
+                score = self.score_model(tag, saved["contrasts"], saved["attention"], c6, read_set, int(lock["statistics"]["precondition"]))
                 if canonical(normalized(score)) != canonical(entry["score"]):
                     raise PhaseError(f"G0: {tag}'s score does not recompute from its saved measurements")
+                identity_max = max((value for by_frame in saved["identity"].values() for value in by_frame.values()), default=None)
+                expected = {arm_tag(arm.detail, direction) for pair in c6 for frame, arms in ((pair["d1"], t_arms(read_set, gap=False, per_head=False)),
+                                                                                            (pair["d2"], t_arms(read_set, gap=True, per_head=True)))
+                            for arm in arms if arm.split for direction in (md1.INSTALL, md1.BLOCK) if arm_tag(arm.detail, direction) not in saved["contrasts"][frame.frame_id]}
+                if canonical(identity_max) != canonical(entry["identity_max"]) or sorted(expected) != sorted(set(entry["void"])):
+                    raise PhaseError(f"G0: {tag}'s identity maximum or void runs do not recompute from its saved measurements")
                 scores[tag] = score
-            answers = {tag: answer_of(scores.get(tag), result["incidents"].get(tag), (lock.get("predictions") or {}).get(tag)) for tag in self.setup.model_order}
-            if canonical(answers) != canonical(result["answer"]):
-                raise PhaseError("G0: the answer does not recompute from the saved measurements")
+                saved = None
+            answers = {tag: answer_of(scores.get(tag), result["incidents"].get(tag), (lock.get("predictions") or {}).get(tag), str(lock["checked"]))
+                       for tag in self.setup.model_order}
+            if canonical(answers) != canonical(result["answer"]) or canonical(holm_family(scores)) != canonical(result["holm"]):
+                raise PhaseError("G0: the answer or the Holm family does not recompute from the saved measurements")
             lines += render_result(result, lock, exploration, scores)
             runner_sha256 = rc.file_sha256(CODE_ROOT / RUNNER_PATH)
             lines += [f"Rendered by the runner with sha256 `{runner_sha256}`; the lock binds `{lock['runner_sha256']}` "
                       f"({'the same runner' if runner_sha256 == lock['runner_sha256'] else 'NOT the locked runner: this rendering is not bound by the lock'}).", ""]
         lines += ["No label says that a head outside a read has no causal role, or that a read is the model's algorithm. The source split assigns a "
                   "head's output at the target to its key positions linearly; its parts' effects are measured downstream and need not sum to the "
-                  "whole. Every review of this run is an AI review unless a human is named; the linguistic check of C₆ was an AI check.", ""]
+                  "whole. Every review of this run is an AI review unless a human is named; C₆'s linguistic check is stated with every label.", ""]
         _write_atomic(self.file("report"), "\n".join(lines))
         self.log("rendered report.md")
         return 0
@@ -1532,6 +1666,20 @@ class Runner:
 
 # ---------------------------------------------------------------------------
 # The predictions (design §6) and the report's rendering.
+
+
+def exploration_stops(record: Mapping[str, Any]) -> dict[str, Any]:
+    """What stops 106 before the lock (design §5.6, §7): a split arm of T void in explore (an identity failure), or a
+    distance-1 plain run of E₆ that does not equal 103's archive bit for bit. A second-round head's failure stops nothing."""
+    stops: dict[str, Any] = {}
+    for tag, entry in (record.get("models") or {}).items():
+        t_void = entry.get("t_void") or []
+        mismatched = sorted(frame for frame, equal in (entry.get("d1_plain_equal_103") or {}).items() if not equal)
+        if t_void:
+            stops[f"{tag}:identity"] = f"{len(t_void)} void split runs of T, e.g. {t_void[:2]}"
+        if mismatched:
+            stops[f"{tag}:d1_archive"] = mismatched
+    return stops
 
 
 def predictions_of(score: Mapping[str, Any] | None, *, void: bool = False) -> dict[str, Any]:
@@ -1611,7 +1759,7 @@ class External:
         return self.archive_loader(tag)
 
 
-def authenticate_105(root: Path, state105: Mapping[str, Any]) -> list[str]:
+def authenticate_105(runner: Runner, root: Path, state105: Mapping[str, Any]) -> list[str]:
     """105's ledgers whose sorted keys' sha256 is not an accounting or ledger digest in 105's committed records (none, when
     every ledger authenticates; design §7 step 1)."""
     digests: set[str] = set()
@@ -1629,7 +1777,7 @@ def authenticate_105(root: Path, state105: Mapping[str, Any]) -> list[str]:
                 walk(item, accounting)
 
     for name in ("reproduction", "discovery", "confirm"):
-        walk(_json(root / EXP105 / run105.FILES[name]), False)
+        walk(runner.committed(root / EXP105 / run105.FILES[name], f"105's {run105.FILES[name]}"), False)
     return sorted(name for name, keys in state105.get("ledgers", {}).items() if ledger_digest(keys) not in digests)
 
 
@@ -1662,7 +1810,7 @@ def production_external(runner: Runner) -> External:
     authentication = runner105.ledgers_authentication()
     runner105.require_authenticated(authentication)  # 102's, 103's and 104's ledgers (105's rule)
     state105 = rd.load_results_state(root / "outputs/experiment-105/results.json")
-    unauthenticated = authenticate_105(root, state105)
+    unauthenticated = authenticate_105(runner, root, state105)
     if unauthenticated:
         raise PhaseError(f"105's ledgers {unauthenticated} do not match 105's committed accounting digests")
     executed = runner105.g7_sequences(inputs, state105)

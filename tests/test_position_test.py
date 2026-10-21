@@ -83,17 +83,25 @@ def make_program(seed: int = 0, d_model: int = 8, n_heads: int = 2, d_head: int 
                             r(n_heads, d_head), r(n_heads, d_model, d_head) / 3, r(n_heads, d_head) / 3, r(n_heads, d_head, d_model) / 2, 0, 10000.0)
 
 
-def make_inputs(program: atp.LayerProgram, head: int, keys: int, seed: int) -> ptest.HeadInputs:
+def make_inputs(program: ptest.ValueProgram, head: int, keys: int, seed: int) -> ptest.HeadInputs:
     g = torch.Generator().manual_seed(seed)
-    residuals = tuple(torch.randn(program.W_V.shape[1], generator=g, dtype=torch.float64) for _ in range(keys))
+    residuals = tuple(torch.randn(program.ln_w.numel(), generator=g, dtype=torch.float64) for _ in range(keys))
     row = torch.randn(keys, generator=g, dtype=torch.float64).softmax(dim=0)
-    partial = ptest.HeadInputs(torch.zeros(1, 1, 1, program.W_O.shape[2]), row, residuals)
+    partial = ptest.HeadInputs(torch.zeros(1, 1, 1, program.out(head).shape[1]), row, residuals)
     result = ptest.contributions(program, head, partial).sum(dim=0).to(torch.float32).reshape(1, 1, 1, -1)
     return ptest.HeadInputs(result, row, residuals)
 
 
+def test_the_value_program_equals_the_layer_program() -> None:
+    layer = make_program()
+    program = ptest.ValueProgram.from_layer_program(layer, [1])
+    x = torch.randn(8, generator=torch.Generator().manual_seed(9), dtype=torch.float64)
+    assert torch.allclose(program.value(program.normalize(x), 1), layer.v(layer.normalize(x))[1], atol=1e-12)
+    assert torch.equal(program.out(1), layer.W_O[1]) and set(program.W_V) == {1}
+
+
 def test_the_split_replacement_and_its_identity() -> None:
-    program = make_program()
+    program = ptest.ValueProgram.from_layer_program(make_program(), [0, 1])
     frame = ptest.gap_frame(d1_frame(), 1077, "pos-106-d2-1", "t {cue}")
     keys = frame.p_t + 1
     recipient, donor = make_inputs(program, 1, keys, 1), make_inputs(program, 1, keys, 2)
@@ -107,7 +115,7 @@ def test_the_split_replacement_and_its_identity() -> None:
     assert torch.allclose(sum(parts), every.double().reshape(-1) - base, atol=1e-5)  # the four joint parts partition the keys
     mode, sources = ptest.part_spec(frame, "midV")
     value = ptest.split_replacement(program, 1, recipient, donor, sources, mode=mode).double().reshape(-1)
-    expected = recipient.row[frame.p_m] * ((ptest.values_of(program, 1, donor)[frame.p_m] - ptest.values_of(program, 1, recipient)[frame.p_m]) @ program.W_O[1])
+    expected = recipient.row[frame.p_m] * ((ptest.values_of(program, 1, donor)[frame.p_m] - ptest.values_of(program, 1, recipient)[frame.p_m]) @ program.out(1))
     assert torch.allclose(value - base, expected, atol=1e-5)
     with pytest.raises(ValueError, match="at least one source"):
         ptest.split_replacement(program, 1, recipient, donor, [])
@@ -116,7 +124,10 @@ def test_the_split_replacement_and_its_identity() -> None:
     with pytest.raises(ValueError, match="needs a gap frame"):
         ptest.part_spec(d1_frame(), "mid")
     assert ptest.part_spec(frame, "prefix") == ("joint", [0, 1, 2, 3]) and ptest.part_spec(frame, "self") == ("joint", [6])
-    assert ptest.part_spec(d1_frame(), "cueV") == ("value", [4])
+    assert ptest.part_spec(d1_frame(), "cueV") == ("value", [4]) and ptest.part_spec(frame, "prefixV") == ("value", [0, 1, 2, 3])
+    same = ptest.HeadInputs(donor.result, donor.row, recipient.residuals)  # identical values: the value-only part changes nothing
+    unchanged = ptest.split_replacement(program, 1, recipient, same, ptest.part_spec(frame, "prefixV")[1], mode="value")
+    assert torch.equal(unchanged, recipient.result)
 
 
 def test_head_inputs_from_captured_slices() -> None:
@@ -154,40 +165,52 @@ def test_the_scaled_carries_equals_md2_s_on_36_frames() -> None:
         assert {k: v for k, v in ours.items() if k != "threshold"} == md2.carries(rec, ins, blk, weak, frames)
 
 
-def labels(cue: list[float], mid: list[float], weak: list[bool] | None = None, carries: str | None = None) -> str:
+def labels(cue: list[float], mid: list[float], weak: list[bool] | None = None, carries: str | None = None, self_part: float = 0.0,
+           prefix: float = 0.0, whole: float = 0.9) -> str:
     frames = [f"f{i}" for i in range(len(cue))]
     weak_map = {f: bool(weak[i]) if weak else False for i, f in enumerate(frames)}
-    return ptest.source_label(dict(zip(frames, cue)), dict(zip(frames, mid)), weak_map, frames, carries=carries)["label"]
+    parts = {"cue": dict(zip(frames, cue)), "mid": dict(zip(frames, mid)), "self": {f: self_part for f in frames}, "prefix": {f: prefix for f in frames},
+             "whole": {f: whole for f in frames}}
+    return ptest.source_label(parts, weak_map, frames, carries=carries)["label"]
 
 
 def test_the_source_label_rows() -> None:
     assert labels([0.6] * 36, [0.1] * 36) == "CUE_READ"
     assert labels([0.1] * 36, [0.6] * 36) == "RELAY_READ"
-    assert labels([0.2] * 36, [0.1] * 36, carries="CARRIES") == "READ_VIA_OTHER_SOURCES"
-    assert labels([0.2] * 36, [0.1] * 36, carries="NOT_CARRIES") == "READ_LOST"
+    assert labels([0.2] * 36, [0.1] * 36, carries="CARRIES", self_part=0.4) == "READ_VIA_OTHER_SOURCES"
+    assert labels([0.2] * 36, [0.1] * 36, carries="CARRIES_NECESSITY_ONLY", prefix=0.35) == "READ_VIA_OTHER_SOURCES"  # any CARRIES label
+    assert labels([0.2] * 36, [0.1] * 36, carries="CARRIES") == "SPLIT"  # T carries, but no named source reaches 0.30
+    assert labels([0.2] * 36, [0.1] * 36, carries="NOT_CARRIES", whole=0.2) == "READ_LOST"
+    assert labels([0.2] * 36, [0.1] * 36, carries="NOT_CARRIES", whole=0.5) == "SPLIT"  # T's own rec reaches 0.30: not lost
     assert labels([0.6] * 18 + [0.1] * 18, [0.1] * 18 + [0.6] * 18) == "SPLIT"
     assert labels([0.35] * 36, [0.3] * 36) == "SPLIT"  # neither dominates by the margin
     # 27 wins exactly is enough; 26 is not
     assert labels([0.6] * 27 + [0.1] * 9, [0.1] * 36) == "CUE_READ"
     assert labels([0.6] * 26 + [0.1] * 10, [0.1] * 36) == "SPLIT"
-    # weak frames lose counts and take the worst value in the guarded median, but READ_LOST uses the non-weak medians
+    # weak frames lose counts and take the worst value in the guarded median, but the lower rows use the non-weak medians
     weak = [True] * 6 + [False] * 30
     assert labels([0.4] * 36, [0.4] * 36, weak=weak) == "SPLIT"
-    assert labels([0.2] * 36, [0.2] * 36, weak=weak) == "READ_LOST"
+    assert labels([0.2] * 36, [0.2] * 36, weak=weak, whole=0.2) == "READ_LOST"
     every_weak = [True] * 36
-    assert labels([0.2] * 36, [0.2] * 36, weak=every_weak) == "SPLIT"
+    assert labels([0.2] * 36, [0.2] * 36, weak=every_weak, whole=0.2) == "SPLIT"
 
 
 def test_the_qualifiers() -> None:
     pairs = [(f"d2-{i}", f"d1-{i}") for i in range(10)]
     weak2 = {f2: False for f2, _ in pairs}
     weak1 = {f1: False for _, f1 in pairs}
-    content = ptest.cue_qualifier({f2: 0.5 for f2, _ in pairs}, {f2: 0.2 for f2, _ in pairs}, {f1: 0.05 for _, f1 in pairs}, weak2, weak1, pairs)
-    assert content["qualifier"] == "content"
-    positional = ptest.cue_qualifier({f2: 0.12 for f2, _ in pairs}, {f2: 0.6 for f2, _ in pairs}, {f1: 0.1 for _, f1 in pairs}, weak2, weak1, pairs)
-    assert positional["qualifier"] == "positional"
-    near = ptest.cue_qualifier({f2: 0.5 for f2, _ in pairs}, {f2: 0.2 for f2, _ in pairs}, {f1: 0.45 for _, f1 in pairs}, weak2, weak1, pairs)
-    assert near["qualifier"] == "positional"  # no more than the offset-2 baseline plus 0.10
+
+    def qualifier(c2: float, m2: float, c1: float, b1: float) -> dict:
+        return ptest.cue_qualifier({f2: c2 for f2, _ in pairs}, {f2: m2 for f2, _ in pairs}, {f1: c1 for _, f1 in pairs}, {f1: b1 for _, f1 in pairs},
+                                   weak2, weak1, pairs)
+
+    assert qualifier(0.5, 0.2, 0.8, 0.05)["qualifier"] == "content"  # the cue's share 0.625 against the offset-2 share 0.25
+    assert qualifier(0.12, 0.6, 0.7, 0.1)["qualifier"] == "positional"  # most attention on " very"
+    # the review's worked example: a positional head (0.75 / 0.125 / 0.125 at d1) that avoids " very" by content
+    example = qualifier(0.4, 0.2, 0.75, 0.125)
+    assert example["qualifier"] == "positional" and example["median_share_cue_minus_share_offset2"] == pytest.approx(0.0)
+    assert example["median_cue_minus_offset2_raw"] == pytest.approx(0.275)  # the raw difference would have read "content"
+    assert ptest.share(0.3, 1.0) == 0.0
     frames = [f2 for f2, _ in pairs]
     assert ptest.relay_qualifier({f: 0.3 for f in frames}, {f: 0.5 for f in frames}, weak2, frames)["qualifier"] == "value"
     assert ptest.relay_qualifier({f: 0.1 for f in frames}, {f: 0.5 for f in frames}, weak2, frames)["qualifier"] == "attention"

@@ -5,8 +5,8 @@
   existing run path (``pm.capture_prompt``, ``pm.run_patched``) runs it unchanged (design §5.1).
 - ``gap_frame`` and ``gap_reasons``: a distance-1 frame's distance-2 form and its tokenizer check.
 - ``capture_sites``: a plain run's captures (§5.2).
-- ``HeadInputs``, ``contributions``, ``split_replacement`` and ``reconstruction_error``: the source-split patch of a
-  head's result at ``p_t`` (joint, or value only) and its identity check (§5.4, §5.6).
+- ``ValueProgram``, ``HeadInputs``, ``contributions``, ``split_replacement`` and ``reconstruction_error``: the
+  source-split patch of a head's result at ``p_t`` (joint, or value only) and its identity check (§5.4, §5.6).
 - ``attention_to`` and ``mean_attention``: §5.5's attention summaries.
 - ``carries_scaled``, ``source_label``, ``cue_qualifier``, ``relay_qualifier`` and ``distance_label``: §6's labels.
 
@@ -33,8 +33,8 @@ COUNT_FRACTION = 0.75  # 27 of 36 (md2.CARRIES_COUNT); E₆'s threshold is ⌈0.
 PRECONDITION_FRACTION = (30, 36)  # md2.PRECONDITION of 36; ⌈(30/36) n⌉ of n frames
 CONTENT_MARGIN = 0.10  # §6: CUE_READ is "content" when att_c(d2) − att_b(d1) is at least this (paired median)
 VALUE_SHARE = 0.5  # §6: RELAY_READ is "value" when rec_midV is at least this share of rec_mid (non-weak medians)
-# §5.4's parts: (mode, positions) as a function of the frame.
-PARTS = ("cue", "mid", "self", "prefix", "all", "cueV", "midV")
+# §5.4's parts: (mode, positions) as a function of the frame; prefixV runs only in the reproduction's rehearsal.
+PARTS = ("cue", "mid", "self", "prefix", "all", "cueV", "midV", "prefixV")
 SOURCE_LABELS = ("CUE_READ", "RELAY_READ", "READ_VIA_OTHER_SOURCES", "READ_LOST", "SPLIT")
 
 
@@ -124,6 +124,52 @@ def capture_sites(frame: pm.Frame, *, n_layers: int, n_heads: int, value_layers:
 
 
 @dataclass(frozen=True)
+class ValueProgram:
+    """A layer's attention LayerNorm and, for the given heads only, ``W_V``, ``b_V`` and ``W_O``, in float64: what the
+    split needs (``atp.LayerProgram`` holds every head's Q, K, V and O, about four times the memory)."""
+
+    layer: int
+    ln_w: torch.Tensor
+    ln_b: torch.Tensor
+    eps: float
+    W_V: Mapping[int, torch.Tensor]  # head -> [d_model, d_head]
+    b_V: Mapping[int, torch.Tensor]  # head -> [d_head]
+    W_O: Mapping[int, torch.Tensor]  # head -> [d_head, d_model]
+
+    @classmethod
+    def from_model(cls, model: Any, layer: int, heads: Sequence[int]) -> "ValueProgram":
+        """The same tensors ``atp.LayerProgram.from_model`` reads (the block's ``ln1``, the attention's ``W_V``, ``b_V`` and
+        ``W_O``), for the given heads."""
+        block = model.blocks[int(layer)]
+        attn = block.attn
+
+        def grab(tensor: torch.Tensor) -> torch.Tensor:
+            return tensor.detach().to("cpu", torch.float64).clone()
+
+        W_V, W_O = attn.W_V, attn.W_O
+        b_V = getattr(attn, "b_V", None)
+        chosen = sorted({int(head) for head in heads})
+        return cls(int(layer), grab(block.ln1.w), grab(block.ln1.b), float(model.cfg.eps), {h: grab(W_V[h]) for h in chosen},
+                   {h: grab(b_V[h]) if b_V is not None else torch.zeros(W_V.shape[2], dtype=torch.float64) for h in chosen},
+                   {h: grab(W_O[h]) for h in chosen})
+
+    @classmethod
+    def from_layer_program(cls, program: atp.LayerProgram, heads: Sequence[int]) -> "ValueProgram":
+        chosen = sorted({int(head) for head in heads})
+        return cls(program.layer, program.ln_w, program.ln_b, program.eps, {h: program.W_V[h] for h in chosen}, {h: program.b_V[h] for h in chosen},
+                   {h: program.W_O[h] for h in chosen})
+
+    def normalize(self, x: torch.Tensor) -> torch.Tensor:
+        return pm.exact_layer_norm(x.double(), self.ln_w, self.ln_b, self.eps)
+
+    def value(self, normed: torch.Tensor, head: int) -> torch.Tensor:
+        return normed @ self.W_V[int(head)] + self.b_V[int(head)]
+
+    def out(self, head: int) -> torch.Tensor:
+        return self.W_O[int(head)]
+
+
+@dataclass(frozen=True)
 class HeadInputs:
     """What one plain run gives for one head at ``p_t``: its captured result, its attention row over the keys ``0…p_t``
     and the residuals entering its layer at those keys."""
@@ -140,26 +186,26 @@ class HeadInputs:
         return cls(slices[f"{label}@{p_t}"], pattern[head, : int(p_t) + 1].clone(), residuals)
 
 
-def values_of(program: atp.LayerProgram, head: int, inputs: HeadInputs) -> torch.Tensor:
+def values_of(program: ValueProgram, head: int, inputs: HeadInputs) -> torch.Tensor:
     """``v_h(s) = LN1(x(s)) W_V^h + b_V^h`` for every key ``s`` (float64, ``[keys, d_head]``)."""
-    values = torch.stack([program.v(program.normalize(x))[int(head)] for x in inputs.residuals])
+    values = torch.stack([program.value(program.normalize(x), head) for x in inputs.residuals])
     if values.shape[0] != inputs.row.numel():
         raise ValueError("the attention row and the residuals cover different keys")
     return values
 
 
-def contributions(program: atp.LayerProgram, head: int, inputs: HeadInputs) -> torch.Tensor:
+def contributions(program: ValueProgram, head: int, inputs: HeadInputs) -> torch.Tensor:
     """``A[p_t, s] · v_h(s) · W_O^h`` for every key ``s`` (float64, ``[keys, d_model]``)."""
-    return inputs.row.double().reshape(-1, 1) * (values_of(program, head, inputs) @ program.W_O[int(head)])
+    return inputs.row.double().reshape(-1, 1) * (values_of(program, head, inputs) @ program.out(head))
 
 
-def reconstruction_error(program: atp.LayerProgram, head: int, inputs: HeadInputs) -> float:
+def reconstruction_error(program: ValueProgram, head: int, inputs: HeadInputs) -> float:
     """``‖Σ_s A[p_t, s] v_h(s) W_O^h − r_h‖₂``: the recomputed result against the captured one (§5.6)."""
     recomputed = contributions(program, head, inputs).sum(dim=0)
     return float(torch.linalg.vector_norm(recomputed - inputs.result.double().reshape(-1)))
 
 
-def split_replacement(program: atp.LayerProgram, head: int, recipient: HeadInputs, donor: HeadInputs, sources: Sequence[int], *,
+def split_replacement(program: ValueProgram, head: int, recipient: HeadInputs, donor: HeadInputs, sources: Sequence[int], *,
                       mode: str = "joint") -> torch.Tensor:
     """The recipient's captured result with the sources' contributions replaced by the donor's (§5.4), formed in float64
     and cast to the captured result's dtype and shape:
@@ -175,7 +221,7 @@ def split_replacement(program: atp.LayerProgram, head: int, recipient: HeadInput
         delta = (contributions(program, head, donor)[positions] - contributions(program, head, recipient)[positions]).sum(dim=0)
     elif mode == "value":
         change = values_of(program, head, donor)[positions] - values_of(program, head, recipient)[positions]
-        delta = (recipient.row.double()[positions].reshape(-1, 1) * (change @ program.W_O[int(head)])).sum(dim=0)
+        delta = (recipient.row.double()[positions].reshape(-1, 1) * (change @ program.out(head))).sum(dim=0)
     else:
         raise ValueError(f"unknown split mode {mode}")
     out = recipient.result.double().reshape(-1) + delta
@@ -184,8 +230,9 @@ def split_replacement(program: atp.LayerProgram, head: int, recipient: HeadInput
 
 def part_spec(frame: pm.Frame, part: str) -> tuple[str, list[int]]:
     """§5.4's parts as (mode, key positions): ``cue`` {p_c}; ``mid`` {p_m}; ``self`` {p_t}; ``prefix`` {0…p_c − 1};
-    ``all`` every key; ``cueV`` and ``midV`` the value-only parts at p_c and p_m. ``mid``, ``self``, ``prefix`` and
-    ``midV`` need a gap frame."""
+    ``all`` every key; ``cueV``, ``midV`` and ``prefixV`` the value-only parts at p_c, at p_m and over the prefix (the
+    last changes nothing, the prefix preceding the cue: the rehearsal's bit-for-bit check). ``mid``, ``self``, ``prefix``,
+    ``midV`` and ``prefixV`` need a gap frame."""
     keys = list(range(frame.p_t + 1))
     if part == "cue":
         return "joint", [frame.p_c]
@@ -203,6 +250,8 @@ def part_spec(frame: pm.Frame, part: str) -> tuple[str, list[int]]:
         return "joint", [frame.p_t]
     if part == "prefix":
         return "joint", list(range(frame.p_c))
+    if part == "prefixV":
+        return "value", list(range(frame.p_c))
     raise ValueError(f"unknown part {part}")
 
 
@@ -271,45 +320,64 @@ def carries_scaled(rec: Mapping[str, float], ins: Mapping[str, float], blk: Mapp
             "threshold": count_threshold(len(frames))}
 
 
-def source_label(rec_cue: Mapping[str, float], rec_mid: Mapping[str, float], weak: Mapping[str, bool], frames: Sequence[str], *,
-                 carries: str | None) -> dict[str, Any]:
-    """§6's source label at distance 2, the first matching row: ``CUE_READ`` (``rec_cue − rec_mid > 0.10`` in at least
-    ``⌈0.75 n⌉`` frames and median ``rec_cue ≥ 0.30``, weak frames worst); ``RELAY_READ`` (the symmetric condition);
-    ``READ_VIA_OTHER_SOURCES`` (T carries at distance 2, ``carries`` being its ``md2.carries`` label, while the non-weak
-    medians of both parts are below 0.30); ``READ_LOST`` (the non-weak medians of both parts below 0.30); else ``SPLIT``."""
+def source_label(parts: Mapping[str, Mapping[str, float]], weak: Mapping[str, bool], frames: Sequence[str], *, carries: str | None) -> dict[str, Any]:
+    """§6's source label at distance 2, the first matching row (``parts`` maps ``cue``, ``mid``, ``self``, ``prefix`` and
+    ``whole`` to each frame's ``rec``; ``carries`` is T's ``md2.carries`` label at distance 2):
+    - ``CUE_READ``: ``rec_cue − rec_mid > 0.10`` in at least ``⌈0.75 n⌉`` frames and median ``rec_cue ≥ 0.30`` (weak frames lose
+      every count and take the worst value in the median);
+    - ``RELAY_READ``: the symmetric condition;
+    - ``READ_VIA_OTHER_SOURCES``: T meets ``md2.carries``' rec criterion (any CARRIES label), the non-weak medians of
+      ``rec_cue`` and ``rec_mid`` are both below 0.30, and the non-weak median of ``rec_self`` or of ``rec_prefix`` is at least
+      0.30 (``via`` names which);
+    - ``READ_LOST``: the non-weak medians of ``rec_cue``, ``rec_mid`` and ``rec(T)`` are all below 0.30;
+    - ``SPLIT``: otherwise."""
+    rec_cue, rec_mid = parts["cue"], parts["mid"]
     threshold = count_threshold(len(frames))
     cue_over_mid = md2.beats(rec_cue, rec_mid, weak, frames, SOURCE_MARGIN)
     mid_over_cue = md2.beats(rec_mid, rec_cue, weak, frames, SOURCE_MARGIN)
     med_cue = md2.median(md2.guarded(rec_cue, weak, frames))
     med_mid = md2.median(md2.guarded(rec_mid, weak, frames))
-    nw_cue, nw_mid = nonweak_median(rec_cue, weak, frames), nonweak_median(rec_mid, weak, frames)
+    nonweak = {name: nonweak_median(values, weak, frames) for name, values in parts.items()}
+    low = all(nonweak[name] is not None and nonweak[name] < SOURCE_MEDIAN for name in ("cue", "mid"))
+    via = [name for name in ("self", "prefix") if nonweak.get(name) is not None and nonweak[name] >= SOURCE_MEDIAN]
     if cue_over_mid["wins"] >= threshold and med_cue >= SOURCE_MEDIAN:
         label = "CUE_READ"
     elif mid_over_cue["wins"] >= threshold and med_mid >= SOURCE_MEDIAN:
         label = "RELAY_READ"
-    elif nw_cue is not None and nw_mid is not None and nw_cue < SOURCE_MEDIAN and nw_mid < SOURCE_MEDIAN:
-        label = "READ_VIA_OTHER_SOURCES" if carries == "CARRIES" else "READ_LOST"
+    elif low and str(carries or "").startswith("CARRIES") and via:
+        label = "READ_VIA_OTHER_SOURCES"
+    elif low and nonweak.get("whole") is not None and nonweak["whole"] < SOURCE_MEDIAN:
+        label = "READ_LOST"
     else:
         label = "SPLIT"
-    return {"label": label, "threshold": threshold, "n": len(frames), "median_cue": med_cue, "median_mid": med_mid,
-            "nonweak_median_cue": nw_cue, "nonweak_median_mid": nw_mid,
+    return {"label": label, "via": via if label == "READ_VIA_OTHER_SOURCES" else None, "threshold": threshold, "n": len(frames),
+            "median_cue": med_cue, "median_mid": med_mid, "nonweak_medians": nonweak,
             "cue_over_mid": {**cue_over_mid, "p": str(cue_over_mid["p"])}, "mid_over_cue": {**mid_over_cue, "p": str(mid_over_cue["p"])},
             "p_values": {"CUE_OVER_MID": cue_over_mid["p"], "MID_OVER_CUE": mid_over_cue["p"]}}
 
 
-def cue_qualifier(att_c2: Mapping[str, float], att_m2: Mapping[str, float], att_b1: Mapping[str, float], weak_d2: Mapping[str, bool],
-                  weak_d1: Mapping[str, bool], pairs: Sequence[tuple[str, str]]) -> dict[str, Any]:
+def share(attention: float, offset_one: float) -> float:
+    """The attention to a key as a share of the attention not given to the offset-1 key (§5.5): ``a / (1 − a_1)``; a softmax
+    share that a purely positional head keeps whatever stands at offset 1."""
+    rest = 1.0 - float(offset_one)
+    return float(attention) / rest if rest > 1e-9 else 0.0
+
+
+def cue_qualifier(att_c2: Mapping[str, float], att_m2: Mapping[str, float], att_c1: Mapping[str, float], att_b1: Mapping[str, float],
+                  weak_d2: Mapping[str, bool], weak_d1: Mapping[str, bool], pairs: Sequence[tuple[str, str]]) -> dict[str, Any]:
     """§6: CUE_READ is ``content`` when, over the frames weak at neither distance (``pairs`` of a ``d2`` and a ``d1`` frame id),
-    the median of ``att_c(d2) − att_m(d2)`` is above 0 and the median of ``att_c(d2) − att_b(d1)`` is at least 0.10;
-    otherwise ``positional``. T's attention in a frame is the mean over its heads."""
+    the median of ``att_c(d2) − att_m(d2)`` is above 0 and the median of ``s_c(d2) − s_b(d1)`` is at least 0.10, where
+    ``s_c(d2) = att_c(d2) / (1 − att_m(d2))`` and ``s_b(d1) = att_b(d1) / (1 − att_c(d1))`` (the offset-2 key's share once the
+    offset-1 key is set aside); otherwise ``positional``. The raw ``att_c(d2) − att_b(d1)`` is reported, descriptive."""
     used = [(f2, f1) for f2, f1 in pairs if not weak_d2[f2] and not weak_d1[f1]]
     if not used:
         return {"qualifier": None, "n": 0}
     over_mid = md2.median([float(att_c2[f2]) - float(att_m2[f2]) for f2, _ in used])
-    over_base = md2.median([float(att_c2[f2]) - float(att_b1[f1]) for f2, f1 in used])
-    content = over_mid > 0 and over_base >= CONTENT_MARGIN
+    shares = md2.median([share(att_c2[f2], att_m2[f2]) - share(att_b1[f1], att_c1[f1]) for f2, f1 in used])
+    raw = md2.median([float(att_c2[f2]) - float(att_b1[f1]) for f2, f1 in used])
+    content = over_mid > 0 and shares >= CONTENT_MARGIN
     return {"qualifier": "content" if content else "positional", "n": len(used), "median_cue_minus_mid": over_mid,
-            "median_cue_minus_offset2_baseline": over_base}
+            "median_share_cue_minus_share_offset2": shares, "median_cue_minus_offset2_raw": raw}
 
 
 def relay_qualifier(rec_mid_value: Mapping[str, float], rec_mid: Mapping[str, float], weak: Mapping[str, bool], frames: Sequence[str]) -> dict[str, Any]:

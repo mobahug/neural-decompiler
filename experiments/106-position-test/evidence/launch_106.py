@@ -15,7 +15,8 @@ recovery. This launcher adds:
   speculative pages must add up to at least 2.25 GiB (revision 6; purgeable pages overlap the other counts and are
   recorded only; free swap is not counted: macOS grows swap on demand), and at least 10 GB of disk must be free; the
   numbers and `kern.memorystatus_level` go into the run record.
-- **A sentinel per (model phase or freeze, HEAD),** created with `O_EXCL` before the runner is imported.
+- **A sentinel per (model phase or freeze, UTC date, HEAD)** (its folder is dated), created with `O_EXCL` before the runner is
+  imported; the runner's own refusals are the once-only guard.
 - **A run record** (`run-<phase>-<utc>.json` in the evidence folder): the phase, its arguments, HEAD, the sha256 of this
   launcher and `run.py`, the versions, the start and end, the exit code, the model loads and every allowed write.
 
