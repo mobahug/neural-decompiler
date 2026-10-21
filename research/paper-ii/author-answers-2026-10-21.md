@@ -135,4 +135,8 @@ These are not about the record; they are the author's choices before any submiss
 - **The first paper.** Refer to it as "an earlier study by the authors (withheld for anonymous review)", as now, or as
   "Anonymous (2026)" with its anonymized PDF in the supplement? ______
 - **Human expert review.** Who will review the work before it is presented as a finding? ______
+- **The repository's public period.** The withheld first-paper records say the repository was public at one time and
+  was found by search. The supplement keeps full commit hashes (some from before 2026-10-01) and the project's name,
+  which public push archives may resolve to the account. Before submitting, look up two or three of them: accept this
+  as a preprint-like disclosure, or replace the early hashes with placeholders. ______
 - **Pushing** the branch `c004-exp102-design`: ______

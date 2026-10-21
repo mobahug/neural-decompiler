@@ -220,8 +220,10 @@ def min_fraction(column, header):
                 if width > 0.3 * LINE_PT:
                     width = max(len(part) + 1 for part in re.split(r"[_|]", word)) * 4.2
                 best = max(best, width)
-        for word in re.split(r"[\s\-\u2013]+", re.sub(r"`[^`]*`|\*", " ", cell)):  # TeX breaks after hyphens
-            best = max(best, len(word) * (4.6 if index == 0 else 4.1))
+        for token in re.split(r"[\s\u2013]+", re.sub(r"`[^`]*`|\*", " ", cell)):
+            # TeX breaks after hyphens, but a short hyphenated label such as "(MD-1)," is kept whole
+            for word in ([token] if len(token) <= 8 else re.split(r"-", token)):
+                best = max(best, len(word) * (4.6 if index == 0 else 4.1))
     return (best + 8) / LINE_PT
 
 
@@ -393,8 +395,13 @@ while i < len(blocks):
         i += 2; continue
     if first.startswith("**Table ") and i + 1 < len(blocks) and blocks[i + 1][0].startswith("|"):
         cap, num = split_caption(joined, "Table")
+        step = 2
+        source = " ".join(x.strip() for x in blocks[i + 2]) if i + 2 < len(blocks) else ""
+        if source.startswith("The table's values are from"):  # the source sentence goes with its floating table
+            cap += " " + inline(source)
+            step = 3
         body.append(table(blocks[i + 1], cap, r"\label{tab:" + num + "}"))
-        i += 2; continue
+        i += step; continue
     if first.startswith("|"):  # an uncaptioned table stays in the text, unnumbered
         body.append(inline_table(b))
         i += 1; continue

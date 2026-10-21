@@ -34,8 +34,9 @@ this file; it is not human validation.
    - each in-text citation becomes a natbib `\citealp` inside the draft's own parentheses (or `\citet` for the form
      "Author (Year)"), and the references come from `references.bib`, set by the template's `tmlr.bst`, which writes
      two-author citations with "&" where the draft writes "and";
-   - figures use the vector PDFs drawn beside each PNG; tables are set in `\footnotesize`, and an uncaptioned table
-     stays in the text; the PDF carries no creation date.
+   - figures use the vector PDFs drawn beside each PNG; tables are set in `\footnotesize`, the sentence naming a
+     table's source record moves into its caption, and an uncaptioned table stays in the text; the PDF carries no
+     creation date.
 4. **It compiles,** with Tectonic by default (which may fetch its own TeX bundle), or with `ENGINE=pdflatex`
    (pdfLaTeX and BibTeX from the `PATH`, the engine the template targets). It then checks that BibTeX's year letters
    (Xu 2026a, 2026b, 2026c) are the ones the draft uses, and prints the page of each float, where the references begin
@@ -46,6 +47,18 @@ the first paper's TinyTeX:
 
 ```bash
 PATH="$HOME/Library/TinyTeX/bin/universal-darwin:$PATH" ENGINE=pdflatex research/paper-ii/tmlr-build/build.sh
+```
+
+## The supplement
+
+`supplement.py` (adapted from the first paper's) builds `build/supplement/supplement.zip`: every tracked file at
+`HEAD`, apart from the binary arrays (TMLR's 100 MB limit) and `research/paper/` (the authors' earlier paper and its
+literature review, which the anonymous PDF calls withheld), with the strings that identify the author, the account or
+the machine replaced by placeholders; it stops if any is left. It writes `SUPPLEMENT-README.md`, `EXCLUDED.tsv` and
+`MODIFIED.tsv` into the archive. For `7dfc213` it gave 1,426 files, 86.9 MB. Run it from the repository root:
+
+```bash
+.venv/bin/python research/paper-ii/tmlr-build/supplement.py
 ```
 
 ## The result for draft v3
@@ -63,7 +76,9 @@ longer one in 4 weeks (`research/paper/paper-review-2026-09-30/format.md`, line 
   anonymous review)" and describes that study's findings. While the first paper is itself unpublished or anonymous,
   "Anonymous (2026)" with its anonymized PDF in the supplement is one option; once it is public, it should be cited in
   the third person.
-- The supplementary material (an anonymized copy of the repository), which the first paper's `supplement.py` built and
-  which has not been built for paper II. It must agree with the PDF, which calls the earlier literature review
-  withheld.
+- Whether the supplement should withhold more of the earlier study (its synthesis and experiment records are
+  included, because 101 builds on them).
+- Whether the repository's public period identifies the authors: the supplement keeps full commit hashes, some from
+  before the repository was made private, and the project's name. The author should look up a few of them before
+  submitting (the supplement's AI review, S4).
 - The authors' names and the de-anonymized version.

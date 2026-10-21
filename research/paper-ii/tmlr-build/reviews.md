@@ -1,4 +1,4 @@
-# AI review of the TMLR build of paper II
+# AI reviews of the TMLR build and the supplement of paper II
 
 Every review here is an AI review (Claude), not human validation, recorded verbatim.
 
@@ -150,3 +150,161 @@ None. The PDF and `main.tex` contain no author name, user name, e-mail address, 
   - With the first paper's files present and `ENGINE=pdflatex`, `build.sh` makes no network access.
   - The current scripts reproduce `main.tex` byte-identically. A scratch pdfLaTeX rebuild gives 23 pages, References from p. 18, an identical `main.bbl` and identical extracted text.
 - **README:** The remaining claims hold: the folder builds the newest draft, the style files are copied with a fetch fallback, the conversion steps are as described, the figures are vector PDFs, the compile engines are as stated, `build/` is git-ignored, and the "does not settle" items are listed. The exceptions are S1, S3, S5, S9 and N13.
+
+## Review of the supplement (uncommitted builder, archive at `7dfc213`, 2026-10-21): NOT READY
+
+Applied before the builder's first commit:
+- **B1, B2:** the reviewer's tested patch to the patterns. The first name is replaced without `\b`, and the surname's and
+  the user name's fragments are replaced too. The guard now checks for name fragments, so it sees what the full-name
+  patterns missed.
+- **S1:** the withheld files are tested before the builders, so all 81 are listed, and the builders are listed as
+  excluded with their reason.
+- **S2, S3:** the archive's README says what fails without the git history and the excluded files, and what
+  "withheld" means.
+- **S4:** left to the author: the answer sheet and the build README ask the author to check whether the repository's
+  early commit hashes and name resolve publicly before submitting.
+- **S5:** the archive was rebuilt at the final HEAD and scanned again.
+- **NOTE:** N1 (truncated or split scratch paths are replaced), N4, N5 and N6 (the README) were applied. N2, N3 and N7–N9
+  need no change.
+
+The rebuilt archive (at `65386a1`; 1,428 files; 86.9 MB) has no hit for any name fragment, account fragment, e-mail
+address or home path.
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+**Scope.** What I reviewed:
+- The uncommitted `research/paper-ii/tmlr-build/supplement.py` (sha256 9c23419d…). I diffed it against `research/paper/tmlr-build/supplement.py` (last changed in 8e571ba).
+- Its output `build/supplement/supplement.zip`: 91,159,773 bytes, sha256 386742fc…1c9d, as declared.
+- Both against HEAD `7dfc213`.
+
+How I did it:
+- I unzipped a copy in `<scratch>/review-supplement/` and extracted HEAD and `research/paper/` with `git archive`.
+- I read the PDF's wording from `build/main.pdf`'s own text streams, and from `build/main.tex`.
+- I scanned the names and contents of all 1,426 entries:
+  - raw bytes, inflated PDF streams, PNG text chunks, SVG metadata, and base64 and hex encodings;
+  - patterns for e-mail addresses, paths, URLs, hosts, tokens and session ids;
+  - 46 five-letter fragments of the user name, the author's name, the account name and the computer name.
+- I re-ran the builder in a fresh clone pinned at 7dfc213.
+- I ran the default test tier on an isolated copy of the archive, with an empty, offline model cache. No model was loaded.
+- I wrote no repository file, and every git call used `--no-optional-locks`.
+- While I worked, other work moved HEAD to `65386a1` and left uncommitted edits in `tmlr-build/README.md` and `md2tex.py`. This review covers the 7dfc213 archive.
+
+## Verdict: NOT READY
+
+Two parts of the author's name are in plain text in the archive, and the builder's own guard cannot see either one. Both fixes are mechanical, and I tested them.
+
+## BLOCKER
+
+**B1. The author's first name appears in two files.**
+- `research/paper-ii/tmlr-build/md2tex.py:297` (the `LEAKS` regex) and `research/paper-ii/tmlr-build/reviews.md:81` (a quoted copy of the first builder's `IDENTIFYING`) both now read `<user>|<author>|<account>|<name><author>|\b<first name>\b|…`.
+- The first name is in plain text, right after the redacted parts.
+- Why the build passed: in the text, the first name follows the "b" of `\b`. A word character therefore comes just before it, so the builder's `\b<first name>\b` rule cannot match. `IDENTIFYING` uses the same pattern, so the guard missed it too.
+
+**B2. Six of the surname's seven letters appear in one file.**
+- `experiments/101-read-component-intervention/evidence/confirm-launcher-review-2026-10-14/out/c_real_ops_production.json:70` reads `"trace": "<surname without its first letter>-<author>/.local/share/uv/python/…"`.
+- A traceback was truncated in the middle of the home path. The rules for the full surname and the full user name cannot match the truncated text. Only the user name's second part was replaced.
+- The sibling `c_real_ops_rehearsal.json:76` keeps `r<name>-<author>/…`, which is harmless.
+
+**Fix for both (tested in a scratch clone at 7dfc213).** The patched builder is at `<scratch>/review-supplement/patched/repo/research/paper-ii/tmlr-build/supplement.py`; diff it against the repository's copy. It does three things:
+1. It replaces the `\b<first name>\b` → `<name>` rule with two rules:
+   - `[a-z]*<surname minus its first letter>` → `<name>`;
+   - the bare first name, without `\b`, → `<name>`.
+2. Before the rule for the user name's second part, it adds `[a-z]*<the surname's last four letters>-<the user name's second part>` → `<user>`.
+3. It makes `IDENTIFYING` a case-insensitive list of fragments:
+   - the first name;
+   - the surname's first four letters, the surname without its first letter, and without its first two;
+   - the user name's second part, its first five letters and the five letters from its second letter;
+   - the account name's three five-letter pieces.
+
+   On the current archive this list matches exactly the three leaking files and nothing else.
+
+On 7dfc213 the patched builder gives sha256 ae74037e…. Only `md2tex.py`, `tmlr-build/reviews.md`, the two `c_real_ops_*.json` files and the three generated files change. The stricter guard passes, and a scan with all 46 fragments finds only common words. The uncommitted `md2tex.py` edit now in the working tree does not touch line 297.
+
+## SHOULD
+
+**S1. One withheld file is listed nowhere.**
+- `research/paper/` has 81 tracked files, but the README says "80 files, also listed in `EXCLUDED.tsv`".
+- `research/paper/tmlr-build/supplement.py` hits the `SELF` test before the `WITHHELD` test, so it is skipped without being listed.
+- Fix: test `WITHHELD` first. The patch does this and lists 81.
+- Once paper II's `supplement.py` is committed, `SELF` will skip it without listing it too. List the `SELF` files in `EXCLUDED.tsv` with the reason "supplement builder (holds the identifying patterns)".
+
+**S2. "Running it" does not say what fails on this snapshot.** A bare `pytest` here gives 661 passed, 4 failed and 5 errors in 37 s. Add:
+
+> This snapshot has no git history. A bare `pytest` passes 661 tests. Nine tests need what is not here:
+> - **The git history:** `tests/test_readout_calibration.py` (5 errors, "must exist and be tracked and committed"), `tests/test_read_intervention.py::test_the_pinned_blobs_are_the_design_commits` and `tests/test_read_transfer.py::test_the_pins_cover_101s_modules_and_the_helpers_101_left_to_the_path_rule`.
+> - **The excluded `experiments/023-block0-completion/exposed-cells.f64`:** `tests/test_readout_routing.py::test_experiment_023_inputs_verify_and_tampering_refuses`.
+> - **The git-ignored `outputs/experiment-020/results.json`:** `tests/test_block0_completion.py::test_the_exposed_order_is_022s_canonical_calibration_order`.
+>
+> Some tools read git and cannot run here: the runners; `research/paper-ii/checks/check_paper_ii.py`, which uses `research/synthesis/checks/check_source_map.py`, whose `ROOT` is now `<REPO>`; and `research/paper-ii/figures/figure_data.py`. `make_figures.py` redraws the figures from `figure-data.json`.
+
+**S3. The PDF and the archive differ on what is withheld.**
+- The PDF says "An earlier study by the authors (withheld for anonymous review)". Yet the archive holds that study's records (Experiments 001–025), its claims C001–C003, the synthesis, the source map, the readiness memo and the research-state memo.
+- What is actually withheld is `research/paper/`. None of its 81 files is archived, and the only identical content anywhere else is a 7-byte `.gitignore`.
+- 64 lines in 24 archived files point into `research/paper/`. Examples:
+  - `research/paper-ii/literature-review/review-2026-10-21.md` cites line ranges of the first review 25 times, as where works were "read in full text";
+  - the research-state memo defines PAPER and LIT as those files;
+  - `research/synthesis/README.md:24` links `../paper/README.md`;
+  - drafts v0–v3 also point there.
+- No archived file copies the manuscript or the literature review in substance (see N7).
+- Fix: add to the README:
+
+  > The PDF's "earlier study by the authors (withheld for anonymous review)" and "the project's earlier review" mean that paper's manuscript and literature review (`research/paper/`). The study's records, claims, synthesis, source map and memos are included. Paths into `research/paper/` point at withheld files.
+
+  Optionally, set the `anonymous.json` replacement to "An earlier paper by the authors (withheld …)".
+
+**S4. Commit hashes can lead back to the repository's public period. This needs the author's decision.**
+- Withheld first-paper records say the GitHub repository was public and was found by search: `research/paper/paper-review-2026-09-30/format.md:113`, `research/paper/literature-review/review-2026-09-28.md:82` and `research/paper/tmlr-build/submission-checklist.md:33`.
+- The archive has 111 distinct full commit SHAs. 65 are ancestors of `origin/main`, and 63 of those were committed by 2026-10-01.
+- Some are recorded as remote heads: `c765148…` in `experiments/025-…/evidence/freeze-review-2026-09-26/REVIEW.md`, `6f72d7d…` in the 025 confirmation review and `d3ecbd6…` in the 025 lock review.
+- The project name is also there: the README title "Neural Decompiler" and the package `neural_decompiler`.
+- Public push archives (GH Archive, possibly Software Heritage) and stale search results name the repository and its account.
+- Fix: before submitting, look up 2–3 of these SHAs and the project name.
+  - If they resolve, either accept this as a preprint-like disclosure (TMLR allows preprints), or replace the full SHAs from before the repository went private with placeholders, with a mapping released after review.
+  - The README's "withheld during review" holds only from the day the repository was made private.
+
+**S5. Rebuild at the final HEAD.**
+- HEAD 65386a1 adds `research/paper-ii/author-answers-2026-10-21.md` and `expert-review-packet-2026-10-21.md`, and changes the draft, the audit and the reviews.
+- The answer sheet is blank now. Once filled in, it may name people.
+- My quick scan of the 7 changed files found only the account name (2 lines) and one full scratch path. The builder already replaces both.
+- Fix: commit everything, rebuild with the fixed builder, and repeat the 46-fragment scan on the final ZIP.
+
+## NOTE
+
+- **N1. A session id and truncated scratch paths survive.** Neither identifies anyone.
+  - The session UUID `8109f22f-…` remains in `experiments/024-…/evidence/confirmation-review-2026-09-25/rguard.py` and `…/postinstall-review-2026-09-25/guard.py`. The path is split across two string literals, so the `<SCRATCH>` rule missed it.
+  - Truncated `/private/tmp/claude-501/-Users-<user>-myprojects-neural-decomp…` and `…/-<HOME>-<REPO>/1e9b…` remain in 7 of 101's `c_real_ops_*`/`b_decide_battery` logs and JSON files (9 files with the two guards).
+  - Optional rule: `/private/tmp/claude-\d+/[^\s"'\\]*` → `<SCRATCH>`.
+- **N2.** The macOS temp directory `/private/var/folders/q_/…/T/` appears 222 times in 80 files. It identifies the machine, not a person.
+- **N3.** UTC+3 commit-time offsets appear in 5 files, for example `research/paper-ii/figures/figure-data.json`. They are a coarse location hint.
+- **N4. The README's placeholder list is slightly off.**
+  - It lists `<repository link withheld>`, which is used 0 times.
+  - It omits `<account withheld>` (2 uses in `md2tex.py`, where it changes the URL check) and `-<HOME>-<REPO>` (16 uses).
+  - The anonymization also changed `ROOT` in `check_source_map.py` and `digest_investigation.py`. No file in `src/` or `tests/` was changed.
+- **N5. Smaller README inaccuracies.** "101 and 102 also have a README" is misleading: 001–025 all have one, and 103–105 have none. Experiments 001–004 and `research/anomalies/` are not mentioned.
+- **N6. Some binary arrays would fit.** All the arrays together would add about 73 MiB deflated, so as a set they do not fit. But 101's `stage1/states.f64` (2.8 MB deflated) and `exposed-cells.f64` (0.9 MB, which would fix one test) would fit. Include them, or write "which together do not fit".
+- **N7. Quotes from the first paper are short.**
+  - About 10 verbatim quotes from the first paper's statement, audit, TMLR README and literature review appear in: paper II's AI-use audit (3), its review (4), `research/paper-ii/reviews.md` (1), `tmlr-build/reviews.md` (1), `C004-draft-2026-10-14-review.md` (1) and the research-state memo (1, plus PAPER line citations).
+  - 23 bibliography entries are verbatim from the first paper.
+  - A 124-word run of protocol wording is reused in `research/paper-ii/literature-review/protocol-2026-10-21.md`.
+  - The other overlaps are record quotations that the first paper itself took from the records.
+  - Several things tie the archive to the first paper: "the canonical text of the TMLR build", "submission build", and the withheld paths and digests in `EXCLUDED.tsv`. They would identify the authors if that paper becomes public under their names during review.
+- **N8.** `IDENTIFYING` checks raw bytes only. I checked the PDFs, PNGs and SVGs by hand, and they are clean.
+- **N9. False positives.** The GitHub noreply address's numeric id appears by chance inside a float in `experiments/015-…/preregistration-lock.json`. "M1 MacBook Air" in `experiments/001-capital-recall/README.md:31` is generic hardware. The only e-mail-like strings are test addresses (example.com, example.invalid, `t@t`).
+
+## Checks that passed
+
+- **Digest and size:** sha256 matches the declared value. 86.9 MiB, 8.8 MB under 100 MB.
+- **Reproducibility:** a fresh clone at 7dfc213 with the same builder, Python 3.12.13 and zlib 1.2.12 gives a byte-identical ZIP in 27 s.
+- **ZIP metadata:** 1,426 entries, all under `supplement/`, with one timestamp and mode 0644. No comments, extra fields, directories, symlinks, duplicates, `.git` or `.DS_Store`.
+- **Completeness:** 1,519 tracked files = 1,423 archived + 95 listed + 1 unlisted (S1), plus 3 generated files. Nothing untracked is included.
+- **Integrity:**
+  - 1,013 of 1,013 unmodified files are byte-identical to HEAD, including a 20-file random sample (seed 20261021).
+  - All 410 rows of `MODIFIED.tsv` match, and each archived copy equals the replacements applied to HEAD. 10 sampled diffs show only placeholder changes.
+  - All 95 rows of `EXCLUDED.tsv` match HEAD.
+- **Replacement counts:** `<REPO>` 4,865, `<SCRATCH>` 980, `<user>` 155, `<HOME>` 135, `<account>` 10, `<author>` 7, `<email>` 5, `<name>` 5.
+- **Anonymity, apart from B1 and B2:**
+  - No full or accented name, account, user path, e-mail address, repository URL, host or computer name, token, or session/message id.
+  - 0 hits in 31,073 base64 tokens, in hex encodings, in file names, and in the PDF's own text.
+- **Traces:** all 40 paths traced by draft v3 are archived, except the withheld `research/paper/draft-v3-2026-09-30.md`.
+- **README claims confirmed:** the date, the counts 410 and 15, the Python range, the pinned revisions (70M/160M in `src/neural_decompiler/models.py`, 410M in `experiments/103-…/run.py`) and the test tiers.
+- **Test run:** the model cache stayed empty.
