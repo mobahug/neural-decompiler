@@ -1,10 +1,12 @@
 # Experiment 106: Do the read heads read the cue, or the previous token? (design)
 
-**Status: revision 3, proposed; it applies the AI re-check of revision 2 (`a9b56d2`; READY WITH CHANGES through the
-exploration, NOT READY for `confirm`: 1 BLOCKER, 4 SHOULDs, 9 NOTEs) and the AI implementation review of `8f2a34f` (GO
-WITH FIXES: 1 BLOCKER, 5 SHOULDs, 8 NOTEs). Both are recorded verbatim, with the disposition of every finding, in
-`2026-10-21-experiment-106-design-reviews.md` and `2026-10-22-experiment-106-implementation-reviews.md`.** Written by the
-assistant (Claude) on 2026-10-21/22, after the user's authorization
+**Status: revision 4, proposed; it applies the AI re-check of revision 3 (`4e1a9f0`; READY WITH CHANGES for `freeze`,
+`reproduce` and `explore`: 0 BLOCKERs, 4 SHOULDs, 8 NOTEs) and the AI implementation re-check of `c425dc7` (GO WITH
+FIXES: 0 BLOCKERs, 1 SHOULD, 8 NOTEs). Revision 3 applied the re-check of revision 2 (READY WITH CHANGES for `freeze`
+through `lock`, NOT READY for `confirm`) and the implementation review of `8f2a34f`. Every review is recorded verbatim,
+with the disposition of every finding, in `2026-10-21-experiment-106-design-reviews.md` and
+`2026-10-22-experiment-106-implementation-reviews.md`.** Written by the assistant (Claude) on 2026-10-21/22, after the
+user's authorization
 ([evidence/authorization-2026-10-21.md](../../../experiments/106-position-test/evidence/authorization-2026-10-21.md)).
 Nothing in it has run on a model. Every review cited is an AI review, not human validation.
 
@@ -47,13 +49,18 @@ gradable adjectives.
   at `d2`. Their `d1` form ran in 103's confirmation, in all three models; at `d2` no model has run them. E₆ is
   exploratory: it rehearses the distance-2 measures and the qualifiers (no distance-1 arm runs on E₆; its distance-1
   plain runs give the weak flags and the attention baseline), gives the point predictions that the lock records, and
-  changes no rule of §6. E₆'s `p_c` ranges over 4–7.
+  changes no rule of §6. E₆'s `p_c` ranges over 4–7. Its 19 distance-2 sentences, and the gate's two (§7, step 4), are
+  new sentences that run tonight with the AI gradability verdict only (E₆) or with no check (the gate's rehearsal, whose
+  sentences matter only for the code path); E₆ has no force on any label. The user is shown E₆'s sentences with the C₆
+  check, and the user's view is recorded beside it and changes nothing.
 - **C₆ (confirmation):** 36 new frames, written for 106, each run once at `d1` and once at `d2` in the confirmation. No
-  model has run any of them in either form. The frozen C₆ has `p_c` 6 or 7.
+  model has run any of them in either form. The frozen C₆ has `p_c` 6 or 7; a spare used after the user's check can bring
+  `p_c` 5 (row 671).
 
 **The candidates for C₆.** 130 rows (601–730), written in four batches. The first batch (601–654) broke the design's own
-adjective rule in 26 rows; the later batches were written to the rules, but 18 of their rows still fail them (most on
-101's earlier-cue rule). The freeze excludes every ineligible row mechanically. The rules, all checked by `validate` and
+adjective rule in 26 rows; the later batches were written to the rules, but 19 of their rows still fail them (9 on 101's
+earlier-cue rule, 8 on an earlier candidate's adjective, 1 on 025's lists, 1 on 105's prefix rule). The freeze excludes
+every ineligible row mechanically. The rules, all checked by `validate` and
 `freeze`:
 - 101's frozen eligibility at `d1` (`ri.candidate_status`): one/two/three/many share the prefix and the suffix, `p_c`
   from 4 to 7, the adjective a single token that was not an earlier cue (005–025), not a word of 025's lists, not a
@@ -82,12 +89,25 @@ then those kept with a note in number order — as C₆, and freezes the rest of
 stops the freeze before anything is written.
 
 **The user's check before the lock.** The authorization's condition ("the user does the human linguistic check of any
-new sentences") protects `confirm`, the only phase that spends C₆. So the lock waits for the user: the user is shown the
-36 frozen C₆ rows with the AI verdicts and the ordered spares and decides keep or flag for each row (a flag with a
-reason), or waives the check in words quoted verbatim. The decisions are committed as `user-check.json` before the
-lock. The lock takes C₆ as the frozen rows the user keeps, filled to 36 from the spares in their frozen order (each spare
-that is used must have the user's decision); a shortfall stops 106 before the lock. Every C₆ label carries "C₆ checked
-by the user, AI flags advisory", or, after a waiver, "C₆ checked by an AI agent only (the user waived the check)".
+new sentences") is met before `confirm`, the only phase that spends C₆ (the assistant's reading: the night's exploration
+does not wait for it). So the lock waits for the user:
+- **What the user is shown,** before any exploration result: the 36 frozen C₆ rows (both forms) with the AI verdicts and
+  notes, the ordered spares with their notes (spare 637 was judged under agent A's rules only, and its note names a
+  resultative reading; spare 671 has `p_c` 5), and E₆'s 19 distance-2 sentences. The 44 rows the AI check flagged are not
+  shown and stay excluded.
+- **The question,** recorded verbatim: the flag rules of §2's check (either form unnatural; "very" not fitting; a noun,
+  adverb, resultative or depictive reading; a verb inviting another object, including 103's reciprocal rule), "judge the
+  sentences only, without consulting the exploration's results", and an explicit option to waive the check.
+- **The record,** `user-check.json`, committed after an AI integrity review and before the lock: `experiment` "106";
+  `kind` "user check of C6"; `checker`; `date`; `instructions` (the question, verbatim); `exploration_results_shown` (true
+  or false); and either `waiver` {`text`: the user's words, verbatim} or `answer` (the user's answer, verbatim) with
+  `decisions` {row number: {`decision` keep or flag, `reason` (a flag cites a rule), `text` (the row's text)}} for every
+  frozen row and any spare the user decided; optionally `e6_view` (the user's view of E₆'s sentences; it changes nothing).
+- **The final C₆:** the frozen rows the user keeps, filled to 36 from the spares in their frozen order (each spare that
+  is used must have the user's decision); a shortfall stops 106 before the lock.
+- **The qualifier on every C₆ label:** "C₆ checked by the user, from the rows the AI check kept (AI flags excluded rows;
+  AI notes advisory)", or, after a waiver, "C₆ checked by an AI agent only (the user waived the check)". The report
+  states it in its heading and on every label.
 
 **Freshness (G7) and the guards, by phase.** No `d1` or `d2` sequence of C₆ or of a spare (with any of the four cues of
 102–105) may appear in any executed ledger (005–025, 101–105, and 106's own before `confirm`). The guards (sequences the
@@ -123,8 +143,8 @@ offset earns, and whether a relay is carried by the inserted word's value.
   is no more than the offset-2 share at `d1`, `rec_cue` is near 0, and whatever T still carries comes through `rec_mid`,
   carried by " very"'s value (`RELAY_READ`, value), or through the target or the prefix (`READ_VIA_OTHER_SOURCES`), or is
   lost (`READ_LOST`).
-- **Under the cue reading:** T's heads keep attending to the cue at `d2`, beyond what its offset earns, and `rec_cue`
-  carries most of what T carries (`CUE_READ`, content).
+- **Under the cue reading:** T's heads keep attending to the cue at `d2`, beyond what its offset earns and more than to
+  " very", and `rec_cue` beats `rec_mid` in at least 27 of 36 frames (`CUE_READ`, content).
 - **The assistant's prior, stated before any `d2` run:** no direction is predicted; the readings are about equally
   likely in each model. Point predictions are set in the lock from E₆ (§7), never from C₆.
 
@@ -206,8 +226,11 @@ and the joint `cue` and `mid` parts are measured for each head of T alone, when 
 Measured: at `d2`, `att_c` (s = `p_c`) and `att_m` (s = `p_m`); at `d1`, `att_c` and the offset-2 baseline `att_b`
 (s = `p_c − 1`, the token two before the target in the `d1` frame, which is not the cue). The offset-1-excluded shares
 are `s_c(d2) = att_c(d2) / (1 − att_m(d2))` and `s_b(d1) = att_b(d1) / (1 − att_c(d1))`: the offset-2 key's share once
-the offset-1 key is set aside, which a purely positional head keeps whatever stands at offset 1 (a softmax ratio does
-not depend on the other keys). T's value in a frame is the mean over its heads. Per head and for T: the median over the
+the offset-1 key is set aside. The ratio of two keys' weights does not depend on the other keys; a share counts every key
+but the offset-1 key, so for a purely positional head it is nearly the same at both distances (the `d2` form adds one far
+key, a small bias toward *positional*; on spent data below 0.01 against the margin of 0.10). The leftovers
+`1 − att_c(d1)` and `1 − att_m(d2)` are reported beside the shares; a share whose median leftover is below 0.02 divides by
+almost nothing, and its qualifier is *undefined*. T's value in a frame is the mean over its heads. Per head and for T: the median over the
 frames that are not weak at that distance, and the paired medians of `att_c(d2) − att_m(d2)`, of `s_c(d2) − s_b(d1)` and
 (descriptive) of the raw `att_c(d2) − att_b(d1)`, over the frames weak at neither distance.
 
@@ -246,7 +269,7 @@ and takes the worst value in every median (`md2.guarded`), except where a row be
 |---|---|
 | `CUE_READ` | `rec_cue − rec_mid > 0.10` in at least 27 of 36 frames, and median `rec_cue ≥ 0.30` |
 | `RELAY_READ` | `rec_mid − rec_cue > 0.10` in at least 27 of 36 frames, and median `rec_mid ≥ 0.30` |
-| `READ_VIA_OTHER_SOURCES` | T meets `md2.carries`' rec criterion at `d2` (any CARRIES label), the non-weak medians of `rec_cue` and `rec_mid` are both below 0.30, and the non-weak median of `rec_self` or of `rec_prefix` is at least 0.30 |
+| `READ_VIA_OTHER_SOURCES` | T's whole patch at `d2` gets any CARRIES label from `md2.carries`, the non-weak medians of `rec_cue` and `rec_mid` are both below 0.30, and the non-weak median of `rec_self` or of `rec_prefix` is at least 0.30 |
 | `READ_LOST` | the non-weak medians of `rec_cue`, `rec_mid` and `rec(T)` are all below 0.30 |
 | `SPLIT` | otherwise |
 
@@ -254,10 +277,12 @@ and takes the worst value in every median (`md2.guarded`), except where a row be
   that is void in any frame (§5.6) makes the label `SPLIT_NOT_EVALUABLE`.
 - **The qualifiers (fixed now, applied mechanically, from T's mean attention; each head's is reported beside, with no
   force):**
-  - `CUE_READ` is *content* when the paired median of `att_c(d2) − att_m(d2)` is above 0 and the paired median of
-    `s_c(d2) − s_b(d1)` is at least 0.10; otherwise *positional*.
+  - `CUE_READ` is *content* when the paired median of `s_c(d2) − s_b(d1)` is at least 0.10 and the paired median of
+    `att_c(d2) − att_m(d2)` is above 0; *mixed* when the share condition holds but `att_c(d2) − att_m(d2)` is at most 0;
+    *positional* when the share condition fails; *undefined* when a median leftover is below 0.02 (§5.5).
   - `RELAY_READ` is *value* when the non-weak median of `rec_midV` is at least half the non-weak median of `rec_mid`;
-    otherwise *attention*.
+    otherwise *attention*. For §8's wording of a *value* relay, the non-weak median of `att_m(d2) − att_c(d2)` is reported
+    and decides whether the heads attend mostly to " very".
   - `READ_VIA_OTHER_SOURCES` names the source that reached 0.30: *self*, *prefix*, or both.
 - **Whole read at `d2` (H3):** `CARRIES_AT_DISTANCE` if `md2.carries` on T's whole patch at `d2` gives `CARRIES`, else
   `NOT_CARRIED_AT_DISTANCE`; the paired `d2 − d1` differences of `rec(T)` and of `rec_cue` (median and 95 %
@@ -289,16 +314,19 @@ and takes the worst value in every median (`md2.guarded`), except where a row be
    `coordinated-adjective-2`, "small", and `coordinated-adjective-fresh-1`, "plain"; new sequences, in neither E₆ nor
    C₆): the plain runs; T's whole patch; T's joint parts `all`, `cue`, `mid`, `self` and `prefix` and value-only parts
    `cueV`, `midV` and `prefixV`; the first head of a multi-head T alone (whole, cue, mid); the first head outside T alone
-   (whole, cue: a second-round arm); and `R_m(0)`. `R_m(0)` (" very" is the same token in both runs) and `prefixV` must
-   reproduce the plain contrasts bit for bit; S = every position within 1e-3 nat.
-   The identity check of §5.6 passes on every plain run. Any failure stops 106 for a reviewed revision. Per model, 64 runs
-   (70M) or 76 (160M and 410M).
+   (whole, cue: a second-round arm); `R_m(0)`; and the profile arms `R_c(1)` and `R_m(1)`. `R_m(0)` (" very" is the same
+   token in both runs) and `prefixV` must reproduce the plain contrasts bit for bit; S = every position within 1e-3 nat.
+   The identity check of §5.6 passes on every plain run. Any failure stops 106 for a reviewed revision. Per model, 72 runs
+   (70M) or 84 (160M and 410M).
 5. `explore` (E₆, all three models, once), after checking every snapshot and 103 archive: per frame, the `d1` plain runs
    (compared bit for bit with 103's archive; a mismatch stops 106 before the lock) and, at `d2`, §3–§5's measures and §4's
    descriptives; its record.
-6. **The user's check of C₆** (§2), committed as `user-check.json`.
-7. `lock` (no model): the final C₆, the sets, §6's thresholds and E₆'s predictions, by sha256. It refuses without the
-   user's check, after a void split arm of T in `explore`, and after a `d1` mismatch with 103's archive.
+6. **The user's check of C₆** (§2), shown before any exploration result and committed as `user-check.json` after an AI
+   integrity review.
+7. `lock` (no model): the final C₆, the sets, §6's thresholds and E₆'s predictions, by sha256. It re-derives from the
+   saved measurements the exploration's scores and the fields that gate it (the round-2 heads, the void runs of T, the
+   identity maxima, the `d1` comparison with 103's archive), and it refuses without the user's check, after a void split
+   arm of T in `explore` (an incident keeps what its model got to), and after a `d1` mismatch with 103's archive.
 8. `confirm` (C₆, both distances, all three models, once): §6's labels.
 9. `report`: every number recomputed from the saved contrasts, attention rows and identity errors (the scores, the
    answers, the Holm family, the void runs and the identity maxima).
@@ -318,16 +346,23 @@ once-only phase. The models run 70M, then 160M, then 410M.
   and exceeds its attention to " very": with `d1`'s causal results, the heads find the cue token's information beyond
   their positional preference, for this behavior, frames and measure; the "previous-token" limit of 102–105 is lifted
   for that model, within the limit of §9 (avoiding the verb at offset 2 is not told apart from attraction to the cue).
-- **`CUE_READ`, positional:** T's signal at distance 2 comes from the cue's position, but the heads' attention there is
-  no more than their offset predicts (a local window that reaches two back); the limit is narrowed, not lifted.
-- **`RELAY_READ`, value:** the heads carry the relayed signal through " very"'s value: at `d2` they act on the inserted
-  word's representation, which has taken up the cue's number, and paper II's limit becomes its finding for that model
-  (their attention to " very" is reported beside, descriptive).
+- **`CUE_READ`, mixed:** T's signal at distance 2 comes from the cue's position, and the cue's share beyond its offset
+  holds, but the heads still attend more to " very" than to the cue; the limit is narrowed, not lifted.
+- **`CUE_READ`, positional:** T's signal at distance 2 comes from the cue's position, but the cue's share at distance 2
+  does not exceed the offset-2 share at distance 1 by 0.10 (a local window that reaches two back); the limit is narrowed,
+  not lifted.
+- **`CUE_READ`, undefined:** the attention left beside the offset-1 key is too small to compute shares; the label stands
+  without a qualifier.
+- **`RELAY_READ`, value:** the heads carry the relayed signal through " very"'s value. If they also attend more to " very"
+  than to the cue (§6), they act at `d2` as previous-token heads on the inserted word's representation, which has taken up
+  the cue's number, and paper II's limit becomes its finding for that model; otherwise it is a relay read from " very" by
+  heads that do not attend mostly to it, and the limit is narrowed.
 - **`RELAY_READ`, attention:** the effect through " very" comes mostly from attention moved to or from it by the cue;
   a relay of its representation is not shown.
-- **`READ_VIA_OTHER_SOURCES`:** T meets 103's rec criterion at distance 2 through the target's own value (*self*) or
-  through attention moved to or from the prefix (*prefix*), while neither the cue's nor the inserted word's position
-  carries 0.30 of the shift through T.
+- **`READ_VIA_OTHER_SOURCES`:** T carries the effect at distance 2 (any CARRIES label) through the target's own value
+  (*self*) or through attention moved to or from the prefix (*prefix*), while neither the cue's nor the inserted word's
+  position carries 0.30 of the shift through T. For the multi-layer T of 160M and 410M, *self* can be T's own read in two
+  steps: a later T head picking up at `p_t` what an earlier T head wrote there.
 - **`READ_LOST`:** neither the cue's nor the inserted word's position, nor T as a whole, carries 0.30 of the shift; the
   effect, if the behavior holds, is carried elsewhere (§4 describes where, descriptively).
 - **`SPLIT`:** both routes carry part, or neither clearly; the per-head results (H4) are the reading.
@@ -344,9 +379,12 @@ word, the behavior and the three models.
 - For the multi-layer T of 160M and 410M, a later T head's `self` and `prefix` parts can carry what an earlier T head
   wrote at `p_t`, and fixed replacement freezes that path in every split; read H4 with this in mind.
 - The offset-2 token at `d1` is the verb (often its last sub-word). A head that avoids verbs reads as *content*; with one
-  inserted word, attraction to the cue cannot be told apart from avoidance of the verb.
+  inserted word, attraction to the cue cannot be told apart from avoidance of the verb. The query also changes between
+  the forms: at `d2` the adjective follows " very".
 - C₆ differs systematically from D, C₃ and E₆: rare names split into sub-words (27 of 36 frames at `p_c` 7), longer and
   Latinate adjectives, and many multi-token verbs. The paired `d1`/`d2` comparison within C₆ is unaffected, but E₆'s
   predictions may transfer less well.
 - The read sets were found at `d1`; heads that read the cue only at `d2` are found, if at all, only descriptively (§4).
-- The linguistic check before the freeze is an AI check; the user's own check comes before the lock (§2).
+- The linguistic check before the freeze is an AI check, and its 44 flags exclude rows the user does not see; the user's
+  own check of the rows that reach C₆ comes before the lock (§2). E₆'s distance-2 sentences have the AI gradability check
+  only.

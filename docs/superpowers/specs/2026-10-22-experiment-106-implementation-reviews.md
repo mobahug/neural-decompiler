@@ -233,3 +233,185 @@ All scratch files are in `/private/tmp/claude-501/-Users-gaborhorvath-ulenius-my
 | N6 | Fixed: SCOPE, the `Arm.part` comment, and the design's `p_c` range. |
 | N7 | Fixed: the launcher's docstring says the sentinel is per phase, UTC date and HEAD. |
 | N8 | Fixed: the gate checks every all-sources gap for finiteness and the tolerance. |
+
+## Re-check of `c425dc7`, 2026-10-22: GO WITH FIXES, 0 BLOCKERs, 1 SHOULD, 8 NOTEs (verbatim)
+
+A separate agent, read-only for the repository; it ran no Pythia model and no phase but `validate`. It checked
+`ValueProgram` and the bit-for-bit claims on a real TransformerBridge around a tiny random GPT-NeoX. Its report follows
+unchanged.
+
+# Experiment 106 implementation re-check (`c425dc7`, against `8f2a34f` and design revision 3): AI review
+
+*This is an AI review (Claude). It is not human validation. I was read-only for the repository. I loaded no Pythia model and ran no runner phase except `run.py validate`. `git status` was the same at the end as at the start, and `outputs/experiment-106/` is still empty.*
+
+**Verdict:** GO WITH FIXES. 0 BLOCKERs, 1 SHOULD, 8 NOTEs.
+
+Every finding of the first implementation review and every code-relevant finding of the design re-check is fixed in the code. Three are only partly fixed:
+- the re-check's B1, because `report.md` still misstates who checked C₆ (S-1 below);
+- N4 (descriptive);
+- S3 (some tests are missing).
+
+I found nothing that would crash `explore` or `confirm` after their ledgers are written, nothing that breaks G0, and nothing that runs a phase with the wrong frames or guards. I checked `ValueProgram.from_model` and the two bit-for-bit claims (`R_m(0)` and `prefixV`) on a real TransformerBridge, built around a tiny random GPT-NeoX with nonzero biases: both hold.
+
+**S-1 must land before `reproduce`.** From then on `run.py` is frozen in effect:
+- `explore` refuses scientific changes made since the reproduction's commit (run.py:1222);
+- `confirm` checks the runner's sha256 against the lock (run.py:1517).
+
+## Status of earlier findings
+
+| finding | status | evidence |
+|---|---|---|
+| impl B1: explore's distance-1 prompts against §2's guards; the run counts | RESOLVED | Design rev 3 §2 l.96–97 lifts E₆'s distance-1 one/two prompts in `explore` only; §5.2 l.169–170 says what they capture; §7 l.306–309 gives the counts. run.py:1285 lifts exactly these prompts. The counts computed from the code's plans match: 42, 84 and 132 runs per frame in round 1. A mismatch with 103's archive makes `exploration_stops` (1671–1682) stop 106, and the lock refuses (1434–1436). Checked in scratch: explore exits 2 and the lock refuses. |
+| impl S1: confirm lifts three/many | RESOLVED | run.py:1537 lifts only the final C₆'s one/two prompts. `test_the_guards_by_phase` (tests:419–440) checks every ledger's forbidden map. |
+| impl S2: explore's memory | RESOLVED (residual) | `ValueProgram` (position_test.py:126–169). Round 1 loads T (run.py:1291) and drops it (1316); round 2 loads only the chosen heads (1331); confirm loads T (1577). Residual: no re-check of the 2.25 GiB floor is recorded. Explore still keeps the 38 distance-2 plain runs for round 2 (about 0.1 GiB on 410M, my estimate). |
+| impl S3: no phase tests | PARTLY | 12 phase and failure-path tests (tests:392–579). Missing: a round-2-only identity failure, the distance-1 archive stop, and a report run after a spare or a waiver. I ran all three in scratch. The check-record test still reads the untracked `linguistic-check.json`. |
+| impl S4: checks after a ledger | RESOLVED | `preflight` (1125–1132) runs before the mark in `reproduce` (1077) and `explore` (1235) and passes the archives in. tests:555–565. |
+| impl S5: sensitivity analysis | MOOT | Replaced by the user's check before the lock. |
+| impl N1: report G0 incomplete | RESOLVED (residual) | The report recomputes the Holm family (1653), the identity maxima (1643) and the void runs (1644–1648). It compares the void runs as a set of tags, though (NOTE 2). |
+| impl N2 | RESOLVED | The lock's statistics add `content_margin` and `value_share` (1446). Its modules add 104's and 105's runners (1458–1460), and `confirm` compares them (1517). |
+| impl N3 | RESOLVED | `explore` returns 2 and logs the stop (1267–1270). `split_incidents` (1393). `prediction_met` is None for a NONE prediction (530, 532). |
+| impl N4: per-head attention medians | PARTLY | `cue_qualifier_heads` (487–491) adds them per head. They are computed only when the distance-2 precondition holds (474), which §5.5 does not require, and `report.md` does not render them. |
+| impl N5 | RESOLVED | run.py:1780 reads 105's records through `committed`. |
+| impl N6 | RESOLVED | SCOPE (83–87), the `Arm.part` comment (225), and the design's `p_c` sentence (l.52). One new stale comment is in NOTE 7. |
+| impl N7 | RESOLVED | launch_106.py l.18–19. |
+| impl N8 | RESOLVED | run.py:1179–1180. |
+| re-check B1: the user's check before the lock | PARTLY | The lock reads the committed user check (1439, 879–923). The spares are frozen (974, 989–990). `answer_of` and `preregistration.md` carry the governing check (511, 1488). `confirm` re-derives C₆ (1520–1522). But `report.md` still says "C₆ checked by an AI agent only" (S-1). |
+| re-check SA | RESOLVED | run.py:1285; design §2. |
+| re-check SB | RESOLVED | position_test.py:341–352; tests on the label rows. |
+| re-check SC | RESOLVED | position_test.py:359–380; the review's worked example is tested and reads "positional". |
+| re-check SD | RESOLVED (residual) | The gate's part (b) runs self, prefix, cueV, midV and prefixV, the first head of T alone, and the first head outside T alone (1146–1151); `RM-L00` and `T-prefixV` are checked bit for bit (1183–1187, 1203–1204). Not rehearsed: `RC-L*`, `RM-L*` above layer 0, and explore's all-layer capture set. 102's and 103's contracts ran these paths on the real models, and so did my bridge check. |
+| re-check NA | RESOLVED | One nit in NOTE 7. |
+| re-check NB | RESOLVED | The check record has agent C flagging 628 and keeping 630. |
+| re-check NC | RESOLVED | run.py:744 and 756–758; `validate` shows row 696 ineligible for " arch". |
+| re-check ND, NE, NG, NH | RESOLVED | `cue_qualifier_heads`; design §8; run.py:1537 and 1492; design §9. |
+| re-check NF | MOOT | |
+| re-check NI | RESOLVED | `is_t_arm` (261–264), `t_void` (1344). Checked in scratch: round-2-only failures voided 12, 24 and 36 runs, nothing stopped, and the lock ran. No test in the suite covers this. |
+
+## New findings
+
+### BLOCKER
+None.
+
+### SHOULD
+
+**S-1. `report.md` misstates who checked C₆.**
+- **What the code does.**
+  - run.py:1705 hard-codes the heading "## Labels (design §6; C₆ checked by an AI agent only)", left over from revision 2.
+  - The label table (1706–1709) never prints `answer["checked"]`.
+  - Yet the closing paragraph (1661) says "C₆'s linguistic check is stated with every label."
+- **What I saw in scratch worlds.**
+  - A run with the user's check (C₆ including spare 608) rendered the "AI agent only" heading. Its `report.md` never says "checked by the user", although every answer in `confirm-result.json` does.
+  - A waiver run rendered the same heading, without "(the user waived the check)".
+- **Why it matters now.** Design §2 says every C₆ label carries the governing check. A fix after `reproduce` would make the report print "NOT the locked runner".
+- **Fix, before `reproduce`:**
+  - take the heading from `lock['checked']`;
+  - add a per-label line or column with `answer['checked']`;
+  - optionally render `cue_qualifier_heads` (N4) at the same time;
+  - assert both in a phase test.
+
+### NOTE
+
+1. **The lock's G0 does not re-derive the fields that gate the lock.**
+   - Read from the record, not recomputed: `t_void` and `void`, `d1_plain_equal_103`, `identity_max`, and the choice of round-2 heads. `exploration_stops` reads `t_void` and `d1_plain_equal_103`.
+   - Related gap: an incident after round 1 (for example a kill during round 2) records the model as an incident and drops its round-1 `t_void`. A T identity failure in that model would then not stop the lock.
+   - **Fix (hardening):** re-derive these from the saved measurements and 103's archive, as the report now does for confirm.
+2. **The report compares void runs by tag set** (1644–1648). It cannot see which frames, or how many runs, were void, and it does not re-derive the `split_incidents` counts. **Fix:** compare (frame, tag) pairs, or the Executor's `accounting["void"]` keys.
+3. **`own_executed` leaves the spares out of `by_id`** (1374).
+   - This is correct today: no 106 ledger names a spare before `confirm`.
+   - But after a confirm whose C₆ includes a spare, any later call fails closed ("names a frame in no source").
+   - A later reader of 106's ledgers for G7 (107) must load the spares from `frames-106.json`.
+4. **Missing tests.**
+   - a round-2-only identity failure (the re-check's NI);
+   - the stop on a mismatch with 103's archive;
+   - the report after a spare, after a waiver, and stating which check governed.
+   - Also: `test_the_linguistic_check_record_validates` reads the untracked `linguistic-check.json`. Commit it; the freeze needs it committed anyway.
+5. **`user-check.json`'s schema exists only in the code and the tests.**
+   - The schema:
+     - `experiment` "106";
+     - `kind` "user check of C6", with ASCII "C6";
+     - `checker`, `date` and `instructions`;
+     - either `decisions` {number: {decision, reason}} or `waiver` {text}.
+   - Document it where the user will read it.
+   - Consider requiring each decision to carry the row's text, as `validate_check` does (run.py:864), so the user's decision binds to the sentence shown.
+6. **Spare 637, second in line, has a different provenance.**
+   - It comes from agent A's batch and was never re-judged under the explicit distance-2 rules.
+   - Its own note describes a resultative reading ("'tender' reads as braising's result").
+   - If the user flags two or more frozen rows, 637 is used. Design §2's "every row in C₆ was judged under the explicit distance-2 rules" would then be false.
+   - Spare 671 has `p_c` 5, outside the frozen C₆'s 6–7.
+   - Say both when the spares are shown to the user.
+7. **Stale or dead text.**
+   - position_test.py:34: the `CONTENT_MARGIN` comment still describes the raw `att_c(d2) − att_b(d1)` rule; the rule is now the share difference (l.376–378).
+   - `ptest.PARTS` is unused.
+   - run.py imports `atp` and no longer uses it.
+   - Design §2 says "18 of their rows still fail them". `validate` lists 19 ineligible rows in 655–730, counting 696 (removed by the prefix-token rule).
+8. **If this re-check leads to a design revision 4, update `DESIGN` (run.py:82) before `reproduce`.** It goes into every record's provenance.
+
+## Verification results
+
+All scratch files are in `/private/tmp/claude-501/-Users-gaborhorvath-ulenius-myprojects-neural-decompiler/1e9b7b17-f314-4497-8f93-aab17cd53f53/scratchpad/recheck106-impl/`. They run under `guard.py`, an audit hook that refuses any write inside the repository. No write was refused.
+
+**`validate`** (`run_validate.py`): exit 0.
+- The read sets are the design's. The tolerances are p70 0.001, p160 0.030435 and p410 0.047492.
+- 65 of 130 candidates are eligible (696 now drops out on " arch"), and all 65 are fresh. G7 covers 48,605 executed sequences.
+- The check (not yet committed) has 44 flags; 49 rows are kept, eligible and fresh, 37 of them without a note.
+- E₆ has 19 frames; none was rejected.
+
+**The freeze, rebuilt in memory** (`freeze_dry.py`, nothing written).
+- **C₆:** 630, 657, 662, 663, 664, 670, 675, 679, 683, 684, 686, 687, 688, 691, 695, 697, 701, 703, 704, 707, 708, 709, 711, 712, 713, 716, 717, 718, 719, 721, 722, 723, 724, 726, 727, 728.
+  - All 36 are kept without a note. `p_c` is 6 in 9 rows and 7 in 27.
+- **Spares, in order:** 729 (clean), then 637, 665, 671, 681, 685, 689, 692, 694, 698, 720, 725, 730 (each with a borderline note).
+- **E₆:** 101, 105, 110, 114, 115, 122, 140, 141, 160, 166, 168, 171, 172, 174, 176, 180, 181, 184, 185.
+- **The gate:** C₃ frames 120 and 130; D frames "Lena and Omar displayed {cue} very small" and "Ravi and Elena sorted {cue} very plain".
+- **Checks:**
+  - `check_frames` passes.
+  - The JSON round trip of the payload, spares included, gives identical frames and classes.
+  - None of the 392 sequences of C₆ and the spares, the 76 of E₆, or the 8 of the gate's D frames is executed or guarded.
+
+**Tests.**
+- The 34 tests of 106 pass.
+- Tier A passes under the write guard: 682 tests.
+
+**Run counts from the code's plans** (`counts.py`): they match design §7.
+- reproduce: 64, 76 and 76 per model;
+- explore, round 1 per frame: 42, 84 and 132; round 2: at most 128;
+- confirm: 22, 40 and 40 per frame, so 792, 1,440 and 1,440.
+
+**103's archives** (`archive_check.py`).
+- Each archive's sha256 matches 103's `confirm-result.json`.
+- All 19 E₆ frames and frames 120 and 130 hold the PLAIN ref and two contrasts (float64, 79 values) in all three archives.
+
+**`ValueProgram` and the bit-for-bit claims on a real TransformerBridge** (`bridge_check.py`).
+- **The model:** a tiny random GPT-NeoX (4 layers, 8 heads, rotary 25 %, parallel residual, eager attention, nonzero biases), booted through TransformerLens 3.9.0's bridge, with no Pythia weights.
+- **What held:**
+  - `ValueProgram.from_model` equals `LayerProgram.from_model`'s slices exactly in every layer.
+  - Running 106's own `run_plain` and `run_arms`, the identity error is at most 6.3e-7 and the all-sources gap at most 6.6e-8 nat.
+  - The prefix residuals are bitwise identical between the one and two runs (60 of 60).
+  - `RM-L00` and `T-prefixV` reproduce the plain contrasts bit for bit (12 of 12).
+  - The RC and RM arms run at every layer.
+- **Why the claims are exact on Pythia too:**
+  - The bridge masks with `masked_fill(min_dtype)` (attention.py:580–593), and the joint-QKV path passes no HF mask (joint_qkv_position_embeddings_attention.py:123).
+  - `hook_result` excludes b_O (attention.py:792–796).
+  - `W_V`, `W_O` and `b_V` have the shapes `ValueProgram` indexes (attention.py:882–935).
+  - 102's and 103's contracts record `noop_bitwise` and `head_noop_bitwise` as True on 160M and 410M.
+  - 101 showed the positions before `p_c` identical across runs on 70M.
+
+**Scenarios on the TinyPlural test world** (`scenarios.py`).
+- **A spare in C₆, through the report:** report G0 passes, and the lock's C₆ is [601, 604, 605, 606, 607, 608]. This run is where the `report.md` heading of S-1 showed up.
+- **A waiver, through the report:** also runs.
+- **A distance-1 mismatch with the archive:** explore exits 2 and the lock refuses.
+- **A round-2-only identity failure:** nothing stops, and the lock runs.
+- **`user-check.json` changed after the lock:** confirm refuses.
+
+## Disposition (with design revision 4)
+
+| finding | disposition |
+|---|---|
+| S-1 | Fixed: the report's heading comes from the lock's `checked`; the label table has a column for each answer's `checked`; each head's cue qualifier is rendered; tests assert the heading after the user's check, a spare and a waiver. |
+| N1 | Fixed: the lock re-derives the round-2 heads, the void runs, T's void runs, the identity maxima and the distance-1 comparison with 103's archive from the saved measurements; an explore incident keeps what its model got to (`t_void`, `d1_plain_equal_103`), and `exploration_stops` reads it. |
+| N2 | Fixed: void runs are recorded and compared as `frame|tag` entries. |
+| N3 | Fixed: `own_executed` includes the spares. |
+| N4 | Fixed: tests for a second-round-only identity failure (nothing stops; the lock runs), the distance-1 archive stop (explore exits 2; the lock refuses), and the report after a spare and after a waiver. The check record is committed before the freeze. |
+| N5 | Fixed: design §2 documents the schema; each decision carries its row's text, which the runner checks; the record also needs the user's answer verbatim and `exploration_results_shown`. |
+| N6 | Fixed in the user's question and design §2 (637's provenance; 671's `p_c` 5). |
+| N7 | Fixed: the `CONTENT_MARGIN` comment; the unused `PARTS` and `atp` import removed; the design's count of 19. |
+| N8 | Fixed: `DESIGN` names revision 4 in the commit that lands before `reproduce`. |

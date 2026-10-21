@@ -563,3 +563,295 @@ Revision 1 had 16 findings. 9 are resolved and 6 are partly resolved (S2, S4, S5
 | NG | Applied: `confirm` lifts only the final C₆'s one/two prompts; `preregistration.md` shows the predicted qualifier. |
 | NH | Applied: §9. |
 | NI | Applied: a second-round head's identity failure voids only its own arms (§4, §5.6). |
+
+## Re-check of revision 3 (`4e1a9f0`), 2026-10-22: READY WITH CHANGES for `freeze`, `reproduce` and `explore`; 0 BLOCKERs, 4 SHOULDs, 8 NOTEs (verbatim)
+
+A separate agent, read-only; it ran no model. Its report follows unchanged.
+
+# Experiment 106, design revision 3 (`4e1a9f0`): AI design re-check
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+**Verdict:** READY WITH CHANGES for `freeze` → `reproduce` → `explore` tonight. The lock and `confirm` wait for the user's check, as revision 3 provides. 0 BLOCKERs, 4 SHOULDs, 8 NOTEs.
+
+The new findings are numbered S8–S11 and N10–N17, after revision 1's S1–S7 and N1–N9, so that every ID stays unique in the reviews document.
+
+**The re-check of revision 2.** Of its 14 findings:
+- 12 are resolved;
+- NF is moot, because the user's check before the lock replaces the sensitivity analysis;
+- NE is partly resolved.
+
+**What holds:**
+- **The freeze.** It replicates with revision 3's code and the current record.
+  - 65 of 130 rows are eligible, and all 65 are fresh.
+  - C₆ is 36 clean keeps: 628 drops out on agent C's flag and 696 on 105's prefix rule, so 727 and 728 come in.
+  - The spares are 729, then 12 rows with notes.
+  - E₆ has 19 frames, and `check_frames` passes.
+- **The check record.** The uncommitted record equals the verbatim AI reports row for row: 130 rows, 44 flags, 22 notes, and gradability verdicts 19 yes, 6 borderline, 11 no. Agent C's prompt and report equal its session transcript byte for byte.
+- **The label rows.** The tightened rows cannot overlap, and they do what SB asked.
+- **The plumbing.** The run counts, thresholds, tolerances and guards by phase all match the code.
+- **The content qualifier on spent data.** On D's 36 frames at distance 1, T's offset-2 share `s_b(d1)` is 0.48 (70M), 0.58 (160M) and 0.20 (410M). No frame of T's mean reaches 0.9.
+  - So *content* is reachable in every model.
+  - The extra key at `d2` has a negligible effect (N10).
+
+**What must change, and when:**
+- **Before `freeze`:** commit `linguistic-check.json` and the three evidence files.
+  - The freeze refuses an uncommitted check (run.py:962).
+  - The record verifies against the reports.
+- **Before `reproduce`, in one revision committed together with `DESIGN` in run.py:82:**
+  - S8: two strings in run.py and a test;
+  - the text of S9, S10, S11 and NE.
+- **Why before `reproduce`:**
+  - `reproduce` runs the first distance-2 prompts (the gate's D frames). §3 and §8 are "before any `d2` run" only if they are final before it.
+  - `explore` refuses scientific changes made after the reproduction's commit (run.py:1222).
+  - The lock and `confirm` bind the runner's sha256 (1444, 1517). See N17.
+
+## Status of the re-check's findings
+
+| # | status | evidence (revision 3 line numbers) and remaining gap |
+|---|---|---|
+| B1 | RESOLVED | **Done.** §2 l.84–90: the lock waits for the user's keep/flag on the 36 frozen rows (a flag with a reason) or for a verbatim waiver, committed as `user-check.json`. Flagged rows are replaced from the frozen spares in order, and a shortfall stops 106 before the lock. Also §7 l.299–301 and addendum l.41–48. **Code:** `final_c6` (run.py:903–923), called by the lock (1439) and checked again by `confirm` (1520–1522). This is stronger than the re-check's fix: rows are replaced before the lock, so no re-lock is needed. **Remaining:** the qualifier on the labels and the report's heading misstate the check (S8); E₆'s new sentences are outside the check (S9); what the user is shown, and when (S10). |
+| SA | RESOLVED | **Done.** §2 l.96–97 lifts E₆'s one/two `d1` prompts in `explore` only (plain runs). §5.2 l.168–169 says what they capture. §7 l.296–298 and l.300–301: a mismatch with 103's archive stops 106 before the lock. Run counts are at l.306. **Code:** run.py:1285–1304; `exploration_stops` at 1671–1682. **Verified:** all 38 prompts are guarded as "103 C3" and lifted only in `explore`. |
+| SB | RESOLVED | **Done.** §6 l.249–250 and l.261; §3 l.118–119 (the prefix part is attention only); §8 l.328–332. **Code:** position_test.py:323–356. **The rows cannot overlap.** Any CARRIES label needs a guarded median `rec(T)` ≥ 0.60, which excludes `READ_LOST`'s `rec(T)` < 0.30. The re-check's examples now give SPLIT and `READ_VIA_OTHER_SOURCES` as intended. **Remaining:** wording only, N16(c). |
+| SC | RESOLVED | **Done.** §5.5 l.207–212 (the shares; the raw difference descriptive); §6 l.257–258; §8 l.316–322 ("beyond what its offset earns"; "by its content" dropped); §9 l.346–347 (the verb at offset 2). **Code:** position_test.py:359–380. **Remaining:** the parenthetical at l.209–210 is imprecise (N10); the two conditions can disagree, and the positional reading then misstates the case (S11); per-head shares (N11). |
+| SD | RESOLVED | **Done.** §7 l.288–295 adds to the rehearsal `self`, `prefix`, `cueV`, `midV` and `prefixV` (bit for bit), the first head of a multi-head T alone, the first head outside T alone, and `R_m(0)`. **Code:** run.py:1147–1151 and 1183–1187. The counts of 64 and 76 runs are verified. **Remaining:** low risk (N15). |
+| NA | RESOLVED | **Done.** Run counts l.306–309 (verified). C₆'s `p_c` at l.52 (re-verified on the new C₆: 27 frames at 7, 9 at 6). E₆'s sentence l.47–49. **Remaining:** the batches sentence (l.54–56) now undercounts by one, because of the new prefix rule (N16a). |
+| NB | RESOLVED | **Done.** §2 l.71–78; addendum l.19–28; the reports file's header table l.14–18. Agent C judged 628 (flag) and 630 (keep) under the explicit rules, so every frozen C₆ row was judged under them. **Remaining:** the second spare, 637, was judged by agent A only (N13). |
+| NC | RESOLVED | **Done.** §2 l.63–64; run.py:756–758. **Verified:** 696 (" arch") is the only row the rule removes. No spare and no E₆ or C₃ frame is affected. |
+| ND | RESOLVED | **Done.** §6 l.255–256 (T's mean; each head's qualifier reported beside it, with no force); H4 l.135; run.py:487–491. **Remaining:** N11. |
+| NE | PARTLY | **Done.** §8 l.323–325 now says the heads "carry the relayed signal through ' very''s value" and reports their attention beside it. **Gap:** it keeps "paper II's limit becomes its finding for that model". That is the authorization's phrase for "they are previous-token heads" (authorization l.9), and it still has no attention condition. **Fix (text, before `reproduce`):** make that clause conditional on the paired median of `att_m(d2) − att_c(d2)` being above 0 (the code already reports `att_c − att_m`). Otherwise read: "a relay read from ' very' by heads that do not attend mostly to it; the limit is narrowed". |
+| NF | RESOLVED (moot) | The sensitivity analysis is dropped (addendum l.47–48). The user's check before the lock replaces it. |
+| NG | RESOLVED | `confirm` lifts only the final C₆'s one/two prompts (§2 l.100; run.py:1537). `preregistration.md` shows the predicted qualifier (run.py:1492). |
+| NH | RESOLVED | §9 l.348–350. Re-verified on the new C₆: 27 of 36 frames are at `p_c` 7, and 13 of 36 verbs are multi-token. |
+| NI | RESOLVED | §4 l.146–147; §5.6 l.220–222; run.py:261–264 (`is_t_arm`), 1344 and 1671–1682. |
+
+## New findings
+
+### BLOCKER
+
+None.
+
+### SHOULD
+
+**S8. The check qualifier on every label misstates the process, and the report's heading states the opposite of the lock.**
+- **What the qualifier says.** After the user's check, every label carries "C₆ checked by the user, AI flags advisory" (§2 l.89–90; run.py:511).
+- **What actually happens.** The AI flags were applied at the freeze (§2 l.77–78).
+  - The 16 eligible rows that the agents flagged are never shown to the user: 628, 631, 634, 635, 650, 651, 668, 678, 680, 682, 690, 702, 706, 710, 714 and 715.
+  - They cannot be reinstated: `final_c6` fills C₆ only from the frozen spares (run.py:903–923).
+  - In 102–105, by contrast, the user saw every row with its flag, and the flags were "AI advice, not decisions" (105's `human-linguistic-check.json`, `instructions`).
+  - Here the flags decided; only the AI's borderline notes are advisory.
+- **The report.**
+  - `render_result` hard-codes the heading "## Labels (design §6; C₆ checked by an AI agent only)" (run.py:1705), and the label table has no column for the check.
+  - After the user's check, the rendered report would therefore state the opposite of the lock and of `confirm-result.json`.
+  - Its closing line, "C₆'s linguistic check is stated with every label" (1659–1661), would also be false.
+  - The tests check only `answer["checked"]` (test_experiment_106_runner.py:407–408).
+- **Why now.** Both strings are in run.py, which `explore`, the lock and `confirm` bind. A later fix would render as "NOT the locked runner" (1657–1658).
+- **Fix, before `reproduce`:**
+  - word the qualifier as what happened, for example "C₆ checked by the user, from the rows the AI check kept (AI flags excluded rows; AI notes advisory)";
+  - render the heading from `lock["checked"]`, or add a column for it;
+  - test the rendered heading.
+
+**S9. E₆'s and the gate's distance-2 sentences are new sentences. They run tonight with no user check, and revision 3 no longer says so.**
+- **The authorization's term.** "the user does the human linguistic check of any new sentences" (authorization l.20).
+- **What changed from revision 2.** Revision 2 said "no human check is made of E₆ (as of D in 102–103)" (its l.47–48). Revision 3 dropped that sentence.
+  - §2 l.84–86 now reads the condition as protecting `confirm` only.
+  - The addendum (l.41–48) and §9 l.352 cover C₆ only.
+- **What runs, and what checked it:**
+  - E₆'s 19 distance-2 forms run in `explore`: 76 sequences, none executed before.
+  - The gate's two run in `reproduce`: "Lena and Omar displayed {cue} very small" and "Ravi and Elena sorted {cue} very plain".
+  - E₆'s only check is agent A's verdict on "two very <adjective>" before a plural noun, given per adjective rather than per sentence (reports l.41, l.129–149).
+  - The gate's two had no independent check at all.
+- **The precedent.** 105's user checked its discovery set as well: "You are the checker for all 84 rows … (D₂ 301–336, C₂ 337–372, spares 373–384)" (105's `instructions`).
+- **The stakes are low.** E₆ has no force on any label; it only sets the non-binding predictions that the lock records. So recording the deviation is proportionate, whereas waiting would cost the night's exploration.
+- **Fix (text, before `explore`):**
+  - say in §2 and in the addendum that these forms run with the AI gradability verdict only, and why;
+  - show the user E₆'s 19 sentences together with the C₆ check;
+  - record the user's view of them in an extra field of `user-check.json` (`validate_user_check` ignores fields it does not name), with nothing recomputed;
+  - say in §9, and in the report's E₆ section, that E₆'s sentences were checked by an AI agent only.
+
+**S10. The user's check comes after the exploration, and nothing keeps it blind to E₆'s results.**
+- **The order.** `explore` (§7 step 5) runs before the user's check (step 6). A flag then changes C₆ mechanically before the lock (§2 l.87–89).
+- **What §2 leaves unstated:**
+  - what the user should not consult;
+  - what a flag's reason must be;
+  - what counts as an explicit waiver.
+- **The precedent.**
+  - 105's question told the user to "judge the sentences only, without consulting the paired template-1 per-frame results", and it listed the flag rules.
+  - 105's design review named the risk that the human check's flags "could correlate with remembered C₄ per-frame results".
+- **The risk here.** In the morning the exploration's per-frame results will exist, and the user asked for a breakthrough on waking. A flag prompted by E₆'s results would select C₆ on exploration outcomes. An example: frames with long verbs or Latinate adjectives turning out weak at distance 2.
+- **Fix (text):**
+  - present the check before reporting the exploration's results;
+  - ask one question that carries the flag rules and the line "judge the sentences only, without consulting the exploration's results", with "waive the check" as an explicit option;
+  - record that question verbatim in `instructions`, together with whether any exploration result had been shown;
+  - require each flag to cite a flag rule.
+
+**S11. The *content* rule's two conditions can disagree, and §8's *positional* reading then misdescribes the heads.**
+- **The rule.** *content* needs two things (§6 l.257–258); otherwise the qualifier is *positional*:
+  - the paired median of `att_c(d2) − att_m(d2)` is above 0;
+  - the paired median of `s_c(d2) − s_b(d1)` is at least 0.10.
+- **The reading.** *positional* says the heads' attention "is no more than their offset predicts (a local window that reaches two back)" (§8 l.321–322).
+- **How they can disagree.** Take a head with both a previous-token preference and a cue preference. The share condition can hold while " very" still gets more attention than the cue.
+  - Take 410M's spent baseline: T's `s_b(d1)` is 0.20 on D.
+  - Suppose at `d2` that `att_m` = 0.45, `att_c` = 0.30, and 0.25 goes elsewhere.
+  - Then `s_c(d2)` = 0.55, a share excess of 0.35, but `att_c − att_m` = −0.15.
+  - The qualifier is *positional*, and "no more than their offset predicts" is false.
+  - Such splits are plausible for 410M's heads. L07.H10, for example, gives 0.60 to the cue and 0.28 to the first token at `d1`.
+- **Keep the first condition.** It also blocks a share artifact: when `att_m(d2)` is near 1, `s_c(d2)` divides by almost nothing.
+- **Fix (text, before `reproduce`; `cue_qualifier` already reports both medians):** reword *positional* as follows. "The cue's share at `d2` does not exceed the offset-2 share at `d1` by 0.10, or it does but the heads still attend more to ' very'. The report says which. The limit is narrowed, not lifted."
+- **Optional:** a third value, *mixed*. That is a code change, so it would also have to land before `reproduce`.
+
+### NOTE
+
+**N10. The softmax-ratio argument is right in direction but imprecise in wording. It does not make the qualifier err materially toward *positional*.**
+- **The wording.** l.209–210 says "a softmax ratio does not depend on the other keys". That holds for the ratio of two keys' weights. A share, `A_k / (1 − A_offset1)`, depends on every key that is not at offset 1.
+- **The extra key.** The `d2` form has one more such key. For a purely positional head, `s_c(d2) = s_b(d1)·D1/D2`. The share is therefore lower by `s_b(d1)` times the extra key's share: a bias toward *positional*.
+- **The first token.** The prompts have no BOS token (`pm.capture_prompt` and `run_patched` use `prepend_bos=False`). The first token still acts as a sink:
+  - in 410M, T's mean attention to position 0 at `d1` is 0.148 on D (L07.H10 alone gives 0.277);
+  - in 160M it is 0.022;
+  - in 70M it is 0.000.
+- **Why the bias is negligible.** The sink sits at an absolute position, so it is in both denominators. The extra key is then a far prefix token: position 1 gets about 0.001 at `d1`. The bias is therefore below 0.01, against a margin of 0.10.
+- **No ceiling.** T's median `s_b(d1)` on D is 0.48, 0.58 and 0.20.
+  - The per-frame maxima are 0.73, 0.82 and 0.33, and no frame reaches 0.9.
+  - At these baselines, the 0.10 margin equals about 0.40, 0.43 and 0.54 nats of extra preference for the cue.
+- **Fix:**
+  - reword the parenthetical, for example: "the ratio of two keys' weights does not depend on the other keys; the share counts them, and the `d2` form adds one far key, a small bias toward *positional*";
+  - add to §9 that the query also changes between the forms, because at `d2` the adjective follows " very".
+
+**N11. Per-head shares are noise when the offset-1 key takes nearly all of the attention.**
+- **L11.H00** gives 0.999 to the cue at `d1`, leaving 0.001 elsewhere. Its `s_b(d1)` on D has an interquartile range of 0.04–0.83, and 8 of its 36 frames are at or above 0.9.
+- **L07.H07** has 4 frames at or above 0.9.
+- **At `d2`,** the same happens to `s_c(d2)` for any head that goes almost entirely to " very".
+- These qualifiers have no force (H4), but L11.H00's is meaningless.
+- **Fix:**
+  - report each head's leftover, `1 − att_c(d1)` and `1 − att_m(d2)`, beside its shares;
+  - call a head's qualifier undefined when its median leftover is below about 0.02, or state this in §9.
+
+**N12. In 160M and 410M, `READ_VIA_OTHER_SOURCES` (*self*) can be T's own read, made in two steps.**
+- A later T head's `self` part swaps in the donor's `x_l(p_t)`, which already contains an earlier T head's donor output (§9 l.344–345).
+- So "through the target's own value" (§8 l.328) can mean that T read the cue in an earlier layer and picked it up again at `p_t`.
+- **Fix:** say this in the reading for multi-layer T.
+
+**N13. Spare 637 was never judged under the explicit "very" rule.**
+- Row 637 ("Karin and Leif braised {cue} tender") is the second spare.
+- Only agent A judged it, and agent A's prompt had no rule on resultative readings.
+- Its own note reads "'tender' reads as braising's result". That is the reading agents B and C were told to flag (reports l.181, l.503).
+- It enters C₆ only by the user's decision.
+- **Fix:** show that note beside the row in the user's check.
+
+**N14. The two check records.**
+- **`user-check.json`.** `validate_user_check` requires the waiver to be quoted, but not the user's keep/flag answer.
+  - **Fix:** quote that answer verbatim, as 102–105's records do, and give the record an AI integrity review before its commit, as the linguistic-check record had.
+- **`linguistic-check.json`.** It changed after its integrity review: 628's flag, and the `method` and `instructions` fields.
+  - This re-check verified the changed record (see Verification results).
+  - **Fix:** say so in that review's disposition, or have its reviewer re-check it.
+
+**N15. Rehearsal coverage.**
+- The RC arms (at `p_c`) and every profile arm above layer 0 first run in `explore`.
+- The risk is low. They use the same replacement path as RM-L00, and `explore` captures every layer's residual at every position (run.py:1306).
+- An exception there would still turn that model's exploration into an incident, with the prediction NONE.
+
+**N16. Numbers and wording.**
+- (a) l.54–56: with 105's prefix rule, 19 rows of 655–730 fail, not 18:
+  - 9 on the earlier-cue rule;
+  - 8 on an earlier candidate's adjective;
+  - 1 on 025's lists only;
+  - 1 (696) on the prefix rule.
+  So the sentence should say 19, and "nearly half" rather than "most".
+- (b) l.3–4: the re-check's verdict was "for `freeze` through `lock`", not "through the exploration".
+- (c) l.249: "meets `md2.carries`' rec criterion … (any CARRIES label)" names two different conditions. If the rec criterion holds but both shares are below 0.50, `md2.carries` returns NOT_CARRIES. The code uses "any CARRIES label"; keep only that wording.
+- (d) l.126–127: `CUE_READ` needs `rec_cue` to beat `rec_mid`, not to carry "most of what T carries".
+- (e) position_test.py:34: the comment on `CONTENT_MARGIN` still describes the raw difference.
+- (f) Spare 671 has `p_c` 5, so the final C₆ can contain a row at `p_c` 5. l.52 speaks only of the frozen C₆.
+
+**N17. The order of commits tonight.**
+- `reproduce` runs the first distance-2 prompts: the gate's two D frames, each with 15 arms per model.
+- §3 and §8 say they were written before any `d2` run. The text of §3, §6 and §8 should therefore be final, and committed, before `reproduce`.
+- A text revision also needs `DESIGN` in run.py:82 updated. That is a scientific change, so it belongs in the same commit as S8's code.
+
+## Verification results
+
+**What I did and did not do.**
+- I ran no model, no runner phase and no test suite (pytest would write to the repository's `.pytest_cache`).
+- I wrote nothing in the repository. An audit hook refused any write inside it and any model boot; it refused nothing.
+- `git status` was identical before and after, and `outputs/experiment-106/` is empty.
+- My scripts and outputs are in `/private/tmp/claude-501/-Users-gaborhorvath-ulenius-myprojects-neural-decompiler/1e9b7b17-f314-4497-8f93-aab17cd53f53/scratchpad/recheck106-r3/`: `guard.py`, `freeze_sim.py` (with `freeze_sim.json`), `fresh_guard_check.py`, `d1_shares.py` (with `d1_shares.json`), `transcription_check.py`, `agent_c_check.py`, `inspect_archives.py`, `slice_keys.py` and `find_attn.py`.
+- They import run.py at `c425dc7` as a library and call its pure helpers with the tokenizer only (`HF_HUB_OFFLINE=1`, no bytecode, `GIT_OPTIONAL_LOCKS=0`). The spent archives were only read, with `torch.load`.
+
+**The freeze, replicated (revision 3's code and the current record).**
+- 130 candidates; 65 eligible, all fresh against G7's 48,605 executed sequences.
+- Ineligible in 655–730 (19 rows): 655, 656, 658, 659, 660, 661, 666, 667, 669, 672, 673, 674, 676, 677, 693, 696, 699, 700, 705.
+- 44 flags and 86 keeps, 22 of the keeps with a note. 49 rows are kept, eligible and fresh, 36 of them without a note.
+- **C₆:** 630, 657, 662, 663, 664, 670, 675, 679, 683, 684, 686, 687, 688, 691, 695, 697, 701, 703, 704, 707, 708, 709, 711, 712, 713, 716, 717, 718, 719, 721, 722, 723, 724, 726, 727, 728.
+  - No row in it has a note.
+  - `p_c` is 7 in 27 rows and 6 in 9.
+  - 13 verbs are multi-token.
+- **The spares, in order:** 729 (clean), then 637, 665, 671, 681, 685, 689, 692, 694, 698, 720, 725 and 730, each with a note.
+- **E₆:** 101, 105, 110, 114, 115, 122, 140, 141, 160, 166, 168, 171, 172, 174, 176, 180, 181, 184, 185.
+  - `p_c` is 4 in 2 frames, 5 in 10, 6 in 6 and 7 in 1.
+  - None is rejected.
+- **The gate.**
+  - C₃ 120, "Hector and Inez pruned {cue} mature" (`p_c` 7), and C₃ 130, "Tyler and Uma cooked {cue} terrible" (`p_c` 6).
+  - The D frames' `d2` forms have `p_c` 5 and `p_t` 7.
+- `check_frames` passes.
+
+**Freshness and the guards.**
+- E₆'s 76 `d2` sequences and the gate's 8 are unexecuted.
+- E₆'s 38 one/two `d1` prompts were executed (in 103) and are guarded as "103 C3". Only `explore` lifts them (run.py:1285–1286).
+- `reproduce` lifts only the gate's one/two prompts (1153–1155).
+- `confirm` lifts only the final C₆'s one/two prompts (1537–1538).
+
+**The check record.**
+- All 130 decisions and notes equal the verbatim reports: agent A's table for 601–654, agent B's round-2 and round-3 tables for 655–730, and agent C for 628 and 630.
+- The gradability verdicts are 19 yes, 6 borderline and 11 no.
+- Agent C's prompt and its handback report equal its transcript (`a1cb845eaf47ba892`, 20:54:01–20:56:24Z) byte for byte.
+
+**Spent attention at distance 1 (D's 36 frames, none weak).**
+- Sources: 102's `retrodict-p70-a1.pt`, 102's `discover-p160.pt` and 103's `discover-p410.pt`.
+- Each value is ½(A^one + A^two) at `p_t`, and the table shows medians over the frames.
+- Attention to position 1 is at most 0.001 in every model.
+
+| model | head | to the cue | offset 2 | self | first token | leftover | `s_b(d1)` median [IQR] | frames ≥ 0.9 |
+|---|---|---|---|---|---|---|---|---|
+| 70M | L03.H04 (= T) | 0.733 | 0.120 | 0.118 | 0.000 | 0.267 | 0.48 [0.39, 0.56] | 0 |
+| 160M | L03.H01 | 0.883 | 0.049 | 0.027 | 0.033 | 0.117 | 0.39 [0.31, 0.53] | 0 |
+| 160M | L07.H07 | 0.829 | 0.117 | 0.034 | 0.018 | 0.171 | 0.72 [0.58, 0.83] | 4 |
+| 160M | L11.H00 | 0.999 | 0.000 | 0.000 | 0.000 | 0.001 | 0.30 [0.04, 0.83] | 8 |
+| 160M | T (mean) | 0.879 | 0.061 | 0.025 | 0.022 | 0.121 | 0.58 [0.40, 0.70] | 0 |
+| 410M | L07.H02 | 0.795 | 0.068 | 0.047 | 0.062 | 0.205 | 0.35 [0.32, 0.42] | 0 |
+| 410M | L07.H10 | 0.601 | 0.030 | 0.098 | 0.277 | 0.399 | 0.07 [0.05, 0.11] | 0 |
+| 410M | L17.H04 | 0.690 | 0.089 | 0.120 | 0.085 | 0.310 | 0.31 [0.23, 0.35] | 0 |
+| 410M | T (mean) | 0.660 | 0.063 | 0.092 | 0.148 | 0.340 | 0.20 [0.17, 0.26] | 0 |
+
+**Counts and thresholds, from the code.**
+- `reproduce`: 64 runs (70M) and 76 (160M, 410M).
+- `explore`, round 1, per E₆ frame: 42, 84 and 132 runs. Round 2 adds at most 128, so 410M runs at most 260 × 19 = 4,940.
+- `confirm`: 22 runs per frame (70M) and 40 (160M, 410M), so 792, 1,440 and 1,440.
+- E₆'s thresholds: ⌈0.75·19⌉ = 15 and ⌈30·19/36⌉ = 16.
+- Tolerances: 0.001, 0.030435 and 0.047492.
+- P(X ≥ 27 | 36, ½) = 0.00197, below 0.025/6 = 0.00417.
+
+**The code against the design.**
+- The code implements revision 3 as written, except for S8 (run.py:511 and 1705) and N16(e).
+- `ValueProgram` reads the tensors that `atp.LayerProgram` reads: `ln1.w`, `ln1.b`, `cfg.eps`, `W_V`, `b_V` and `W_O`.
+- **The bit-for-bit checks.**
+  - The plain and patched paths both use `use_attn_result=True` and `prepend_bos=False`.
+  - 102 compared its NOOP arms with the plain runs bit for bit (102 run.py:1870–1871); its calibration and confirmation records hold no failures.
+  - So the new `prefixV` and `R_m(0)` checks are expected to pass. A failure would stop 106 at the gate without spending anything that runs only once.
+
+## Disposition of the re-check of revision 3 (revision 4)
+
+| finding | disposition in revision 4 |
+|---|---|
+| S8 | Applied. The qualifier reads "C₆ checked by the user, from the rows the AI check kept (AI flags excluded rows; AI notes advisory)" (or the waiver's); the report renders the governing check in its heading and on every label (a test checks both, after the user's check, a spare and a waiver). |
+| S9 | Applied. §2 and the addendum say that E₆'s 19 and the gate's two distance-2 sentences run with the AI gradability check only or no check, and why; the user is shown E₆'s sentences with the C₆ check, and an `e6_view` field records the user's view without effect; §9 and the report's E₆ heading say so. |
+| S10 | Applied. The user's check is shown before any exploration result; the question (recorded verbatim) carries the flag rules, "judge the sentences only, without consulting the exploration's results" and a waiver option; `user-check.json` records the answer verbatim and `exploration_results_shown`; each flag cites a rule; each decision carries its row's text (the runner checks it). |
+| S11 | Applied, with the optional code: the qualifier has a third value, *mixed* (the share condition holds while " very" gets more attention), and *positional*'s reading is reworded; §8 reads each. |
+| NE | Applied. The *value* relay's reading depends on the non-weak median of `att_m(d2) − att_c(d2)` (reported by `relay_qualifier`): previous-token heads if above 0, otherwise a relay read by heads that do not attend mostly to " very". |
+| N10 | Applied: §5.5's sentence on the shares is reworded (the far extra key, a small bias toward *positional*); §9 adds that the query changes between the forms. |
+| N11 | Applied: the leftovers are reported; a qualifier whose median leftover is below 0.02 is *undefined* (T's and each head's). |
+| N12 | Applied: §8's *self* reading for multi-layer T. |
+| N13 | Applied: the spares are shown with their notes, 637's provenance stated. |
+| N14 | Applied: `user-check.json` quotes the user's answer and gets an AI integrity review before its commit; the linguistic-check record's changes after its first review were re-checked (its integrity re-check, PASS WITH NOTES, is in the evidence). |
+| N15 | Applied: the rehearsal adds `R_c(1)` and `R_m(1)` (72 and 84 runs per model). |
+| N16 | Applied: (a) 19 rows, by rule; (b) the header's verdicts; (c) "any CARRIES label" only; (d) CUE_READ's wording in H2; (e) the `CONTENT_MARGIN` comment; (f) a spare can bring `p_c` 5. |
+| N17 | Applied: the design text and the code (with `DESIGN` updated) are committed together before `reproduce`. |
