@@ -31,10 +31,9 @@ SOURCE_MEDIAN = 0.30  # §6: a part "carries" when its median rec is at least th
 SOURCE_MARGIN = md2.MARGIN  # 0.10
 COUNT_FRACTION = 0.75  # 27 of 36 (md2.CARRIES_COUNT); E₆'s threshold is ⌈0.75 n⌉ of n frames
 PRECONDITION_FRACTION = (30, 36)  # md2.PRECONDITION of 36; ⌈(30/36) n⌉ of n frames
-CONTENT_MARGIN = 0.10  # §6: CUE_READ is "content" when att_c(d2) − att_b(d1) is at least this (paired median)
+CONTENT_MARGIN = 0.10  # §6: the cue's offset-1-excluded share at d2 exceeds the offset-2 share at d1 by at least this (paired median)
 VALUE_SHARE = 0.5  # §6: RELAY_READ is "value" when rec_midV is at least this share of rec_mid (non-weak medians)
-# §5.4's parts: (mode, positions) as a function of the frame; prefixV runs only in the reproduction's rehearsal.
-PARTS = ("cue", "mid", "self", "prefix", "all", "cueV", "midV", "prefixV")
+LEFTOVER_MIN = 0.02  # §5.5: a share is undefined when the median attention left beside the offset-1 key is below this
 SOURCE_LABELS = ("CUE_READ", "RELAY_READ", "READ_VIA_OTHER_SOURCES", "READ_LOST", "SPLIT")
 
 
@@ -365,28 +364,44 @@ def share(attention: float, offset_one: float) -> float:
 
 def cue_qualifier(att_c2: Mapping[str, float], att_m2: Mapping[str, float], att_c1: Mapping[str, float], att_b1: Mapping[str, float],
                   weak_d2: Mapping[str, bool], weak_d1: Mapping[str, bool], pairs: Sequence[tuple[str, str]]) -> dict[str, Any]:
-    """§6: CUE_READ is ``content`` when, over the frames weak at neither distance (``pairs`` of a ``d2`` and a ``d1`` frame id),
-    the median of ``att_c(d2) − att_m(d2)`` is above 0 and the median of ``s_c(d2) − s_b(d1)`` is at least 0.10, where
+    """§6, over the frames weak at neither distance (``pairs`` of a ``d2`` and a ``d1`` frame id), with
     ``s_c(d2) = att_c(d2) / (1 − att_m(d2))`` and ``s_b(d1) = att_b(d1) / (1 − att_c(d1))`` (the offset-2 key's share once the
-    offset-1 key is set aside); otherwise ``positional``. The raw ``att_c(d2) − att_b(d1)`` is reported, descriptive."""
+    offset-1 key is set aside):
+    - ``content``: the paired median of ``s_c(d2) − s_b(d1)`` is at least 0.10 and that of ``att_c(d2) − att_m(d2)`` is above 0;
+    - ``mixed``: the share condition holds, but the heads still attend more to " very" (``att_c(d2) − att_m(d2)`` at most 0);
+    - ``positional``: the share condition fails;
+    - ``undefined``: the median attention left beside the offset-1 key (``1 − att_c(d1)`` or ``1 − att_m(d2)``) is below 0.02,
+      so a share divides by almost nothing.
+    The raw ``att_c(d2) − att_b(d1)`` and the leftovers are reported, descriptive."""
     used = [(f2, f1) for f2, f1 in pairs if not weak_d2[f2] and not weak_d1[f1]]
     if not used:
         return {"qualifier": None, "n": 0}
     over_mid = md2.median([float(att_c2[f2]) - float(att_m2[f2]) for f2, _ in used])
     shares = md2.median([share(att_c2[f2], att_m2[f2]) - share(att_b1[f1], att_c1[f1]) for f2, f1 in used])
     raw = md2.median([float(att_c2[f2]) - float(att_b1[f1]) for f2, f1 in used])
-    content = over_mid > 0 and shares >= CONTENT_MARGIN
-    return {"qualifier": "content" if content else "positional", "n": len(used), "median_cue_minus_mid": over_mid,
-            "median_share_cue_minus_share_offset2": shares, "median_cue_minus_offset2_raw": raw}
+    leftover_d1 = md2.median([1.0 - float(att_c1[f1]) for _, f1 in used])
+    leftover_d2 = md2.median([1.0 - float(att_m2[f2]) for f2, _ in used])
+    if min(leftover_d1, leftover_d2) < LEFTOVER_MIN:
+        qualifier = "undefined"
+    elif shares >= CONTENT_MARGIN:
+        qualifier = "content" if over_mid > 0 else "mixed"
+    else:
+        qualifier = "positional"
+    return {"qualifier": qualifier, "n": len(used), "median_cue_minus_mid": over_mid, "median_share_cue_minus_share_offset2": shares,
+            "median_cue_minus_offset2_raw": raw, "median_leftover_d1": leftover_d1, "median_leftover_d2": leftover_d2}
 
 
-def relay_qualifier(rec_mid_value: Mapping[str, float], rec_mid: Mapping[str, float], weak: Mapping[str, bool], frames: Sequence[str]) -> dict[str, Any]:
+def relay_qualifier(rec_mid_value: Mapping[str, float], rec_mid: Mapping[str, float], att_m2: Mapping[str, float], att_c2: Mapping[str, float],
+                    weak: Mapping[str, bool], frames: Sequence[str]) -> dict[str, Any]:
     """§6: RELAY_READ is ``value`` when the non-weak median of ``rec_midV`` is at least half the non-weak median of
-    ``rec_mid``; otherwise ``attention``."""
+    ``rec_mid``; otherwise ``attention``. ``mid_over_cue`` (the non-weak median of ``att_m(d2) − att_c(d2)`` above 0) decides
+    §8's wording of a *value* relay: previous-token heads, or heads that do not attend mostly to " very"."""
     value, joint = nonweak_median(rec_mid_value, weak, frames), nonweak_median(rec_mid, weak, frames)
     if value is None or joint is None:
         return {"qualifier": None}
-    return {"qualifier": "value" if value >= VALUE_SHARE * joint else "attention", "nonweak_median_mid_value": value, "nonweak_median_mid": joint}
+    difference = nonweak_median({frame: float(att_m2[frame]) - float(att_c2[frame]) for frame in frames}, weak, frames)
+    return {"qualifier": "value" if value >= VALUE_SHARE * joint else "attention", "nonweak_median_mid_value": value, "nonweak_median_mid": joint,
+            "median_mid_minus_cue_attention": difference, "mid_over_cue": difference is not None and difference > 0}
 
 
 def distance_label(carries: Mapping[str, Any]) -> str:

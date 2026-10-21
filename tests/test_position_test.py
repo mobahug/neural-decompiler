@@ -206,14 +206,19 @@ def test_the_qualifiers() -> None:
 
     assert qualifier(0.5, 0.2, 0.8, 0.05)["qualifier"] == "content"  # the cue's share 0.625 against the offset-2 share 0.25
     assert qualifier(0.12, 0.6, 0.7, 0.1)["qualifier"] == "positional"  # most attention on " very"
+    assert qualifier(0.3, 0.45, 0.66, 0.07)["qualifier"] == "mixed"  # the share condition holds, but " very" still gets more attention
+    assert qualifier(0.5, 0.2, 0.999, 0.0005)["qualifier"] == "undefined"  # almost nothing left beside the offset-1 key at d1
     # the review's worked example: a positional head (0.75 / 0.125 / 0.125 at d1) that avoids " very" by content
     example = qualifier(0.4, 0.2, 0.75, 0.125)
     assert example["qualifier"] == "positional" and example["median_share_cue_minus_share_offset2"] == pytest.approx(0.0)
     assert example["median_cue_minus_offset2_raw"] == pytest.approx(0.275)  # the raw difference would have read "content"
     assert ptest.share(0.3, 1.0) == 0.0
     frames = [f2 for f2, _ in pairs]
-    assert ptest.relay_qualifier({f: 0.3 for f in frames}, {f: 0.5 for f in frames}, weak2, frames)["qualifier"] == "value"
-    assert ptest.relay_qualifier({f: 0.1 for f in frames}, {f: 0.5 for f in frames}, weak2, frames)["qualifier"] == "attention"
+    mid_att, cue_att = {f: 0.6 for f in frames}, {f: 0.2 for f in frames}
+    value = ptest.relay_qualifier({f: 0.3 for f in frames}, {f: 0.5 for f in frames}, mid_att, cue_att, weak2, frames)
+    assert value["qualifier"] == "value" and value["mid_over_cue"]
+    assert ptest.relay_qualifier({f: 0.1 for f in frames}, {f: 0.5 for f in frames}, mid_att, cue_att, weak2, frames)["qualifier"] == "attention"
+    assert not ptest.relay_qualifier({f: 0.3 for f in frames}, {f: 0.5 for f in frames}, cue_att, mid_att, weak2, frames)["mid_over_cue"]
 
 
 def test_the_paired_difference_skips_weak_frames() -> None:

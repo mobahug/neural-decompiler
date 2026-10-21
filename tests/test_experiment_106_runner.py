@@ -194,7 +194,7 @@ def test_the_answers() -> None:
     assert run.answer_of(synthetic_score(d2_met=False), None, None, checked)["label"] == "PRECONDITION_FAILED"
     answer = run.answer_of(synthetic_score(), None, {"source_label": "CUE_READ", "qualifier": "content", "distance_label": "CARRIES_AT_DISTANCE"}, checked)
     assert answer["label"] == "CUE_READ" and answer["qualifier"] == "content" and answer["prediction_met"] and not answer["qualified_by_d1"]
-    assert answer["checked"] == "C₆ checked by the user, AI flags advisory"
+    assert answer["checked"] == "C₆ checked by the user, from the rows the AI check kept (AI flags excluded rows; AI notes advisory)"
     relay = run.answer_of(synthetic_score("RELAY_READ", d1_met=False), None, None, run.CHECKED["waiver"])
     assert relay["qualifier"] == "value" and relay["d1_control"] == "PRECONDITION_FAILED_AT_D1" and relay["qualified_by_d1"]
     assert run.answer_of(synthetic_score("SPLIT", d1_carries="NOT_CARRIES"), None, None, checked)["qualifier"] is None
@@ -343,11 +343,13 @@ class World:
 
     def user_check(self, flags: tuple[int, ...] = (), waiver: bool = False, spares: dict | None = None) -> None:
         frames = json.loads((self.root / run.EXPERIMENT_DIR / run.FILES["frames"]).read_text(encoding="utf-8"))
-        decisions = {str(entry["number"]): ({"decision": "flag", "reason": "a test flag"} if entry["number"] in flags else {"decision": "keep"})
+        decisions = {str(entry["number"]): ({"decision": "flag", "reason": "rule 1: a test flag"} if entry["number"] in flags else {"decision": "keep"})
                      for entry in frames["c6"]}
-        decisions.update({str(n): {"decision": d, **({"reason": "a test flag"} if d == "flag" else {})} for n, d in (spares or {}).items()})
+        decisions.update({str(n): {"decision": d, **({"reason": "rule 1: a test flag"} if d == "flag" else {})} for n, d in (spares or {}).items()})
+        decisions = {key: {**value, "text": run.ROWS[int(key)]} for key, value in decisions.items()}
         self.write("user_check", {"experiment": "106", "kind": "user check of C6", "checker": "a test", "date": "2026-10-22", "instructions": "test",
-                                  "waiver": {"text": "go ahead"} if waiver else None, "decisions": {} if waiver else decisions})
+                                  "exploration_results_shown": False, "answer": "a test answer", "waiver": {"text": "go ahead"} if waiver else None,
+                                  "decisions": {} if waiver else decisions})
 
     def record(self, name: str) -> dict:
         return json.loads((self.root / run.EXPERIMENT_DIR / run.FILES[name]).read_text(encoding="utf-8"))
@@ -406,6 +408,8 @@ def test_every_phase_runs_once_end_to_end_with_g0(tmp_path: Path) -> None:
     lock, result = world.record("lock"), world.record("confirm")
     assert lock["c6"] == [601, 602, 604, 605, 606, 607] and lock["checked"] == run.CHECKED["user"]
     assert all(answer["checked"] == run.CHECKED["user"] for answer in result["answer"].values())
+    report = (tmp_path / "w" / run.EXPERIMENT_DIR / "report.md").read_text(encoding="utf-8")
+    assert f"## Labels (design §6; {run.CHECKED['user']})" in report and "checked by an AI agent only" not in report
     for name in ("freeze", "reproduce", "explore", "lock", "confirm"):
         if name in ("freeze", "lock"):
             continue
@@ -457,8 +461,9 @@ def test_the_user_check_replaces_flagged_rows_from_the_spares_or_stops(tmp_path:
     numbers, checked, _ = runner.final_c6(frames)
     assert numbers == [601, 602, 604, 605, 606, 607] and checked == run.CHECKED["waiver"]
     world.user_check(flags=(602,), spares={608: "keep"})
-    through(world, runner, ("lock", "confirm"))
+    through(world, runner, ("lock", "confirm", "report"))
     assert world.record("lock")["c6"] == [601, 604, 605, 606, 607, 608]
+    assert run.CHECKED["user"] in (tmp_path / "w" / run.EXPERIMENT_DIR / "report.md").read_text(encoding="utf-8")
     assert sorted({key.split("|")[0] for key in world.state()["ledgers"]["confirm|p70"]}) == sorted(
         f"pos-106-d{d}-{n}" for n in (601, 604, 605, 606, 607, 608) for d in (1, 2))
 
@@ -577,3 +582,60 @@ def test_a_reproduction_mismatch_is_recorded_and_a_rerun_needs_a_review(tmp_path
     assert block["attempts"][-1]["outcome"] == "environment_mismatch"
     with pytest.raises(run.PhaseError, match="defect-review"):
         runner.reproduce()
+
+
+def test_a_waiver_is_stated_in_the_report(tmp_path: Path) -> None:
+    world = make_world(tmp_path / "w")
+    runner = world.runner()
+    through(world, runner, ("freeze", "reproduce", "explore"))
+    world.user_check(waiver=True)
+    through(world, runner, ("lock", "confirm", "report"))
+    report = (tmp_path / "w" / run.EXPERIMENT_DIR / "report.md").read_text(encoding="utf-8")
+    assert f"## Labels (design §6; {run.CHECKED['waiver']})" in report
+    assert all(answer["checked"] == run.CHECKED["waiver"] for answer in world.record("confirm")["answer"].values())
+
+
+def test_the_user_check_schema() -> None:
+    c6, spares = [601, 602], [603]
+    good = {"experiment": "106", "kind": "user check of C6", "checker": "u", "date": "d", "instructions": "q", "exploration_results_shown": False,
+            "answer": "all fine", "decisions": {str(n): {"decision": "keep", "text": run.ROWS[n]} for n in c6}}
+    assert run.Runner.validate_user_check(good, c6, spares) == ({601: "keep", 602: "keep"}, False)
+    for broken, match in ((dict(good, exploration_results_shown=None), "exploration_results_shown"), (dict(good, answer=""), "quotes no answer"),
+                          (dict(good, decisions={"601": {"decision": "keep", "text": "x"}, "602": good["decisions"]["602"]}), "not the runner's"),
+                          (dict(good, decisions={"601": good["decisions"]["601"]}), "every frozen"),
+                          (dict(good, decisions={**good["decisions"], "602": {"decision": "flag", "text": run.ROWS[602]}}), "flag with a reason"),
+                          (dict(good, waiver={"text": "go"}), "carries no decisions")):
+        with pytest.raises(run.PhaseError, match=match):
+            run.Runner.validate_user_check(broken, c6, spares)
+    assert run.Runner.validate_user_check(dict(good, decisions={}, waiver={"text": "go ahead"}), c6, spares) == ({}, True)
+
+
+def test_a_second_round_identity_failure_stops_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    world = make_world(tmp_path / "w")
+    runner = world.runner()
+    through(world, runner, ("freeze", "reproduce"))
+    t_heads = {head for heads in world.read_sets.values() for head in heads}
+    original = run.identity_errors
+
+    def failing(programs: Any, inputs: Any) -> dict:
+        errors = original(programs, inputs)
+        return {key: (1.0 if key.split("@")[0] not in t_heads else value) for key, value in errors.items()}
+
+    monkeypatch.setattr(run, "identity_errors", failing)
+    assert runner.explore() == 0
+    monkeypatch.setattr(run, "identity_errors", original)
+    models = world.record("exploration")["models"]
+    assert any(entry["void"] for entry in models.values()) and not any(entry["t_void"] for entry in models.values())
+    through(world, runner, ("user_check", "lock"))
+
+
+def test_a_distance_1_mismatch_with_the_archive_stops_106_before_the_lock(tmp_path: Path) -> None:
+    world = make_world(tmp_path / "w")
+    runner = world.runner()
+    through(world, runner, ("freeze", "reproduce"))
+    frame_id = C3[101].frame_id
+    world.archives["p70"] = {**world.archives["p70"], frame_id: {key: value + 1.0 for key, value in world.archives["p70"][frame_id].items()}}
+    assert runner.explore() == 2 and "STOPS before the lock" in world.messages[-1]
+    world.user_check()
+    with pytest.raises(run.PhaseError, match="d1_archive"):
+        runner.lock()
