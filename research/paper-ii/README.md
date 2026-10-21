@@ -17,6 +17,10 @@ submission build are unchanged.
 - `ai-use-audit-2026-10-21.md`: the read-only audit of the statement on AI tools against the records, with the
   questions only the author can answer (§9); `ai-use-audit-review-2026-10-21.md`: its AI review and re-check by
   separate agents of the same session, verbatim.
+- `author-answers-2026-10-21.md`: a blank answer sheet for the audit's 15 questions and the decisions before any
+  submission (venue, length, the first paper's citation, the expert review, pushing).
+- `expert-review-packet-2026-10-21.md`: what to send a human expert reviewer, with the questions where an expert's
+  judgment matters most.
 - `figures/`: the figures, drawn only from committed records (`figure_data.py` extracts each value with its source;
   `make_figures.py` draws them; `README.md` lists the provenance).
 - `checks/check_paper_ii.py`: the project's trace checker applied to the drafts (quotes, traces, commits, labels).

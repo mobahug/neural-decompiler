@@ -852,3 +852,20 @@ Every fix is to text, traces or the event list; none needs new analysis.
 - **§11:** I checked every new or changed statement about the 52 works cited in §11 against the review's entries and the verification (items 2–9, corrections 1–16, remaining fixes 1–3); all are supported, apart from S6 and N9. Both "we are not aware" sentences follow the protocol's rule. Unchanged summaries that rest on the first review (Chan, Ameisen, Méloux, Sutter, Rushing, Gong) were not re-read.
 - **References:** 54 entries, all cited, and no citation is missing from the list. 37 are identical to the review's verified list, and the other 17 are unchanged from v2.
 - **Numbering:** the 5 figures are numbered in order of first mention (lines 108, 265, 367, 498, 521), matching the README's map, and Tables 1–6 and A1 run in sequence.
+
+## Draft v3 revised after the AI-use audit's final check (2026-10-21)
+
+The final read-only check of the AI-use audit's revision 3 also checked draft v3's statement on AI tools, §3 and
+Appendix B against the audit (its step 4, in part). It is recorded verbatim in
+[ai-use-audit-review-2026-10-21.md](ai-use-audit-review-2026-10-21.md) and was not repeated here. Its findings on the
+draft were applied to v3 in place:
+- **S2:** the header and the statement's lead say that *the authors* stands for *the user* of the records and waits
+  for question 11. Appendix B's 102 entry marks the reserved commits as the records' account (question 9).
+- **S3:** "two committed phase records".
+- **N2:** the authors answered the questions the assistant asked them.
+- **N6:** the search clause cites the committed search records.
+- **N7:** each pending marker names its questions, and §3 names question 15.
+- **N8:** the launcher defects were each found before any model ran in the affected launch.
+- **N9:** no record names who authorized 101's freeze, calibration and lock runs (question 13).
+- **N10** and **N11:** 101's closure and 102's final report are among the exceptions, and 101's design reviews are
+  kept condensed and name no model.
