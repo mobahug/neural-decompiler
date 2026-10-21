@@ -1,0 +1,16 @@
+{
+ "in_text": {
+  "The first paper of this project localized": "An earlier study by the authors (withheld for anonymous review) localized",
+  " (`research/paper/literature-review/review-2026-09-28.md`)": " (withheld for anonymous review)",
+  " (`research/paper-ii/literature-review/`)": " (supplementary material)",
+  "(figures/README.md)": "(supplementary material)",
+  "The reviews are in the repository:": "The reviews are in the supplementary material:",
+  "(Appendix A, Table A1)": "(Appendix A)",
+  "Experiment 020's pool (101's calibration set)": "the earlier study's frame pool (101's calibration set)",
+  "the same read coordinate, the 011 vector that 101 edits,": "the same read coordinate that 101 edits,",
+  "the code fixes of `4177a69` (": "the code fixes of one commit ("
+ },
+ "sections": {
+  "records": "Each experiment's design, preregistration lock, confirmation record, report and final report, with the evidence of every phase and the AI reviews as §3 describes them, are committed in a version-controlled project repository, withheld during anonymous review; an anonymized copy is provided as supplementary material. The source of this paper keeps, for each statement that rests on the record, a hidden trace to it (a file of the record, its lines and a commit), and a checker verifies the quotes, traces, commits and labels mechanically."
+ }
+}

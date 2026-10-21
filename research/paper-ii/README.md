@@ -20,6 +20,7 @@ submission build are unchanged.
 - `figures/`: the figures, drawn only from committed records (`figure_data.py` extracts each value with its source;
   `make_figures.py` draws them; `README.md` lists the provenance).
 - `checks/check_paper_ii.py`: the project's trace checker applied to the drafts (quotes, traces, commits, labels).
+- `tmlr-build/`: the anonymous build in the TMLR template (`build.sh`; see its README) and its AI review.
 - `reviews.md`: the AI reviews of the drafts, by separate agents, verbatim.
 
 Status: a draft. No human expert has reviewed the work, and no claim is registered by it (C004 remains a draft awaiting
