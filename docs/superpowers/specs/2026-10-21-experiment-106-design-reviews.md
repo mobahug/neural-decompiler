@@ -302,3 +302,264 @@ My scratch scripts are in `/private/tmp/claude-501/-Users-gaborhorvath-ulenius-m
 | N7 | Applied: §9. |
 | N8 | Not adopted: optional and descriptive; the value-only parts (S3) cover the relay question at lower cost. |
 | N9 | Applied: H0 is checked per distance; `d2`'s labels are gated by `d2`'s precondition, with `d1`'s failure a qualification. |
+
+## Re-check of revision 2 (`a9b56d2`), 2026-10-21/22: READY WITH CHANGES through `lock`, NOT READY for `confirm`; 1 BLOCKER, 4 SHOULDs, 9 NOTEs (verbatim)
+
+A separate agent, read-only; it ran no model. Its report follows unchanged.
+
+# Experiment 106, design revision 2 (`a9b56d2`): AI design re-check
+
+*This is an AI review (Claude), read-only. It is not a human validation.*
+
+**Verdict:** READY WITH CHANGES for `freeze` through `lock`; NOT READY for `confirm`. 1 BLOCKER (it gates `confirm` only), 4 SHOULDs, 9 NOTEs.
+
+Revision 1 had 16 findings. 9 are resolved and 6 are partly resolved (S2, S4, S5, S6, S7, N1). N8 was declined, and that is acceptable. None is left unaddressed.
+
+**What holds:**
+- **The freeze works.** I replicated it with the runner's own helpers, using the tokenizer only:
+  - 66 of the 130 rows are eligible, and all 66 are fresh.
+  - 39 of them are kept without a note, so C₆ is 36 clean keeps and contains no borderline row.
+  - E₆ is 19 frames.
+- **The check record is transcribed exactly.** Its 130 decisions and 36 gradability verdicts match the verbatim AI reports.
+- **The statistics and counts hold:** the tail of 0.00197, the Holm threshold, the scaled thresholds for E₆, and the run counts for `reproduce` and `confirm`.
+- **The label rows stay mutually exclusive.** The guarded median is never above the non-weak median.
+
+**What must change:**
+- **`confirm` must wait** for the user's own check of the 36 frozen rows, or for the user's explicit waiver (B1).
+- **The guard list contradicts `explore`.** It forbids the distance-1 runs of E₆ that the qualifier needs and that the code makes (SA).
+- **Two label rows can mislead.** `READ_VIA_OTHER_SOURCES` and `READ_LOST` can arise from a split between cue and mid, or from a T that does carry the effect (SB).
+- **The offset-2 baseline is too lenient.** A positional head that skips " very" reads as "content" (SC).
+- **The rehearsal is incomplete.** It omits the value-only, `self` and `prefix` parts and the per-head arms, which would first run in the once-only `explore` (SD).
+- **Timing.** Every SHOULD changes `position_test.py` or `run.py`, so each must land before `reproduce`:
+  - `explore` refuses scientific changes made after the reproduction's commit (run.py:1120);
+  - `lock` re-derives E₆'s predictions with the current code (run.py:1340–1353).
+
+## Status of revision 1's findings
+
+| # | status | evidence (revision 2 line numbers) and remaining gap |
+|---|---|---|
+| S1 | RESOLVED | §2 l.53–62 makes the rules mechanical: 101's eligibility, plus the text and adjective checked against 101–105's candidates and D. l.64–65 drops the name rule. The code enforces this in `candidate_rows` (run.py:705–734). Verified: all 26 adjective rows S1 named and all 9 scratch-batch rows are ineligible, and all 8 reciprocal rows S1 named are flagged. Residual problems: the sentence at l.53–54 is wrong (NA), and 105's prefix-token rule was not carried over (NC). |
+| S2 | PARTLY | Added: the offset-2 baseline `att_b` (§5.5 l.197–201), the content/positional qualifier (§6 l.242–243), the readings (§8 l.294–299) and "information" in Q6 (l.21–23). Gap: the raw baseline is biased toward "content", and a positional head that skips " very" passes it (SC). |
+| S3 | RESOLVED | `cueV` and `midV` are defined (l.114–116, l.179–180, l.188–189) and run in both `explore` and `confirm` (`t_arms`). The value/attention qualifier is at l.244–245. Wording note: NE. |
+| S4 | PARTLY | Addressed: (i) the non-weak medians (l.223–224, l.236); (ii) the new row (l.235) and the split of `rest` into `self` and `prefix` (l.188); (iii) the rewording (l.304–308). Gap: the new row also catches a split between cue and mid, and `READ_LOST` catches a T that meets the rec criterion (SB). |
+| S5 | PARTLY | The guards are stated by phase (l.90–97), and the reproduction frames are named (l.268–271; verified). Gap: the guard list forbids E₆'s distance-1 runs, which `explore` needs and which the code makes (SA). |
+| S6 | PARTLY | Added: the distance-2 rehearsal (l.272–275), and a stop if the identity check fails in `explore` (l.209, l.279–280; run.py:1317–1319). Gap: the value-only mode, the `self`/`prefix` sets and the per-head arms first run in `explore` (SD). |
+| S7 | PARTLY | Done: the addendum, the checkers' prompts and answers verbatim, the qualifier on every label (l.80; `answer_of`), and the sensitivity analysis (l.82–84). Not done: the user was never told about the pause option before the irreversible step; the design decided for the user (l.78–80). See B1. The addendum also overstates the rules agent A was given (NB). |
+| N1 | PARTLY | Run counts are stated (l.284–290), but "22 runs for 70M" in `explore` is wrong (NA). |
+| N2 | RESOLVED | l.47–49 and l.253–257, plus `carries_scaled` and the `NONE` prediction. Minor: C₆'s `p_c` range (NA). |
+| N3 | RESOLVED | l.156–157, l.181–183, l.205–207. |
+| N4 | RESOLVED | l.269–271; run.py:1084–1090. |
+| N5 | RESOLVED | l.218, l.274–275. |
+| N6 | RESOLVED | All four parts are in place: the freeze checks freshness (l.265–266), records are read with the gap-aware `frame_from_entry`, `own_executed` covers 106's own runs, the binding is checked path by path, and `authenticate_105` checks 105's ledgers. |
+| N7 | RESOLVED | §9 l.320–321. |
+| N8 | Not adopted (acceptable) | It was optional, and the value-only parts cover the relay question. |
+| N9 | RESOLVED | l.225–228; `answer_of`. |
+
+## New findings
+
+### BLOCKER
+
+**B1. `confirm` should not spend C₆ until the user has checked it or explicitly waived the check.**
+- **The authorization's terms.** They include "the user does the human linguistic check of any new sentences" (authorization l.14–20).
+- **What the user wrote.** The only later message is "work all night i go to sleep, lets have a breakthrough with this research when i wake up". The addendum itself says this message "does not mention the linguistic check and does not waive it explicitly" (deviation l.9–10).
+- **What the design does.** It weighed pausing before `confirm` and did not take it (l.78–80). The assistant has therefore waived a condition of the user's authorization on the user's behalf, just before the one irreversible step that condition protects.
+- **The cost of waiting is small:**
+  - `freeze`, `reproduce`, `explore` and `lock` do not depend on the check, so the night's work is still done.
+  - `confirm` is 3,672 runs (792 + 1,440 + 1,440), about a quarter of an hour at 103's rate.
+  - The check itself covers 36 rows, all of them clean keeps.
+- **The cost of not waiting is permanent.** The labels carry "C₆ checked by an AI agent only" forever, and a later check by the user has no force (l.82–84).
+- **The project's own rules point the same way.** The working rules recorded in the assistant's memory (`codex-collaboration-workflow.md`) say to stop "only for a genuine spec conflict…". This is one, and the user "values a second pair of eyes over speed".
+- **The human check has had force before.** In 103 (design l.95–100), a single AI pass was under-inclusive. After a review, the user flagged 4 more rows and chose the strict rule, which added 22 more flags.
+- **Fix.** State in §2 and §7:
+  1. Run `freeze` through `lock` overnight.
+  2. Before `confirm`, show the user the 36 frozen rows with the AI verdicts and the three clean spares (727, 728, 729). Record the user's keep/flag decisions, or the user's explicit waiver in chat, in a committed addendum.
+  3. If the user keeps all 36, run `confirm`. The qualifier becomes "C₆ checked by the user, AI flags advisory".
+  4. If the user flags any frozen row, 106 stops for the user's choice:
+     - (a) confirm as frozen, with the sensitivity analysis; or
+     - (b) a reviewed revision that replaces the flagged rows from the spares before `confirm`. C₆ is still unspent, but the frames, the exploration's binding and the lock need that revision, because the runner forbids both a re-freeze and a re-lock.
+
+  If the user waives the check, revision 2 stands as written.
+
+### SHOULD
+
+**SA. The guards by phase forbid the distance-1 runs that E₆'s qualifier needs, and the code runs them anyway.**
+- **What the design says.**
+  - §2 l.94 guards "C₃ at `d1` … always, except the two reproduction frames … in `reproduce`".
+  - §7 step 5 (l.278) runs E₆ at `d2` only.
+  - The CUE_READ qualifier needs `att_b(d1)` (l.198–201, l.242–243), and the lock records E₆'s qualifier (l.253–254).
+  - 103's archives hold contrasts only, not attention rows.
+- **What the code does.** `explore` runs the one/two plain prompts of all 19 E₆ frames at distance 1 and lifts their guard (run.py:1173–1183, 1180, 1195–1200). Verified: all 38 of these prompts are in the guarded set, labelled "103 C3 …".
+- **The result.** As written, the design cannot produce E₆'s predicted qualifier, while the code departs from the design's G7 guard list.
+- **The code also leaves one point open.** It records whether these runs equal 103's archive bit for bit (`d1_plain_equal_103`), but nothing follows from a mismatch.
+- **Fix:**
+  - Amend l.94 to read: "…and E₆'s 19 frames' one/two prompts in `explore` (plain runs only, for `att_c(d1)` and `att_b(d1)`)".
+  - Amend §7 step 5 and §5.2 to match.
+  - State what a mismatch with 103's archive does. Recommended: stop 106 before the lock, as an identity failure does.
+  - Fix the run counts (NA).
+
+**SB. `READ_VIA_OTHER_SOURCES` and `READ_LOST` can arise for reasons other than their readings (§6 l.235–236, §8 l.304–308; position_test.py:290–291).**
+- **(i) A split reads as "other sources".** Take frames with `rec_cue` ≈ 0.28, `rec_mid` ≈ 0.26 and `self` + `prefix` ≈ 0.10 (§9 l.318–319: the parts need not sum to the whole). T can then carry the effect, and the label is `READ_VIA_OTHER_SOURCES`. Yet §8 says the effect comes "through the target's own value or the prefix", while the cue and the inserted word carry about 0.54 between them. That is SPLIT's reading.
+- **(ii) A carrying T reads as "lost".**
+  - The row tests `carries == "CARRIES"` only.
+  - `md2.carries` returns `CARRIES_SUFFICIENCY_ONLY` or `CARRIES_NECESSITY_ONLY` when the median rec is at least 0.60 and at least 27 frames reach 0.50, but one share is below 0.50 (read_chain.py:349–369).
+  - Such a T, with cue and mid below 0.30, is labelled `READ_LOST`. The reading then says "T does not carry the effect … carried elsewhere".
+  - The guarded medians inside `carries` push weak frames the same way.
+- **(iii) The prefix part is attention only.** The prefix values are identical in both runs, because the prefix precedes the cue. So `rec_prefix` is purely attention moved to or from the prefix by the cue.
+- **Fix (no new runs; apply before `explore`):**
+  - `READ_VIA_OTHER_SOURCES` requires three things:
+    - T's whole patch meets `md2.carries`' rec criterion (any CARRIES* label);
+    - the non-weak medians of `rec_cue` and `rec_mid` are both below 0.30;
+    - the non-weak median of `rec_self` or of `rec_prefix` is at least 0.30.
+
+    The reading then names whichever source reached 0.30: the target's own value, or attention moved to or from the prefix.
+  - `READ_LOST` requires the non-weak medians of `rec_cue`, `rec_mid` and `rec(T)` all to be below 0.30.
+  - Everything else is SPLIT.
+  - At the minimum, reword `READ_LOST` to "not shown to carry (103's criterion)" and report the non-weak median of `rec(T)` beside it.
+
+**SC. The offset-2 baseline does not separate following the cue from skipping " very" (§5.5 l.197–201, §6 l.242–243, §8 l.294–297).**
+- **The baseline is lenient by construction.** At `d1` the cue sits at offset 1. T was chosen for strong attention there (0.56–0.999, §1 l.17–18). So `att_b(d1)` ≤ 1 − `att_c(d1)` is small, and "at least 0.10 above the baseline" is almost automatic once `att_c(d2)` is about 0.15 or more.
+- **A worked example.** Take a purely positional head with weights 0.75 / 0.125 / 0.125 at `d1` (offset 1 / offset 2 / rest), which also avoids " very" by content. At `d2` it gives 0.2 to " very", 0.4 to the cue and 0.4 to the rest.
+  - `att_c − att_m` = 0.2 > 0.
+  - `att_c(d2) − att_b(d1)` = 0.275 ≥ 0.10.
+  - The qualifier is therefore *content*, and §8 says the heads find the cue "by its content, not by position" and that the limit is "lifted".
+- **Fix:**
+  - Keep the first condition.
+  - Replace the second with offset-1-excluded shares, computed from T's mean attention:
+    - `s_c(d2) = att_c(d2) / (1 − att_m(d2))`
+    - `s_b(d1) = att_b(d1) / (1 − att_c(d1))`
+    - *content* requires the paired median of `s_c(d2) − s_b(d1)` to be at least 0.10.
+  - Why this works: a softmax ratio does not depend on the other keys (independence of irrelevant alternatives). So if the other scores are unchanged, a positional head gives equal shares whatever stands at offset 1. In the example both shares are 0.5. A head with a real attraction to the cue still passes.
+  - Keep the raw difference as a descriptive number.
+  - Reword §8 to say that the heads' attention follows the cue token beyond what its offset earns. Drop "well above" (the margins are 0 and 0.10) and drop "by its content".
+  - Add to §9: the offset-2 token at `d1` is a verb (in 13 of 36 C₆ frames, its last sub-word, such as 'azed' or 'ed'). A head that avoids verbs still reads as content, and with one inserted word, attraction to the cue cannot be separated from avoidance of the verb.
+
+**SD. The distance-2 rehearsal does not cover several paths that would first run in the once-only `explore` (S6 partly).**
+- **What `reproduce` (b) runs.** Only `whole`, `all`, `cue`, `mid` and `RM-L00` (l.272–275; run.py:1046).
+- **What runs for the first time in `explore`:**
+  - the value-only mode (position_test.py:176–178);
+  - the `self` and `prefix` source sets;
+  - the per-head arms of 160M and 410M;
+  - the profile arms above layer 0;
+  - the round-2 split on heads outside T.
+- **Why it matters.** An exception there marks that model's exploration as an incident, its prediction becomes `NONE`, and `explore` is never re-run (run.py:1124–1125, 1145–1149).
+- **Fix:**
+  - Add to (b) the `self`, `prefix`, `cueV` and `midV` parts (16 more runs per model) and, on 160M and 410M, one head's per-head arms (6 per frame).
+  - Add one bit-for-bit check of the value path. A value-only patch over the prefix changes nothing, because those values precede the cue and are identical in both runs, so it must reproduce the plain contrasts exactly, as `R_m(0)` does for the residual path.
+  - Optionally, one round-2 split of a head outside T on one D frame.
+
+### NOTE
+
+**NA. Wrong numbers and sentences:**
+- **Run count (l.284–285).** `explore` makes 16 runs per E₆ frame at `d2` for 70M (2 plain, 2 whole, 12 for the six parts), or 18 with SA's distance-1 plain runs. The design's 22 is `confirm`'s count. The 410M total, at most 260 × 19 = 4,940, does match "about 4,900".
+- **`p_c` range (l.48–49).** The frozen C₆ has `p_c` 6–7 (27 frames at 7, 9 at 6), not 5–7.
+- **The batches (l.53–54).** The sentence "the later batches were written to every rule" is wrong: 14 of 34 rows in 655–688 and 4 of 19 in 689–707 fail the mechanical rules. The freeze excludes them, so only the sentence is affected.
+- **"Rehearses every measure" (l.45).** E₆ does not run the `d1` arms or the `d1` control.
+
+**NB. The addendum overstates agent A's instructions.**
+- Deviation l.18–22 and design l.71–75 say both agents were given the rule that flags a resultative or depictive reading at `d2`.
+- Agent A's prompt (reports l.18–24) did not contain it, and phrased the reciprocal rule as "if animate objects come readily". Agent A reports applying the strict rule anyway (reports l.37).
+- Agent B re-checked 655–707 under the explicit rule (reports l.472), but not 601–654.
+- Two frozen rows come from agent A's batch: 628 (glazed / shallow) and 630 (rented / comfortable).
+- **Fix:** correct the sentence, and include these two rows in B1's check, or have agent B re-check them before the freeze.
+
+**NC. 105's token-level prefix rule is missing.**
+- 105 forbade prefix tokens that are target-noun forms, 020's prior nouns or earlier cues (105 run.py:850–854; 105 review, SD).
+- Frozen row 696, "Raila and Sami archived …", contains " arch". That is the same prior-noun token 105's review removed.
+- **Fix before the freeze:** add the rule. Row 696 drops out and spare 727, whose prefix is clean, comes in. The other spares and all of E₆/C₃ are clean.
+
+**ND. The qualifier uses T's unweighted mean attention (l.200).**
+- A head that does not carry the effect can decide the qualifier. For example, 160M's L11.H00 attends 0.999 to the cue at `d1`.
+- **Fix:** report each head's qualifier (H4) beside T's, and say in §8 that the qualifier is computed from T's mean.
+
+**NE. A RELAY_READ wording is not checked.**
+- The *value* reading (l.300–301) says the heads "act as previous-token heads", but nothing checks attention.
+- **Fix:** add the condition "paired median of `att_m(d2) − att_c(d2)` > 0" for that wording, or say "carry the relayed signal through ' very''s value".
+
+**NF. The sensitivity analysis (l.82–84) is only words.**
+- It is not implemented, and no rule says what happens when its labels differ from the confirmatory ones.
+- **Fix:** state that it uses `score_pairs` with the scaled rules (as for E₆), that it is an addendum outside the lock, and that any difference is printed beside the confirmatory label.
+
+**NG. Two code points for the implementation review:**
+- `confirm` lifts the guard on all four cues of C₆ (run.py:1414), whereas §2 l.97 lifts only `one` and `two`.
+- `preregistration.md` omits the predicted qualifier (run.py:1368–1371), although the lock's JSON holds it.
+
+**NH. C₆ differs systematically from D, C₃ and E₆.**
+- Its names are rare and split into sub-words, which puts 27 of 36 frames at `p_c` 7.
+- Its adjectives are longer, evaluative or Latinate: detailed, sophisticated, impressive, and so on.
+- 13 of its 36 verbs are multi-token.
+- The paired `d1`/`d2` comparison within C₆ is unaffected, but E₆'s predictions may transfer less well.
+- **Fix:** add this to §9.
+
+**NI. A descriptive head can stop 106.**
+- If a round-2 head (descriptive, outside T) fails the identity check, the lock refuses and 106 stops (run.py:1317–1319). §5.6 l.209 does not distinguish these heads from T's.
+- **Fix:** say so explicitly, or void only that head's descriptive arms.
+
+## Verification results
+
+**What I did and did not do.**
+- I ran no model and no runner phase, and wrote nothing in the repository. `git status` still shows only the same three untracked 106 files. `outputs/experiment-106/` is empty.
+- My scratch scripts are in `/private/tmp/claude-501/-Users-gaborhorvath-ulenius-myprojects-neural-decompiler/1e9b7b17-f314-4497-8f93-aab17cd53f53/scratchpad/recheck106/`: `freeze_sim.py` (with its output `freeze_sim.json`), `fresh_check.py`, `pc_check.py`, `prefix_check.py` and `transcription_check.py`.
+- They import the runner as a library and call its pure helpers (`candidate_rows`, `validate_check`, `freeze_order`, `e6_frames`, `gate_d_frames`, `check_frames`), with the tokenizer only, `HF_HUB_OFFLINE=1` and no bytecode written.
+
+**The check record.** It holds 130 decisions: 43 flags and 87 keeps, 22 of the keeps with a note. Its 36 gradability verdicts are 19 yes, 6 borderline and 11 no. Every one equals the verbatim reports, row by row, with a later report replacing an earlier one.
+
+**The freeze, replicated.**
+- 130 candidates; 66 eligible; all 66 fresh against G7's 48,605 executed sequences; 51 kept, 39 of them without a note.
+- C₆ is: 628, 630, 657, 662, 663, 664, 670, 675, 679, 683, 684, 686, 687, 688, 691, 695, 696, 697, 701, 703, 704, 707, 708, 709, 711, 712, 713, 716, 717, 718, 719, 721, 722, 723, 724, 726.
+- No row with a note is chosen.
+- The remaining order is 727, 728, 729, then the rows with notes.
+- `check_frames` passes: E₆, C₆ and the gate frames are disjoint, and none touches a guarded sequence.
+
+**Revision 1's S1 rows.** All 26 of its adjective rows and all 9 scratch-batch rows are ineligible. Its 8 reciprocal rows are all flagged.
+
+**E₆.**
+- 19 frames: 101, 105, 110, 114, 115, 122, 140, 141, 160, 166, 168, 171, 172, 174, 176, 180, 181, 184 and 185.
+- `p_c` is 4 in 2 frames, 5 in 10, 6 in 6 and 7 in 1.
+- No `d2` form has been executed.
+
+**The gate.**
+- C₃ frames 120 (mature, borderline) and 130 (terrible, no) are the first two outside E₆ in C₃'s order (101, 105, 110, 114, 115, 120, 122, 130, …).
+- The D frames' `d2` forms ("Lena and Omar displayed {cue} very small" and "Ravi and Elena sorted {cue} very plain", `p_c` 5, `p_t` 7) are unexecuted.
+
+**The guards.** All 38 one/two `d1` prompts of E₆ are guarded as "103 C3 …", and `explore` lifts them (run.py:1180).
+
+**The statistics.**
+- P(X ≥ 27 | n = 36, p = ½) = 0.0019666. At 26 it is 0.0057, and at 25 it is 0.0144.
+- 0.025/6 = 0.0041667.
+- The md2 constants match §6: 0.60, 0.50, 27, 0.50, the margin 0.10, the precondition 30, seed 20261017, 10,000 resamples, α = 1/40.
+- For E₆: ⌈0.75·19⌉ = 15 and ⌈30·19/36⌉ = 16. The code's thresholds give 27 and 30 at n = 36.
+
+**The run counts, from the code's plans.**
+- `reproduce`: 36 per model.
+- `confirm`: 22 per frame for 70M and 40 for 160M/410M, so 792, 1,440 and 1,440.
+- `explore`, round 1 per E₆ frame: 42 (70M), 84 (160M) and 132 (410M). Round 2 adds at most 128.
+
+**The tolerances.** 1e-3 (70M), 0.030435 (160M), 0.047492 (410M).
+
+**The prefix tokens.** Among the chosen rows, only 696 (" arch", a prior noun from 020) hits the excluded types. The spares, E₆ and C₃ are clean.
+
+**The quoted sources:**
+- The author answers, question 7: "Adopted the offered flags" (research/paper-ii/author-answers-2026-10-21.md l.77) — holds.
+- 103's design, l.79–81: freshness rests on G7 — holds.
+- 103's design, l.95–100: the first AI flags were under-inclusive.
+
+**The code implements §6 as written.** That covers `source_label`, `cue_qualifier`, `relay_qualifier`, `carries_scaled`, and `answer_of` with "C₆ checked by an AI agent only". So SA–SD need code changes before `reproduce`.
+
+## Disposition of the re-check's findings (revision 3)
+
+| finding | disposition in revision 3 |
+|---|---|
+| B1 | Accepted. The lock waits for the user's check of the 36 frozen C₆ rows (or the user's explicit waiver), committed as `user-check.json`; flagged rows are replaced from the frozen spares in their order; a shortfall stops 106 before the lock. The qualifier on every label states which check governed. The sensitivity analysis is dropped (§2, §7 step 6). |
+| SA | Applied. §2's guards lift E₆'s 19 C₃ frames' one/two prompts at `d1` in `explore` (plain runs only); §5.2 and §7 say what they capture and why; a mismatch with 103's archive stops 106 before the lock; the run counts are corrected. |
+| SB | Applied. `READ_VIA_OTHER_SOURCES` needs any CARRIES label at `d2`, both cue and mid below 0.30 and self or prefix at least 0.30 (the qualifier names which); `READ_LOST` needs cue, mid and `rec(T)` all below 0.30 (non-weak medians); everything else is SPLIT. The prefix part is described as attention only (H2). |
+| SC | Applied. The content qualifier uses the offset-1-excluded shares `s_c(d2)` and `s_b(d1)`; the raw difference is kept, descriptive; §8 reworded ("beyond what its offset earns", no "by its content"); §9 adds the verb at offset 2. |
+| SD | Applied. The rehearsal adds `self`, `prefix`, `cueV`, `midV` and `prefixV` (bit for bit), one head of a multi-head T alone and one head outside T alone (a second-round arm). |
+| NA | Applied: run counts, C₆'s `p_c` 6–7, the batches sentence, E₆'s "rehearses" sentence. |
+| NB | Applied: the addendum and the record state what each agent was given; agent C re-checked rows 628 and 630 under the explicit rules (628 flagged, 630 kept). |
+| NC | Applied: 105's token-level prefix rule; row 696 (" arch") drops out. |
+| ND | Applied: each head's qualifier is reported beside T's (descriptive); §6 says the qualifier uses T's mean attention. |
+| NE | Applied: the *value* reading says the heads carry the relayed signal through " very"'s value; their attention is reported beside. |
+| NF | Moot: the sensitivity analysis is replaced by the user's check before the lock (B1). |
+| NG | Applied: `confirm` lifts only the final C₆'s one/two prompts; `preregistration.md` shows the predicted qualifier. |
+| NH | Applied: §9. |
+| NI | Applied: a second-round head's identity failure voids only its own arms (§4, §5.6). |
