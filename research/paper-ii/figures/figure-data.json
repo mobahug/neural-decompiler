@@ -1774,5 +1774,415 @@
     }
    ]
   }
+ },
+ "F5": {
+  "events": [
+   {
+    "experiment": "101",
+    "kind": "frames",
+    "label": "C₁₀₁",
+    "models": [],
+    "commit": "a857f9a",
+    "record": "experiments/101-read-component-intervention/confirmation-v1.json",
+    "date": "2026-10-14T11:40:09+03:00"
+   },
+   {
+    "experiment": "101",
+    "kind": "gate",
+    "label": "D",
+    "models": [
+     "70m"
+    ],
+    "commit": "d502777",
+    "record": "experiments/101-read-component-intervention/calibration-v1.json",
+    "date": "2026-10-14T12:28:55+03:00",
+    "run_record": {
+     "path": "experiments/101-read-component-intervention/evidence/calibrate-2026-10-14/production_run.json",
+     "commit": "3621eec",
+     "blob_sha256": "5a9b3b66a7ed8775ab2595ba3b08a458d77f44a6596a1bc4b6604f121b1a9afd"
+    }
+   },
+   {
+    "experiment": "101",
+    "kind": "lock",
+    "label": "lock",
+    "models": [],
+    "commit": "961e814",
+    "record": "experiments/101-read-component-intervention/preregistration-lock.json",
+    "date": "2026-10-14T15:06:03+03:00"
+   },
+   {
+    "experiment": "101",
+    "kind": "stage1",
+    "label": "C₁₀₁",
+    "models": [
+     "70m"
+    ],
+    "commit": "59d8ec4",
+    "record": "experiments/101-read-component-intervention/stage1/table.json",
+    "date": "2026-10-14T20:35:06+03:00",
+    "run_record": {
+     "path": "experiments/101-read-component-intervention/evidence/stage1-2026-10-14/production_run_20261014T130926706170Z.json",
+     "commit": "f4e3a06",
+     "blob_sha256": "1236cb706fc63294b42a8937ad476708e1faefeb33647b1cec19dc4cca34d700"
+    }
+   },
+   {
+    "experiment": "101",
+    "kind": "confirmation",
+    "label": "C₁₀₁",
+    "models": [
+     "70m"
+    ],
+    "commit": "a9b6b33",
+    "record": "experiments/101-read-component-intervention/evidence/closure-2026-10-14.md",
+    "date": "2026-10-14T21:25:29+03:00",
+    "run_record": {
+     "path": "experiments/101-read-component-intervention/evidence/confirm-2026-10-14/production_run_20261014T174234317359Z.json",
+     "commit": "a9b6b33",
+     "blob_sha256": "6c05b6d984a3cca05b1be81c4378f5c1f042edf2a6f5bc7df1b7f45f18b60602"
+    }
+   },
+   {
+    "experiment": "102",
+    "kind": "frames",
+    "label": "C",
+    "models": [],
+    "commit": "b002ba8",
+    "record": "experiments/102-blind-read-discovery-transfer/confirmation-v1.json",
+    "date": "2026-10-17T09:50:45+03:00"
+   },
+   {
+    "experiment": "102",
+    "kind": "contract",
+    "label": "neutral",
+    "models": [
+     "160m"
+    ],
+    "commit": "5a319b5",
+    "record": "experiments/102-blind-read-discovery-transfer/contract-v1.json",
+    "date": "2026-10-17T09:53:55+03:00",
+    "run_record": {
+     "path": "experiments/102-blind-read-discovery-transfer/evidence/contract-2026-10-17/run-contract-2026-10-17T065237.569806Z.json",
+     "commit": "5a319b5",
+     "blob_sha256": "bbcde0971766e3d6fe383b4e5e8f61721e8344522a327f83a8ba2bef5362bc04"
+    }
+   },
+   {
+    "experiment": "102",
+    "kind": "procedure",
+    "label": "MD-1",
+    "models": [],
+    "commit": "2e270d7",
+    "record": "experiments/102-blind-read-discovery-transfer/md1-record.json",
+    "date": "2026-10-17T10:14:38+03:00"
+   },
+   {
+    "experiment": "102",
+    "kind": "gate",
+    "label": "D",
+    "models": [
+     "70m"
+    ],
+    "commit": "2e270d7",
+    "record": "experiments/102-blind-read-discovery-transfer/md1-record.json",
+    "date": "2026-10-17T10:14:38+03:00",
+    "run_record": {
+     "path": "experiments/102-blind-read-discovery-transfer/evidence/retrodict-2026-10-17/run-retrodict-2026-10-17T065401.173843Z.json",
+     "commit": "2e270d7",
+     "blob_sha256": "4c2e799ed158a17fa9a9285910099d0ce5c9dc67626f161b70bbf82754058fec"
+    }
+   },
+   {
+    "experiment": "102",
+    "kind": "discovery",
+    "label": "D (stop)",
+    "models": [
+     "160m"
+    ],
+    "commit": "c5de9b7",
+    "record": "experiments/102-blind-read-discovery-transfer/discovery-160m.json",
+    "date": "2026-10-17T10:48:56+03:00",
+    "run_record": {
+     "path": "experiments/102-blind-read-discovery-transfer/evidence/discover-2026-10-17/run-discover-2026-10-17T071445.097325Z.json",
+     "commit": "c5de9b7",
+     "blob_sha256": "e1857509611d6cbcd311b21f1bb6cce8e88b191173a5fc8d57bdb0c9148bef04"
+    }
+   },
+   {
+    "experiment": "102",
+    "kind": "gate",
+    "label": "D",
+    "models": [
+     "70m"
+    ],
+    "commit": "03c777d",
+    "record": "experiments/102-blind-read-discovery-transfer/calibration-p70.json",
+    "date": "2026-10-17T10:52:57+03:00",
+    "run_record": {
+     "path": "experiments/102-blind-read-discovery-transfer/evidence/calibrate-2026-10-17/run-calibrate-2026-10-17T074902.510474Z.json",
+     "commit": "03c777d",
+     "blob_sha256": "f9d81d8f273c84e1132158cb25cbd603faa79cce917fa630253d4af16932a5ad"
+    }
+   },
+   {
+    "experiment": "102",
+    "kind": "lock",
+    "label": "lock",
+    "models": [],
+    "commit": "2c79faf",
+    "record": "experiments/102-blind-read-discovery-transfer/preregistration-lock.json",
+    "date": "2026-10-17T11:10:21+03:00"
+   },
+   {
+    "experiment": "102",
+    "kind": "stage1",
+    "label": "C",
+    "models": [
+     "70m"
+    ],
+    "commit": "c06f96a",
+    "record": "experiments/102-blind-read-discovery-transfer/stage1-table.json",
+    "date": "2026-10-17T18:15:22+03:00",
+    "run_record": {
+     "path": "experiments/102-blind-read-discovery-transfer/evidence/stage1-2026-10-17/run-stage1-2026-10-17T081034.276639Z.json",
+     "commit": "c06f96a",
+     "blob_sha256": "5254058ea3178cbf98dff74682b4515c5d8703c3d774c5e988fef2303ea6757c"
+    }
+   },
+   {
+    "experiment": "102",
+    "kind": "confirmation",
+    "label": "C",
+    "models": [
+     "70m"
+    ],
+    "commit": "fcb11c5",
+    "record": "experiments/102-blind-read-discovery-transfer/confirm-result.json",
+    "date": "2026-10-17T18:43:32+03:00",
+    "run_record": {
+     "path": "experiments/102-blind-read-discovery-transfer/evidence/confirm-2026-10-17/run-confirm-2026-10-17T151528.920301Z.json",
+     "commit": "fcb11c5",
+     "blob_sha256": "3395a2e59fdcc5a2c2e792d768398e759a110e34966cee4cb2f0929b1cf6a003"
+    }
+   },
+   {
+    "experiment": "103",
+    "kind": "frames",
+    "label": "C₃",
+    "models": [],
+    "commit": "13252e5",
+    "record": "experiments/103-multi-stage-read-discovery/confirmation-103.json",
+    "date": "2026-10-18T18:40:29+03:00"
+   },
+   {
+    "experiment": "103",
+    "kind": "contract",
+    "label": "neutral",
+    "models": [
+     "410m"
+    ],
+    "commit": "0b279e8",
+    "record": "experiments/103-multi-stage-read-discovery/contract-410m.json",
+    "date": "2026-10-18T18:46:40+03:00",
+    "run_record": {
+     "path": "experiments/103-multi-stage-read-discovery/evidence/contract-2026-10-18/run-contract-2026-10-18T154035.348256Z.json",
+     "commit": "0b279e8",
+     "blob_sha256": "1bb5bd9e0ea57d1cfac0845b85636add8e2c78a4b14be7d4968db3ea4defdcd1"
+    }
+   },
+   {
+    "experiment": "103",
+    "kind": "procedure",
+    "label": "MD-2",
+    "models": [],
+    "commit": "c49984d",
+    "record": "experiments/103-multi-stage-read-discovery/md2-record.json",
+    "date": "2026-10-18T18:53:27+03:00"
+   },
+   {
+    "experiment": "103",
+    "kind": "gate",
+    "label": "D",
+    "models": [
+     "70m",
+     "160m"
+    ],
+    "commit": "c49984d",
+    "record": "experiments/103-multi-stage-read-discovery/md2-record.json",
+    "date": "2026-10-18T18:53:27+03:00",
+    "run_record": {
+     "path": "experiments/103-multi-stage-read-discovery/evidence/retrodict-2026-10-18/run-retrodict-2026-10-18T154648.187587Z.json",
+     "commit": "c49984d",
+     "blob_sha256": "9729106f3a77507ed5aa63753e4eaa98eba4652e54bb1a8de8395f6f16cb7e27"
+    }
+   },
+   {
+    "experiment": "103",
+    "kind": "discovery",
+    "label": "D",
+    "models": [
+     "410m"
+    ],
+    "commit": "759d4ef",
+    "record": "experiments/103-multi-stage-read-discovery/discovery-410m.json",
+    "date": "2026-10-18T20:12:53+03:00",
+    "run_record": {
+     "path": "experiments/103-multi-stage-read-discovery/evidence/discover-2026-10-18/run-discover-2026-10-18T155444.828661Z.json",
+     "commit": "759d4ef",
+     "blob_sha256": "4c8b5bd1baec16938d788432147d6d6db6da4597fa5cbd83a8cc0fc3afaf574c"
+    }
+   },
+   {
+    "experiment": "103",
+    "kind": "lock",
+    "label": "lock",
+    "models": [],
+    "commit": "ebcae3d",
+    "record": "experiments/103-multi-stage-read-discovery/preregistration-lock.json",
+    "date": "2026-10-18T20:15:56+03:00"
+   },
+   {
+    "experiment": "103",
+    "kind": "confirmation",
+    "label": "C₃",
+    "models": [
+     "70m",
+     "160m",
+     "410m"
+    ],
+    "commit": "1a19d0c",
+    "record": "experiments/103-multi-stage-read-discovery/confirm-result.json",
+    "date": "2026-10-18T20:28:24+03:00",
+    "run_record": {
+     "path": "experiments/103-multi-stage-read-discovery/evidence/confirm-2026-10-18/run-confirm-2026-10-18T171602.618772Z.json",
+     "commit": "1a19d0c",
+     "blob_sha256": "9ca77f09084162b7980078ce0211dc831415d047778669aecdc6111722f949cd"
+    }
+   },
+   {
+    "experiment": "104",
+    "kind": "frames",
+    "label": "C₄",
+    "models": [],
+    "commit": "daebe73",
+    "record": "experiments/104-read-specificity-controls/confirmation-104.json",
+    "date": "2026-10-19T10:57:37+03:00"
+   },
+   {
+    "experiment": "104",
+    "kind": "gate",
+    "label": "D",
+    "models": [
+     "70m",
+     "160m",
+     "410m"
+    ],
+    "commit": "093a841",
+    "record": "experiments/104-read-specificity-controls/reproduction.json",
+    "date": "2026-10-19T11:19:13+03:00",
+    "run_record": {
+     "path": "experiments/104-read-specificity-controls/evidence/reproduce-2026-10-19/run-reproduce-2026-10-19T075744.482450Z.json",
+     "commit": "093a841",
+     "blob_sha256": "bc380030832b00954f4bf03902c6aa26aa2dc04032933f051fe29ca92b3bd768"
+    }
+   },
+   {
+    "experiment": "104",
+    "kind": "lock",
+    "label": "lock",
+    "models": [],
+    "commit": "d73568f",
+    "record": "experiments/104-read-specificity-controls/preregistration-lock.json",
+    "date": "2026-10-19T11:38:47+03:00"
+   },
+   {
+    "experiment": "104",
+    "kind": "confirmation",
+    "label": "C₄",
+    "models": [
+     "70m",
+     "160m",
+     "410m"
+    ],
+    "commit": "ab10ec0",
+    "record": "experiments/104-read-specificity-controls/confirm-result.json",
+    "date": "2026-10-19T13:07:40+03:00",
+    "run_record": {
+     "path": "experiments/104-read-specificity-controls/evidence/confirm-2026-10-19/run-confirm-2026-10-19T083859.076862Z.json",
+     "commit": "ab10ec0",
+     "blob_sha256": "0afd375808cb2d0ca2b99d3363cc19b824574790d1c7b420c3c10a78bf7be7b1"
+    }
+   },
+   {
+    "experiment": "105",
+    "kind": "frames",
+    "label": "D₂, C₂",
+    "models": [],
+    "commit": "d073751",
+    "record": "experiments/105-cross-template-read/frames-105.json",
+    "date": "2026-10-19T22:30:26+03:00"
+   },
+   {
+    "experiment": "105",
+    "kind": "gate",
+    "label": "D",
+    "models": [
+     "70m",
+     "410m"
+    ],
+    "commit": "2ef0768",
+    "record": "experiments/105-cross-template-read/reproduction.json",
+    "date": "2026-10-20T22:44:57+03:00",
+    "run_record": {
+     "path": "experiments/105-cross-template-read/evidence/reproduce-2026-10-20/run-reproduce-2026-10-20T193022.781086Z.json",
+     "commit": "2ef0768",
+     "blob_sha256": "045741d8e25f59f1fc7f07372356a547f1b077ae0036b0b11906b167de0a5084"
+    }
+   },
+   {
+    "experiment": "105",
+    "kind": "discovery",
+    "label": "D₂",
+    "models": [
+     "410m"
+    ],
+    "commit": "1a9a11a",
+    "record": "experiments/105-cross-template-read/discovery-105.json",
+    "date": "2026-10-20T23:51:34+03:00",
+    "run_record": {
+     "path": "experiments/105-cross-template-read/evidence/discover-2026-10-20/run-discover-2026-10-20T194513.640381Z.json",
+     "commit": "1a9a11a",
+     "blob_sha256": "8dd47de713301da5227fadeb5755cf57b1878d3865623f95a33a447e53f5c4f5"
+    }
+   },
+   {
+    "experiment": "105",
+    "kind": "lock",
+    "label": "lock",
+    "models": [],
+    "commit": "d67befe",
+    "record": "experiments/105-cross-template-read/preregistration-lock.json",
+    "date": "2026-10-21T00:10:22+03:00"
+   },
+   {
+    "experiment": "105",
+    "kind": "confirmation",
+    "label": "C₂",
+    "models": [
+     "70m",
+     "160m",
+     "410m"
+    ],
+    "commit": "24b0b46",
+    "record": "experiments/105-cross-template-read/confirm-result.json",
+    "date": "2026-10-21T01:16:17+03:00",
+    "run_record": {
+     "path": "experiments/105-cross-template-read/evidence/confirm-2026-10-20/run-confirm-2026-10-20T211030.739673Z.json",
+     "commit": "24b0b46",
+     "blob_sha256": "95754b28ca1d1e2744690b4612ad4676e19e4f82591d22734a6430cbc9276af9"
+    }
+   }
+  ]
  }
 }

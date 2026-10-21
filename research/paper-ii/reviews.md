@@ -609,3 +609,246 @@ v2 stands once B1 and B2 are fixed, and S1–S5 should go in the same pass. Ever
   - §6's L07.H10 account (coverage 0.4926);
   - §8's L07.H13 account (0.3741, 0.4115, 0.4121, as in `discovery-105.json@1a9a11a`);
   - §10's pairing statements.
+
+## Review of draft v3 (uncommitted, at `58b3417`, 2026-10-21): READY WITH CHANGES
+
+Applied before v3's first commit: B1, S1–S7 and the NOTEs N1–N12, N14 and N15.
+- **S1:** 101's and 102's stage-1 runs were added to Figure 2 as their own events (open stars), each checked against its
+  run record, so the figure has 30 events; 101's report-phase read of 70M's weights was added to what is not drawn.
+- **S4:** both pending markers were added.
+- **S5:** the limitation was reworded to the protocol's form, without the new citation.
+- **N10:** the sentence now says "used as controls".
+- **N11:** Lieberum et al. (2023) is now cited, as the 55th reference, from the search's screened entry, which was read
+  from the abstract, and from its arXiv record.
+- **N13:** the README no longer lists `tmlr-build/`, which will be committed with its own review.
+
+In addition, the Xu 2026a and 2026b labels were swapped in the draft, so that they match the labels BibTeX assigns by
+title in the build. Line numbers below refer to the working-tree v3 that the review read.
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+**Scope.** I reviewed the uncommitted `research/paper-ii/draft-v3-2026-10-21.md` (868 lines, sha256 `1fc88d6d40fa…`) on branch `c004-exp102-design` at HEAD `58b3417`, which did not move during the review. The review also covered:
+- the uncommitted figure files and scripts, `checks/check_paper_ii.py`, and the two READMEs;
+- the full diff from v2 at `b7a5ebc`, the review of v2 and v0's list for v1 in `reviews.md`;
+- the AI-use audit at `091d537` (revision 3) in full, plus the headings and verdicts of its review file;
+- the literature protocol at `418f676`, and the literature review and its verification at `58b3417`, both in full.
+
+I checked every new or changed sentence and all 27 new hidden traces at their commits. For §3 and Appendix B I read the records that the audit's §6 item 6 cites:
+- **101:** README, plan, closure, confirmation review and launcher run records.
+- **102:** authorization, plan, the freeze, contract and calibration reviews, the retrodiction review, the final report and `30856c4`.
+- **103:** `4177a69`, the freeze review and the final report.
+- **104:** the final report.
+
+I rebuilt the figures in a scratch tree and listed every evidence run record of 101–105 with its model loads. I ran the checker with `-B`. Nothing was written in the repository, every git call used `--no-optional-locks`, and no model was loaded. Scratch files are in `…/scratchpad/review-v3/`.
+
+## Verdict: READY WITH CHANGES
+
+Most of v3 matches its records:
+- §4's statistics;
+- §3's and Appendix B's review exceptions;
+- the record-supported part of the statement on AI tools;
+- §11 and the 54 references;
+- Figure 2's 28 events, which reproduce byte for byte.
+
+The checker passes. v3 stands once B1 is fixed: §3 and contribution 6 still open with a universal claim about reviews that the records, the audit and the draft's own next sentence contradict. S1–S7 should go in the same pass:
+- Figure 2 leaves out two model-running stage-1 phases, although its caption claims every phase;
+- one trace is misplaced, and a new claim about the human checks has no trace;
+- the statement drops one of the audit's pending brackets;
+- §10's new limitation breaks the protocol's wording rule;
+- the search's scope is overstated;
+- the header misstates what remains.
+
+Every fix is to text, traces or the event list; none needs new analysis.
+
+## BLOCKER
+
+**B1. Universal claims about review coverage that the records contradict.**
+- **The draft says:**
+  - line 259: "Every committed phase record had an AI integrity review, which recomputed what it could from the saved measurements."
+  - lines 101–102 (contribution 6): "Every phase used frozen manifests, guarded launches, exact-once ledgers, recomputation from saved measurements and AI integrity reviews".
+- **The record says:**
+  - 101's report phase rendered report.md, which was committed in `a9b6b33` with no review of its own. The closure's list of reviews names none (`experiments/101-…/evidence/closure-2026-10-14.md@a9b6b33:154–155`). The confirmation review speaks of the report only in the future tense: "report.md will show 36 of 36" (`…/confirmation-review-2026-10-14/REVIEW.md@a9b6b33:335`).
+  - 102's human check `30856c4` holds only the check file and the authorization, and its message names no review.
+  - The audit found the v2 form "Contradicted in part" (`research/paper-ii/ai-use-audit-2026-10-21.md@091d537:366–367, 376–377, 392–397`) and asked for §3 to be brought into line (`:674–677`). Its proposed method text contains no universal (`:640–649`).
+  - The draft's own lines 261–262, 847 and 852 state both exceptions.
+  - The freezes have no ledger: "the results state still holds only the freeze, with no ledger" (`experiments/102-…/evidence/contract-2026-10-17/README.md@fcb11c5:7`).
+- **Fix:**
+  - Lines 259–261 → "The phase records had AI integrity reviews, which recomputed what they could from the saved measurements. Separate read-only Claude agents, briefed by the operating session, wrote them, except for 102's freeze, contract and calibration records, which the operating session reviewed itself. Two committed records had no recorded review, 102's human check and 101's rendered report; 102's guarded launcher …" (the rest unchanged).
+  - Lines 101–102 → "Every phase used frozen manifests and guarded launches, the model-running phases used exact-once ledgers, and every report recomputed its scores from saved measurements; the phase records had AI integrity reviews, almost all by separate agents. Appendix B lists the deviations, process lapses, review exceptions (two records had no recorded review) and errata to AI reviews that the records state."
+
+## SHOULD
+
+**S1. Figure 2 leaves out two model-running phases, and its "Not drawn" list is incomplete.**
+- **The draft says:**
+  - lines 270–271: "Every phase of 101–105 that … ran a model";
+  - lines 273–274: stars "(101's and 102's in two committed stages)";
+  - lines 276–277: "Each model in each event is checked against the launcher's run record";
+  - `figures/README.md` lines 17–19 and 37: "every … model-running phase".
+- **The record says:**
+  - 101's stage 1 ran 70M on C₁₀₁: `experiments/101-…/evidence/stage1-2026-10-14/production_run_20261014T130926706170Z.json@f4e3a06` (load_model 1, 12,240 sanctioned forwards, head `961e814`; the table was committed in `59d8ec4`).
+  - 102's stage 1 ran 70M on C: `experiments/102-…/evidence/stage1-2026-10-17/run-stage1-2026-10-17T081034.276639Z.json@c06f96a` (model_loads 70M, head `fb2d02e`).
+  - 102's design counts stage 1 among the "six model-running phases" (`…102…design.md@fcb11c5:595`).
+  - `F5_EVENTS` has one star per experiment, at `a9b6b33` and `fcb11c5`, and checks only stage 2's run record.
+  - 101's report phase loaded 70M's weights without a forward pass (`evidence/report-2026-10-14/check_run_…174409….json` and `production_run_…182222….json@a9b6b33`, load_model 1). Lines 275–276 do not name it.
+- **Fix:** add these two events to `figure_data.py`, before each star, and redraw. Both records exist at those commits, and the date order holds.
+  - `("101", "confirmation", "C₁₀₁ (stage 1)", ["70m"], "59d8ec4", f"{E101}/stage1/table.json", (f"{E101}/evidence/stage1-2026-10-14/production_run_20261014T130926706170Z.json", "f4e3a06"))`
+  - `("102", "confirmation", "C (stage 1)", ["70m"], "c06f96a", f"{E102}/stage1-table.json", f"{E102}/evidence/stage1-2026-10-17/run-stage1-2026-10-17T081034.276639Z.json")`
+
+  If one star per confirmation is kept instead, the caption and README must say: "for 101 and 102 one star, at the closing commit, stands for both stages; stage 1's run is not checked". In either case, add "101's report-phase read of 70M's weights" to "Not drawn" in the caption, in `figures/README.md` and in the comment in `figure_data.py`.
+
+**S2. One trace is misplaced, and the sentence on authorizations has none (lines 241–242).**
+- **The draft says:** "The authors authorized 102–105 and decided the options put to them …", followed by `(…102…design.md@fcb11c5:12–14)`.
+- **The record says:** those lines read "Revisions 4 and 5 have not been re-reviewed as a whole." That supports the parenthesis on lines 238–239, not the authorizations.
+- **Fix:**
+  - Move that trace to after "re-reviewed as a whole)" on line 239.
+  - After "put to them", add:
+    - `experiments/102-…/evidence/authorization-2026-10-17.md@fcb11c5:17–26`;
+    - `experiments/103-…/evidence/authorization-2026-10-17.md@56ae875:14–17`;
+    - `experiments/104-…/evidence/authorization-2026-10-18.md@999c84f:18–20`;
+    - `experiments/105-…/evidence/authorization-2026-10-19.md@ad5e7b1:17–21`.
+
+**S3. §3 item 2's new claims about the human checks have no trace and over-generalize to 102 (lines 243–247).**
+- **The draft says:** "in each of 102–105 … kept the rest, including rows that AI advisories rated weak or borderline, as the recommended options proposed". The only trace is 102's authorization, lines 32–33.
+- **The record says:**
+  - The audit gives kept rows rated weak or borderline for 103, 104 and 105 only: "six rows in 103, five in 104 and nine alternates in 105" (`ai-use-audit@091d537:500–502`).
+  - 102's answer carried no Recommended mark (`:283–284`).
+  - The sources of the flags are in the check files' method fields.
+- **Fix:**
+  - Reword to "… and kept the rest (in 103–105 including rows that AI advisories rated weak or borderline, as the recommended options proposed)".
+  - Add traces to `experiments/102-…/human-linguistic-check.json@fcb11c5:326`, `103…@48c9593:7`, `104…@591f194:7` and `105…@09f9413:7`.
+
+**S4. The statement on AI tools drops one of the audit's pending brackets and leaves an author declaration unmarked.**
+- **The draft says:**
+  - line 48 ends with "the design choices that the designs and authorizations list.";
+  - line 64: "The authors take full responsibility for the manuscript.";
+  - the preamble (lines 42–44) says the unmarked parts are what "the records support".
+- **The record says:**
+  - The audit's §8 continues that sentence with "[question 14: as taken under the authors' general instruction to continue the research, which the authors did not decide individually]" (`ai-use-audit@091d537:592–593`).
+  - Revision 3's N2 moved only the recorded act outside the bracket (`:823–824`); the bracket itself was to stay.
+  - Taking responsibility is a declaration only the authors can make; question 12 asks whether they adopt the statement (`:718–719`).
+- **Fix:**
+  - Line 48 → "… the designs and authorizations list [pending, question 14: as taken under the authors' general instruction to continue the research, which they did not decide individually]."
+  - Mark line 64's last sentence "[pending, question 12]", or say in the preamble that it is the authors' declaration.
+
+**S5. §10's new limitation goes beyond the protocol's wording rule (lines 571–573).**
+- **The draft says:** "the targeted search found no published head-level account … on which it could have drawn".
+- **The record says:**
+  - The protocol: "the draft may say only that we are not aware of such work" (`literature-review/protocol-2026-10-21.md@418f676:88–89`).
+  - The review's optional item 11 gives the reason, that language-model systems can reproduce published results from memory (Haklay et al., 2026), and offers that reference "only if item 11 is taken" (`review-2026-10-21.md@58b3417:1261–1265, 1303–1304`).
+  - The verification notes that the reference is missing (`verification-2026-10-21.md@58b3417:498, 511–513`). Item 11's wording lay outside the items 2–9 that it checked (`:7–8`).
+- **Fix:**
+  - Replace with: "The procedures were written by an AI assistant, and language-model systems can reproduce published results from memory (Haklay et al., 2026); we are not aware of a published head-level account of numeral-cued noun number in Pythia-410M that it could have reproduced (absence in a bounded search is not evidence of absence)."
+  - Add the reference as given at review lines 1303–1304, making 55 references.
+
+**S6. The scope of the search is overstated (lines 105–106 and 695–696).**
+- **The draft says:** "§11 places each contribution beside the closest work …" and "The targeted search found related work for each of this paper's contributions".
+- **The record says:**
+  - The protocol's five candidates are contributions 1–4 plus "the findings about numeral-cued noun number" (`protocol@418f676:16–36`). Contribution 5 (101's coordinate, line 98) and contribution 6 (process, line 101) are not among them.
+  - The verification places the one process-related work it saw "outside the candidates" (`verification@58b3417:306–309`).
+- **Fix:**
+  - Line 105 → "§11 places contributions 1–4, and the findings on numeral-cued noun number, beside the closest work …".
+  - Lines 695–696 → "The targeted search found related work for each of the five candidates its protocol states (contributions 1–4 and the findings); we are not aware …".
+
+**S7. The header misstates what remains (lines 3–8).**
+- **The draft says:** "What remains is the author's: the audit of the AI-use statement against the record and the author's answers (item 10) …". The list of what v3 changed names only items 2, 5, 6, 7 and 9.
+- **The record says:**
+  - The audit against the record is done (`091d537`, revision 3).
+  - Its "What follows" (`ai-use-audit@091d537:671–679`) leaves:
+    - step 1, the author's answers;
+    - step 2, a final read-only check of revision 3, which is not recorded: the review file holds only revision 1's review and revision 2's re-check (`ai-use-audit-review-2026-10-21.md@091d537:1, 226`);
+    - steps 3–4, the statement's completion and its check, after the answers.
+  - v3 already replaces the statement, §3 and Appendix B from the audit, before step 1.
+- **Fix:**
+  - Rewrite the sentence as: "Item 10's audit is done (revision 3, `091d537`); v3 takes its §8 proposal, with the parts that wait for the author's answers marked pending, and its exceptions for §3 and Appendix B. What remains: the author's answers to the audit's §9, the audit's steps 2–4, a human expert review, and the anonymization and submission for TMLR (item 11)."
+  - Also list v3's other changes: the §10 limitation, contribution 4, the captions, the renumbering, the quotes, and "the authors".
+
+## NOTE
+
+- **N1. 101's Holm rule (lines 320–321).** "R and I needed Holm thresholds of 26 and 25" reads as 26 for R and 25 for I. The design says "26 of 36 for the better family and 25 of 36 for the other" (`…101…design.md@a9b6b33:262–265`).
+  - **Fix:** "26 of 36 for whichever has the smaller p-value and 25 for the other", and add that trace.
+- **N2. 102's battery (lines 322–324)** leaves out three parts of the rules (`…102…design.md@fcb11c5:317, 325–328, 356–359`):
+  - H's non-inferiority;
+  - PS's ±0.05 band on the median signed deviation;
+  - the M criterion.
+  - **Fix:** add them.
+- **N3. Two straight-quoted strings remain:** lines 69–70 ("where is the effect … data?") and 150–151 (template 2). Both span a line break, and the checker's pattern excludes line breaks (`research/synthesis/checks/check_source_map.py@58b3417:137`).
+  - **Fix:** use backticks at lines 150–151, as at line 439, and rephrase lines 69–70.
+- **N4. "Independent" reviews.** The abstract (lines 36–37) still says "checked by independent AI reviews", while contribution 6, §3 and the statement say separate agents. The audit cautions that agents of the same session are not independent (`ai-use-audit@091d537:45–49, 733–736`). The README's line 18 calls the audit's review "independent".
+  - **Fix:** say "AI reviews by separate agents" in both places.
+- **N5. Appendix B, 102 (lines 851–852).** It says "the four records reserved for the user … and the human check", but the plan reserved five, the human check among them (`ai-use-audit@091d537:170–173`; `authorization@fcb11c5:27–29`).
+  - **Fix:** "the five records reserved for the user: four, each after an AI integrity review, and the human check, which has no recorded review".
+- **N6. Appendix B, 101 (line 846).** "The user committed the lock and the stage-1 files" is the records' account (`README@a9b6b33:5–6, 93–96`), which the audit's question 9 asks the author to confirm (`ai-use-audit@091d537:712–714`). "The user" (lines 845–846, 851) also differs from the body's "the authors".
+  - **Fix:** "by the records' account, the user (the authors) committed …".
+- **N7. Line 866: "§4's replacement rules".** The paper's §4 is now the 70M background.
+  - **Fix:** "the 105 design's §4 replacement rules".
+- **N8. Lines 49–50** can be read as saying that every phase ran after the lock.
+  - **Fix:** "ran every phase of every experiment, each single confirmation run after that experiment's preregistration lock had been committed".
+- **N9. Line 596's note on reading depth** omits Wang and Veitch (2025), cited at line 656, which the search read from its abstract only (`review@58b3417:707–711`).
+  - **Fix:** add it to the list.
+- **N10. Lines 649–650: "common controls (Xu, 2026a, 2026b)".** "Common" rests on two papers by one author. The review's summary also names Prakash et al. (`review@58b3417:68–69`).
+  - **Fix:** add Prakash et al., 2024, or write "are also used as controls".
+- **N11. Lieberum et al. (2023) is still not cited.** v0's review asked for it (`reviews.md@58b3417:234`, under item 7 at line 286). The search screened it as a caution for candidates 3 and 4 (`review@58b3417:688–691`).
+  - **Fix:** cite it or record why not.
+- **N12. Tables 3–6 and A1 are captioned but never referenced in the text.**
+- **N13. README line 23 lists `tmlr-build/`.** It is untracked and outside this review, and the header says the anonymization remains the author's.
+  - **Fix:** list it only once it is committed and reviewed.
+- **N14. Trace placement.**
+  - In Appendix B the plan@fcb11c5:958 trace (line 856) supports only the launcher rule. Move it after "before its phase".
+  - Line 260 ("Separate read-only Claude agents … wrote them") has no trace. Cite `ai-use-audit@091d537:335` or `experiments/104-…/evidence/freeze-2026-10-19/integrity-review.md@daebe73:1`.
+- **N15. Carried from v2.** Lines 234–236 say 101 had "a calibration and a committed prediction table in place of steps 2–4". Lines 253–254 have the lock bind "every … prediction".
+  - 101 froze its frames, with no recorded human check.
+  - In 101 and 102 the per-frame prediction table was committed after the lock, in stage 1 (`…102…design.md@fcb11c5:371–373`; `…101…design.md@a9b6b33:530–532`).
+  - **Fix:** say so.
+
+## Figure 2 audit
+
+- **Reproduction.** I copied both scripts into a scratch tree, with `GIT_DIR` pointing at the repository so that git only read from it, and ran them with `.venv` Python 3.12.
+  - `figure-data.json` and all 15 figure files equal the working tree byte for byte.
+  - F1–F4's PNGs equal HEAD's. Their SVGs differ from HEAD only in `dc:date` and the ids, and their PDFs only by the 40-byte CreationDate.
+  - In `figure-data.json`, `sources` and F1–F4 equal HEAD's; F5 is new.
+- **Events (28).**
+  - Every commit exists, and each event's record was added at exactly that commit.
+  - The 27 consecutive pairs form an ancestry chain, and the committer dates never decrease.
+  - All 16 run records' model sets equal the events' models (recomputed independently).
+- **Every evidence run record with a model load:**
+  - **Drawn (16):**
+    - 101: calibrate `production_run.json@3621eec` (70M, 685,440 forwards) and confirm `…174234…` (673,200 forwards);
+    - 102: contract `…065237…`, retrodict, discover (160M), calibrate and confirm;
+    - 103: contract (410M), retrodict (70M and 160M), discover (410M) and confirm (three models);
+    - 104: reproduce and confirm (three models each);
+    - 105: reproduce (70M and 410M), discover (410M) and confirm (three models).
+  - **Not drawn, but named in the caption:**
+    - 101's calibrate smoke run (19,040 forwards) and confirm smoke run `…173725…` (18,700), both on the spent frame coordinated-adjective-1;
+    - 101's confirm rehearsal (model loaded, 0 forwards);
+    - 102's two verify runs (70M and 160M);
+    - the weight reads of 101's `lock_run.json` and `dryrun_run.json` and of 102's lock.
+  - **Not drawn and not named (S1):** 101's and 102's stage-1 runs, and 101's report-phase check and production runs (weights only).
+  - **Not a model run:** 102's first contract launch (`…065102…`, exit null) lists 160M in `model_loads`, but the load was refused before any weight was read (`contract/README.md@fcb11c5:3–8`).
+  - **Outside the phases:** the AI reviews of 101's stage-1 and confirm launchers loaded 70M and ran one neutral sentence (`stage1-launcher-recheck…/out/d_load_forward_events.json`; `confirm-launcher-review…/out/d_live_guards_load_forward.json`).
+- **The caption's claims hold:**
+  - No lock ran a prompt:
+    - 101's lock loaded the model, sealed every module and made no module call;
+    - 102's lock read 70M's weights only, and its review finds no new ledger;
+    - 103–105's locks loaded no model.
+  - Contracts ran neutral prompts (102: design@fcb11c5:107, 493; 103: neutral prompts and the L0 pair, per the message of `0b279e8`).
+  - MD-1's record (`2e270d7`) precedes 160M's discovery (`c5de9b7`), and MD-2's (`c49984d`) precedes 410M's (`759d4ef`). Before that, 410M had run only the neutral contract.
+  - The filled circles are true discoveries on frames the model had never run (D₂ as sentences).
+- **Cosmetic.** The two retrodictions share their commits with the procedure records and are drawn right of the dotted line, although they ran before those commits (102 at `5a319b5`, 06:54Z; 103 at `0b279e8`).
+
+## Checks that passed
+
+- **The diff, v2 → v3.** Table values are unchanged, and the v2 review's B1, B2, S1–S5 and N1–N6 fixes are intact. There are 27 new hidden traces: 25 support their sentences, one is misplaced (S2) and one is loosely placed (N14). The one removed trace was replaced by two narrower ones.
+- **The checker** (`check_paper_ii.py`, pin `58b3417`): 7 quotes, 118 citation groups, 6 commit hashes and 26 labels; PASS. The same wrapper reports 11 straight-quote failures on v2. Its re-pin and its overview rule, which reads the final reports because 103–105 have no README, are documented.
+- **§3 and Appendix B exceptions:** all 12 match audit item 6 and the cited records. They include:
+  - the 102 freeze and calibration REVIEW.md headers (line 3) and the contract README (line 15);
+  - `30856c4`;
+  - `f96d969` and the retrodiction review's NOTE 3;
+  - plan line 958;
+  - 101's closure (lines 4–5, 154–161), README (lines 93–96, 111–112) and confirmation review (line 335);
+  - `4177a69` committed at 18:34:24, with the freeze run at 18:34:28 (UTC+3), and the freeze review (lines 11, 62–67);
+  - 104's final report (lines 256–260).
+- **§4's statistics:** 5 thresholds for 101 (D5, §7) and the stage structure for 102 (§8, 301–303, 315–342, 356, 373). All match, apart from N1 and N2.
+- **The statement on AI tools:** all 9 unmarked sentences match the audit's §8 text (revision 3), apart from S4. The pending markers cover questions 1–2 and the authors' part. No sentence in the draft still claims review before every commit, an authorization of 101 by the authors, or advisory-only flags.
+- **§11:** I checked every new or changed statement about the 52 works cited in §11 against the review's entries and the verification (items 2–9, corrections 1–16, remaining fixes 1–3); all are supported, apart from S6 and N9. Both "we are not aware" sentences follow the protocol's rule. Unchanged summaries that rest on the first review (Chan, Ameisen, Méloux, Sutter, Rushing, Gong) were not re-read.
+- **References:** 54 entries, all cited, and no citation is missing from the list. 37 are identical to the review's verified list, and the other 17 are unchanged from v2.
+- **Numbering:** the 5 figures are numbered in order of first mention (lines 108, 265, 367, 498, 521), matching the README's map, and Tables 1–6 and A1 run in sequence.

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,87 @@ SOURCES = {
     "frames_105": ("experiments/105-cross-template-read/frames-105.json", "d073751"),
     "confirmation_104": ("experiments/104-read-specificity-controls/confirmation-104.json", "daebe73"),
 }
+
+E101 = "experiments/101-read-component-intervention"
+E102 = "experiments/102-blind-read-discovery-transfer"
+E103 = "experiments/103-multi-stage-read-discovery"
+E104 = "experiments/104-read-specificity-controls"
+E105 = "experiments/105-cross-template-read"
+
+# F5: every phase of 101-105 that froze frames, committed a procedure with its retrodiction record, locked, or ran a
+# model, in commit order. (experiment, kind, label, models, commit, record, run record or (run record, its commit)).
+# Kinds: frames (a frame set frozen); procedure (MD-1 or MD-2 committed with its retrodiction record); lock; contract
+# (neutral prompts only); gate (spent data: calibration, retrodiction, reproduction); discovery (on frames the model
+# had never run); stage1 (101's and 102's first confirmation stage: the reference runs on the confirmation frames and
+# the per-frame prediction table, committed before any intervention); confirmation (once, on frames no model had run).
+# The models are checked against each run record of the guarded launcher. Not drawn: launcher rehearsals and smoke tests
+# (101), 102's verify re-derivations of its retrodiction and discovery, the locks' weight reads (101's and 102's locks
+# loaded 70M's weights; no lock ran a prompt) and 101's report-phase read of 70M's weights.
+F5_EVENTS = [
+    ("101", "frames", "C₁₀₁", [], "a857f9a", f"{E101}/confirmation-v1.json", None),
+    ("101", "gate", "D", ["70m"], "d502777", f"{E101}/calibration-v1.json", (f"{E101}/evidence/calibrate-2026-10-14/production_run.json", "3621eec")),
+    ("101", "lock", "lock", [], "961e814", f"{E101}/preregistration-lock.json", None),
+    ("101", "stage1", "C₁₀₁", ["70m"], "59d8ec4", f"{E101}/stage1/table.json", (f"{E101}/evidence/stage1-2026-10-14/production_run_20261014T130926706170Z.json", "f4e3a06")),
+    ("101", "confirmation", "C₁₀₁", ["70m"], "a9b6b33", f"{E101}/evidence/closure-2026-10-14.md", f"{E101}/evidence/confirm-2026-10-14/production_run_20261014T174234317359Z.json"),
+    ("102", "frames", "C", [], "b002ba8", f"{E102}/confirmation-v1.json", None),
+    ("102", "contract", "neutral", ["160m"], "5a319b5", f"{E102}/contract-v1.json", f"{E102}/evidence/contract-2026-10-17/run-contract-2026-10-17T065237.569806Z.json"),
+    ("102", "procedure", "MD-1", [], "2e270d7", f"{E102}/md1-record.json", None),
+    ("102", "gate", "D", ["70m"], "2e270d7", f"{E102}/md1-record.json", f"{E102}/evidence/retrodict-2026-10-17/run-retrodict-2026-10-17T065401.173843Z.json"),
+    ("102", "discovery", "D (stop)", ["160m"], "c5de9b7", f"{E102}/discovery-160m.json", f"{E102}/evidence/discover-2026-10-17/run-discover-2026-10-17T071445.097325Z.json"),
+    ("102", "gate", "D", ["70m"], "03c777d", f"{E102}/calibration-p70.json", f"{E102}/evidence/calibrate-2026-10-17/run-calibrate-2026-10-17T074902.510474Z.json"),
+    ("102", "lock", "lock", [], "2c79faf", f"{E102}/preregistration-lock.json", None),
+    ("102", "stage1", "C", ["70m"], "c06f96a", f"{E102}/stage1-table.json", f"{E102}/evidence/stage1-2026-10-17/run-stage1-2026-10-17T081034.276639Z.json"),
+    ("102", "confirmation", "C", ["70m"], "fcb11c5", f"{E102}/confirm-result.json", f"{E102}/evidence/confirm-2026-10-17/run-confirm-2026-10-17T151528.920301Z.json"),
+    ("103", "frames", "C₃", [], "13252e5", f"{E103}/confirmation-103.json", None),
+    ("103", "contract", "neutral", ["410m"], "0b279e8", f"{E103}/contract-410m.json", f"{E103}/evidence/contract-2026-10-18/run-contract-2026-10-18T154035.348256Z.json"),
+    ("103", "procedure", "MD-2", [], "c49984d", f"{E103}/md2-record.json", None),
+    ("103", "gate", "D", ["70m", "160m"], "c49984d", f"{E103}/md2-record.json", f"{E103}/evidence/retrodict-2026-10-18/run-retrodict-2026-10-18T154648.187587Z.json"),
+    ("103", "discovery", "D", ["410m"], "759d4ef", f"{E103}/discovery-410m.json", f"{E103}/evidence/discover-2026-10-18/run-discover-2026-10-18T155444.828661Z.json"),
+    ("103", "lock", "lock", [], "ebcae3d", f"{E103}/preregistration-lock.json", None),
+    ("103", "confirmation", "C₃", ["70m", "160m", "410m"], "1a19d0c", f"{E103}/confirm-result.json", f"{E103}/evidence/confirm-2026-10-18/run-confirm-2026-10-18T171602.618772Z.json"),
+    ("104", "frames", "C₄", [], "daebe73", f"{E104}/confirmation-104.json", None),
+    ("104", "gate", "D", ["70m", "160m", "410m"], "093a841", f"{E104}/reproduction.json", f"{E104}/evidence/reproduce-2026-10-19/run-reproduce-2026-10-19T075744.482450Z.json"),
+    ("104", "lock", "lock", [], "d73568f", f"{E104}/preregistration-lock.json", None),
+    ("104", "confirmation", "C₄", ["70m", "160m", "410m"], "ab10ec0", f"{E104}/confirm-result.json", f"{E104}/evidence/confirm-2026-10-19/run-confirm-2026-10-19T083859.076862Z.json"),
+    ("105", "frames", "D₂, C₂", [], "d073751", f"{E105}/frames-105.json", None),
+    ("105", "gate", "D", ["70m", "410m"], "2ef0768", f"{E105}/reproduction.json", f"{E105}/evidence/reproduce-2026-10-20/run-reproduce-2026-10-20T193022.781086Z.json"),
+    ("105", "discovery", "D₂", ["410m"], "1a9a11a", f"{E105}/discovery-105.json", f"{E105}/evidence/discover-2026-10-20/run-discover-2026-10-20T194513.640381Z.json"),
+    ("105", "lock", "lock", [], "d67befe", f"{E105}/preregistration-lock.json", None),
+    ("105", "confirmation", "C₂", ["70m", "160m", "410m"], "24b0b46", f"{E105}/confirm-result.json", f"{E105}/evidence/confirm-2026-10-20/run-confirm-2026-10-20T211030.739673Z.json"),
+]
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", "--no-optional-locks", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+
+
+def models_loaded(record: dict[str, Any]) -> list[str]:
+    """The models a guarded launcher's run record loaded: ``model_loads`` (102-105), or the model ids that 101's
+    launcher records name."""
+    loads = record.get("model_loads")
+    names = [(m[0] if isinstance(m, list) else str(m)) for m in loads] if isinstance(loads, list) else re.findall(r"pythia-[0-9]+m-deduped", json.dumps(record))
+    return sorted({re.search(r"pythia-([0-9]+m)", name).group(1) for name in names})
+
+
+def timeline() -> dict[str, Any]:
+    """F5's events, each with its commit's date; refuses a run record whose models differ from the event's, and events
+    out of commit order."""
+    events = []
+    for exp, kind, label, models, commit, record, run in F5_EVENTS:
+        git("cat-file", "-e", f"{commit}:{record}")
+        event = {"experiment": exp, "kind": kind, "label": label, "models": models, "commit": commit, "record": record,
+                 "date": git("show", "-s", "--format=%cI", commit).strip()}
+        if run is not None:
+            path, run_commit = run if isinstance(run, tuple) else (run, commit)
+            blob = subprocess.run(["git", "--no-optional-locks", "show", f"{run_commit}:{path}"], cwd=ROOT, capture_output=True, check=True).stdout
+            loaded = models_loaded(json.loads(blob))
+            if loaded != sorted(models):
+                raise SystemExit(f"F5 {exp} {kind} {label}: the run record loads {loaded}, the event says {sorted(models)}")
+            event["run_record"] = {"path": path, "commit": run_commit, "blob_sha256": hashlib.sha256(blob).hexdigest()}
+        events.append(event)
+    if [e["date"] for e in events] != sorted(e["date"] for e in events):
+        raise SystemExit("F5: the events are not in commit order")
+    return {"events": events}
 
 
 def show(path: str, commit: str) -> dict[str, Any]:
@@ -109,6 +191,9 @@ def main() -> None:
                      "provenance": [provenance("confirm_104", f"results.p410.score.per_set.{n104[name4]}.rec"),
                                     provenance("confirm_105", f"results.p410.score.per_set.{n105[name5]}.rec")]}
     data["F3"] = f3
+
+    # F5: the protocol and data timeline of 101-105.
+    data["F5"] = timeline()
     OUT.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)}")
 

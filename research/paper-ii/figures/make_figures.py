@@ -17,6 +17,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.lines import Line2D  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 DATA = json.loads((HERE / "figure-data.json").read_text(encoding="utf-8"))
@@ -24,7 +25,7 @@ DATA = json.loads((HERE / "figure-data.json").read_text(encoding="utf-8"))
 BLUE, ORANGE, AQUA, GRAY = "#2a78d6", "#eb6834", "#1baf7a", "#8a8984"
 INK, INK2, GRID = "#0b0b0b", "#52514e", "#e7e6e2"
 plt.rcParams.update({"font.size": 9, "axes.edgecolor": INK2, "axes.labelcolor": INK, "xtick.color": INK2, "ytick.color": INK2,
-                     "text.color": INK, "axes.titlesize": 10, "axes.titleweight": "bold", "svg.fonttype": "none", "pdf.fonttype": 42})
+                     "text.color": INK, "axes.titlesize": 10, "axes.titleweight": "bold", "svg.fonttype": "none", "pdf.fonttype": 42, "svg.hashsalt": "paper-ii"})
 
 
 def tidy(ax) -> None:
@@ -39,8 +40,10 @@ def jitter(n: int, width: float = 0.16) -> list[float]:
 
 
 def save(fig, name: str) -> None:
+    """PNG, SVG and PDF, byte-identical from run to run (no dates; fixed SVG ids)."""
+    metadata = {"png": None, "svg": {"Date": None}, "pdf": {"CreationDate": None}}
     for ext in ("png", "svg", "pdf"):
-        fig.savefig(HERE / f"{name}.{ext}", dpi=200, bbox_inches="tight", facecolor="white")
+        fig.savefig(HERE / f"{name}.{ext}", dpi=200, bbox_inches="tight", facecolor="white", metadata=metadata[ext])
     plt.close(fig)
 
 
@@ -147,9 +150,82 @@ def figure_3() -> None:
     save(fig, "F3-members")
 
 
+def figure_5() -> None:
+    """The protocol and data timeline: what each model ran, and when, relative to the freezes and locks (101-105)."""
+    events = DATA["F5"]["events"]
+    lanes = {"70m": 2.0, "160m": 1.0, "410m": 0.0}
+    colors = {"70m": AQUA, "160m": ORANGE, "410m": BLUE}
+    xs, x, previous = [], 0.0, None
+    for event in events:  # one slot per event in commit order, with a wider gap between experiments
+        if previous is not None:
+            x += 1.0 if event["experiment"] == previous else 1.9
+        xs.append(x)
+        previous = event["experiment"]
+    fig, ax = plt.subplots(figsize=(7.6, 2.95))
+    for exp in dict.fromkeys(e["experiment"] for e in events):
+        index = [i for i, e in enumerate(events) if e["experiment"] == exp]
+        lo, hi = xs[index[0]] - 0.6, xs[index[-1]] + 0.6
+        days = sorted(int(events[i]["date"][8:10]) for i in index)  # the commits' own dates, all in October 2026
+        ax.axvspan(lo, hi, color="#f4f3ef", zorder=0)
+        ax.text((lo + hi) / 2, 4.02, exp, ha="center", va="bottom", fontsize=9, fontweight="bold", color=INK)
+        ax.text((lo + hi) / 2, 3.98, f"{days[0]} Oct" if days[0] == days[-1] else f"{days[0]}–{days[-1]} Oct", ha="center", va="top",
+                fontsize=7, color=INK2)
+    for xi, event in zip(xs, events):
+        kind = event["kind"]
+        if kind in ("lock", "procedure"):
+            ax.plot([xi, xi], [-0.35, 2.95], color=INK2 if kind == "lock" else GRAY, linewidth=0.8,
+                    linestyle=(0, (2, 2)) if kind == "lock" else (0, (1, 1.5)), zorder=1)
+        if kind == "frames":
+            ax.scatter([xi], [3.0], marker="v", s=46, color=INK2, zorder=4)
+            ax.text(xi, 3.18, event["label"], ha="center", va="bottom", fontsize=7, color=INK)
+        elif kind == "procedure":
+            ax.scatter([xi], [3.0], marker="D", s=34, color=INK, zorder=4)
+            ax.text(xi, 3.18, event["label"], ha="center", va="bottom", fontsize=7, color=INK, fontweight="bold")
+        elif kind == "lock":
+            ax.scatter([xi], [3.0], marker="s", s=34, color=INK, zorder=4)
+        for model in event["models"]:
+            y, color = lanes[model], colors[model]
+            if kind == "contract":
+                ax.scatter([xi], [y], marker="x", s=26, color=GRAY, linewidth=1.2, zorder=4)
+            elif kind == "gate":
+                ax.scatter([xi], [y], marker="o", s=40, facecolor="white", edgecolor=GRAY, linewidth=1.3, zorder=4)
+                ax.text(xi, y - 0.2, event["label"], ha="center", va="top", fontsize=6.5, color=INK2)
+            elif kind == "discovery":
+                ax.scatter([xi], [y], marker="o", s=58, color=color, edgecolor=INK, linewidth=0.7, zorder=4)
+                ax.text(xi, y - 0.2, event["label"], ha="center", va="top", fontsize=6.5, color=INK, fontweight="bold")
+            elif kind == "stage1":
+                ax.scatter([xi], [y], marker="*", s=110, facecolor="white", edgecolor=color, linewidth=1.2, zorder=4)  # its set is the next star's
+            elif kind == "confirmation":
+                ax.scatter([xi], [y], marker="*", s=150, color=color, edgecolor=INK, linewidth=0.6, zorder=4)
+                ax.text(xi, y - 0.22, event["label"], ha="center", va="top", fontsize=6.5, color=INK, fontweight="bold")
+    ax.set_yticks([3.0, 2.0, 1.0, 0.0], ["frames, procedure\nand locks", "70M", "160M", "410M"])
+    ax.set_ylim(-0.55, 4.3)
+    ax.set_xlim(xs[0] - 0.9, xs[-1] + 0.9)
+    ax.set_xticks([])
+    ax.spines[["top", "right", "bottom"]].set_visible(False)
+    ax.tick_params(axis="y", length=0)
+    handles = [
+        Line2D([], [], marker="v", linestyle="none", color=INK2, markersize=6, label="frames frozen"),
+        Line2D([], [], marker="D", linestyle="none", color=INK, markersize=5, label="procedure committed (retrodiction record)"),
+        Line2D([], [], marker="s", linestyle="none", color=INK, markersize=5, label="preregistration lock"),
+        Line2D([], [], marker="x", linestyle="none", color=GRAY, markersize=5, markeredgewidth=1.2, label="neutral prompts only"),
+        Line2D([], [], marker="o", linestyle="none", markerfacecolor="white", markeredgecolor=GRAY, markersize=6,
+               label="spent data (calibration, retrodiction, reproduction)"),
+        Line2D([], [], marker="o", linestyle="none", color=GRAY, markeredgecolor=INK, markersize=7, label="discovery on frames the model had never run"),
+        Line2D([], [], marker="*", linestyle="none", markerfacecolor="white", markeredgecolor=GRAY, markersize=9,
+               label="confirmation stage 1 (reference runs, prediction table)"),
+        Line2D([], [], marker="*", linestyle="none", color=GRAY, markeredgecolor=INK, markersize=10, label="confirmation, once, on frames no model had run"),
+    ]
+    ax.legend(handles=handles, frameon=False, fontsize=7, loc="upper center", bbox_to_anchor=(0.5, -0.02), ncol=3, columnspacing=1.0,
+              handletextpad=0.4)
+    ax.set_title("What each model had run, and when, in Experiments 101–105", pad=16)
+    save(fig, "F5-protocol-timeline")
+
+
 if __name__ == "__main__":
     figure_1()
     figure_2()
     figure_3()
     figure_4()
+    figure_5()
     print("wrote", sorted(p.name for p in HERE.glob("F*.png")))

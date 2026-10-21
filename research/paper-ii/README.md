@@ -8,11 +8,21 @@ submission build are unchanged.
 - `draft-v1-2026-10-21.md`: v0 plus Table 1 (every preregistered label of 101–105) and Figures 1–4.
 - `draft-v2-2026-10-21.md`: v1 plus Table 2 (the frame sets), MD-1's and MD-2's rules as pseudo-code, and who set the
   rules on which data (§2).
-- `literature-review/`: the protocol of the targeted literature search, committed before any search result was read.
+- `draft-v3-2026-10-21.md`: v2 plus the protocol and data timeline (Figure 2), 101 and 102's 70M battery as background
+  (§4), 101's and 102's statistics, the related work from the targeted literature search (§11), the review exceptions
+  the records show (§3, Appendix B), and the statement on AI tools from the audit's proposal, with the parts that wait
+  for the author's answers marked pending.
+- `literature-review/`: the targeted literature search for this paper: its protocol (committed before any search
+  result was read), the review, and the read-only AI verification pass with its corrections.
+- `ai-use-audit-2026-10-21.md`: the read-only audit of the statement on AI tools against the records, with the
+  questions only the author can answer (§9); `ai-use-audit-review-2026-10-21.md`: its AI review and re-check by
+  separate agents of the same session, verbatim.
 - `figures/`: the figures, drawn only from committed records (`figure_data.py` extracts each value with its source;
   `make_figures.py` draws them; `README.md` lists the provenance).
-- `reviews.md`: the independent AI reviews of the drafts, verbatim.
+- `checks/check_paper_ii.py`: the project's trace checker applied to the drafts (quotes, traces, commits, labels).
+- `reviews.md`: the AI reviews of the drafts, by separate agents, verbatim.
 
 Status: a draft. No human expert has reviewed the work, and no claim is registered by it (C004 remains a draft awaiting
-the author's decisions; C002 and C003 are unchanged). The statement on AI tools is a draft to be audited against the
-record and the author's answers before any submission, as the first paper's was.
+the author's decisions; C002 and C003 are unchanged). The statement on AI tools cannot be finished until the author
+answers the audit's questions, and must not be frozen before then. Every review here is an AI review, not human
+validation.
