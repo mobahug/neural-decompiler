@@ -415,3 +415,271 @@ All scratch files are in `/private/tmp/claude-501/-Users-gaborhorvath-ulenius-my
 | N6 | Fixed in the user's question and design §2 (637's provenance; 671's `p_c` 5). |
 | N7 | Fixed: the `CONTENT_MARGIN` comment; the unused `PARTS` and `atp` import removed; the design's count of 19. |
 | N8 | Fixed: `DESIGN` names revision 4 in the commit that lands before `reproduce`. |
+
+## Final check before `freeze`, `reproduce` and `explore` (design revision 4 `8ccad6d`, code `63a087b`), 2026-10-22: GO, 0 BLOCKERs, 0 SHOULDs, 6 NOTEs (verbatim)
+
+A separate agent, read-only for the repository; it ran no Pythia model and no phase but `validate`, on production-shaped
+fake worlds and on real TransformerBridges around random GPT-NeoX models. Its report follows unchanged.
+
+# Experiment 106: final AI check before `freeze`, `reproduce` and `explore` (design revision 4 `8ccad6d`, code `63a087b`, uncommitted check records)
+
+*This is an AI review (Claude), not human validation. I did not write to the repository. I loaded no Pythia model and ran no runner phase except `run.py validate`. `git status --ignored` and the sha256 of the four uncommitted records were the same before and after my checks, and `outputs/experiment-106/` is still empty. Repository: /Users/gaborhorvath-ulenius/myprojects/neural-decompiler. File references below are relative to it, with line numbers at `63a087b`, design revision 4, and the uncommitted records.*
+
+**Verdict:** GO for `freeze` → `reproduce` → `explore` now. 0 BLOCKERs, 0 SHOULDs, 6 NOTEs.
+
+The one precondition is not a fix: commit `linguistic-check.json` and the three evidence files first, because the freeze refuses an uncommitted check (run.py:986). The order after that:
+- run `freeze`, then commit `frames-106.json`;
+- run `reproduce`, then commit `reproduction.json`;
+- run `explore`.
+
+No code change is needed. If any optional NOTE fix touches `run.py` or `src/`, it must land before `reproduce`, because `explore` refuses scientific changes made after the reproduction's commit (run.py:1247). Check free disk first (NOTE 1): it is 0.76 GB above the launcher's floor.
+
+What I verified:
+- **Earlier findings.** Every finding of the two latest review rounds and of the record re-check is implemented as its disposition states. Two of them have small residues, given as NOTEs 2–3.
+- **No crash path found.** Nothing in the c425dc7→63a087b diff that I traced or ran could crash `freeze`, `reproduce` or `explore` after a ledger.
+- **G0.** The lock's new G0 reproduces exactly what `explore_model` records:
+  - `void` as `frame|tag` entries, `t_void`, `d1_plain_equal_103`, `identity_max` and the round-2 heads, in order;
+  - checked on production-shaped fakes and on real bridges;
+  - 7 of 7 tamperings were refused, and a reordered `void` list was accepted, as intended.
+- **The records.** They are accurate and faithful to the transcripts.
+
+## Status of the latest findings
+
+| finding | status | evidence | remaining |
+|---|---|---|---|
+| Design S8 (qualifier wording; report heading) | RESOLVED | `CHECKED` run.py:525–526. The heading comes from `lock['checked']`, and the table has a "C₆'s check" column (1755–1759), so the closing line at 1706 is now true. Design §2 l.108–110. Tests 411–412 (user's check), 466 (a spare), 587–596 (waiver). | none |
+| Design S9 (E₆'s and the gate's new sentences) | RESOLVED | Design §2 l.52–55, 94–97, 105 (`e6_view`) and §9 l.388–390; addendum l.56–59; report's E₆ heading run.py:1776. `validate_user_check` ignores `e6_view` (894–925). | Showing the user E₆'s sentences is a step for the morning. |
+| Design S10 (keeping the user's check blind) | RESOLVED (one part procedural) | Design §2 l.94–105 and §7 l.324–325. The runner requires `exploration_results_shown` as a boolean (905–906) and a verbatim `answer` (913–914), and checks each decision's text (922–923). Test 598–610. | "A flag cites a rule" is not checked by the runner, which only requires a non-empty reason (920–921). NOTE 3. |
+| Design S11 (*mixed*) | RESOLVED | position_test.py:384–389; design §6 l.280–282, §8 l.344–355; test_position_test.py:209 | none |
+| Design NE (the *value* relay's reading) | RESOLVED | position_test.py:394–404. It is called with T's mean attention to `p_m`, then `p_c` (run.py:507). Design §6 l.283–285, §8 l.356–359; tests test_position_test.py:217–221. I also recomputed the difference by hand on the scratch worlds: equal to 1e-12, with the right sign. | none |
+| N10 | RESOLVED | Design §5.5 l.229–231; §9 l.381–383 | none |
+| N11 | RESOLVED | position_test.py:36 and 382–385, applied to T and to each head (run.py:504–505); design §5.5 l.232–233, §6 l.282; test_position_test.py:210 | none |
+| N12 | RESOLVED | Design §8 l.364–365 | none |
+| N13 | RESOLVED | Design §2 l.95–96; addendum l.46–47 | The morning's question is not yet written. |
+| N14 | RESOLVED | `answer` required (run.py:913–914); integrity review before the commit (design §2 l.101); the record re-check is in the evidence file, verbatim (l.155–352) | none |
+| N15 | RESOLVED | run.py:1173; design §7 l.317–320. The code's plans give 72, 84 and 84 runs. Ran on bridges of 6×8, 12×12 and 24×16. | none |
+| N16 | RESOLVED (one docstring left) | (a) §2 l.60–63; (b) header l.3–8; (c) §6 l.272; (d) §3 l.146–147; (e) position_test.py:34; (f) §2 l.57–58 | The docstring at position_test.py:328 keeps the old wording (NOTE 5). |
+| N17 | RESOLVED | Design in `8ccad6d`, code in `63a087b`, whose `DESIGN` is revision 4 / `8ccad6d` (run.py:81). The design is unchanged since `8ccad6d`, and both commits precede `reproduce`. | none |
+| Impl S-1 | RESOLVED | As for S8; each head's qualifier is rendered (run.py:1764). | none |
+| Impl NOTE 1 (the lock re-derives the gating fields) | RESOLVED (residue) | `rederive_exploration` run.py:1489–1519; `select_round2` 273–283; `d1_matches` 1716–1718. An incident keeps its progress: 1269, 1277, 1329–1331, 1341–1342, 1411–1413. Scratch scenarios A–D (see Verification). | A killed process loses `t_void` (NOTE 2). |
+| Impl NOTE 2 (void runs compared by tag set) | RESOLVED | run.py:368, 1507–1508, 1512, 1688–1692 | none |
+| Impl NOTE 3 (`own_executed` and the spares) | RESOLVED | run.py:1398–1400 | none |
+| Impl NOTE 4 (tests; committing the check record) | RESOLVED (commit pending) | Tests 466 and 587–641; all 38 tests of 106 pass. | The four records are still uncommitted; this is the precondition above. |
+| Impl NOTE 5 (`user-check.json`'s schema) | RESOLVED | Design §2 l.101–105; run.py:894–925 | NOTE 3 |
+| Impl NOTE 6 (spares 637 and 671) | RESOLVED in the design | §2 l.57–58 and 95–96; addendum l.46–47 | The morning's question is not yet written. |
+| Impl NOTE 7 (stale text) | RESOLVED | position_test.py:34; `PARTS` removed; no `atp` left in run.py (a static scan finds no undefined names); design §2 l.61 | Two new stale docstrings (NOTE 5). |
+| Impl NOTE 8 (`DESIGN`) | RESOLVED | run.py:81 | none |
+| Record re-check 1 (`deviation`) | RESOLVED | linguistic-check.json l.6 | It does not mention the waiver option (NOTE 6). |
+| Record re-check 2 (row 628's reason) | RESOLVED | JSON l.173–178. The quoted text equals, byte for byte, the first three sentences of agent C's reason in block C.2, and C.2 equals the transcript. The caveat is paraphrased accurately, and `method` (l.8) says so. | Agent C's secondary rule-5 reason is left out. It rests on the same slang sense, so this is harmless. |
+| Record re-check 3 (what stays AI-only; the qualifier) | RESOLVED | Addendum l.56–59; run.py:525; integrity-review disposition l.360 | none |
+| Record re-check 4 (spare 637) | RESOLVED | Addendum l.46–47; design §2 l.95–96 | none |
+| Record re-check 5 (a–g) | RESOLVED | Reports file: l.8–10 (a, b, e), l.15 (c), l.18 (d, 20:29:12), l.19 (f); addendum l.21–24 (g) | none |
+| Record re-check 6 (report heading; 19 rows) | RESOLVED | run.py:1755; design §2 l.60–63 | none |
+
+## New findings
+
+### BLOCKER
+None.
+
+### SHOULD
+None.
+
+### NOTE
+
+**1. The disk margin is thin, so the launcher may refuse `reproduce` or `explore`. This is operational; check it first.**
+- **Evidence.**
+  - The repository volume has 10.76 GB free (`shutil.disk_usage`; I had already removed my own 0.83 GB of scratch models). The launcher refuses a model phase below 10 × 1000³ bytes (launch_106.py:53, 189).
+  - Swap is 2.57 of 3.07 GB used. macOS adds swap files on the same volume, so one more swap file during `reproduce` could leave less than 10 GB at `explore`'s preflight.
+  - Available memory is now 3.21 GiB against the 2.25 GiB floor.
+  - The session's scratch folder holds 3.4 GB on the same volume: `review-supplement` 2.3 GB, and `supcheck`, `supcheck2` and `supcheck3` at 0.24 GB each.
+- **Effect.** A refusal comes before the sentinel and spends nothing (launch_106.py:259). It would, however, stop the night's run.
+- **Fix.** Free a few GB before `reproduce`, for example temporary copies in the session's scratch folder, if they are disposable. Run `df` again before `explore`.
+
+**2. Design §7's "an incident keeps what its model got to" holds only for errors the process catches.**
+- **Evidence.**
+  - `progress` lives in memory (run.py:1269, 1329–1331, 1341–1342) and reaches the record only through the `except` branch (1277).
+  - After a killed process (SIGKILL, an out-of-memory kill or power loss), `_recover` writes the model as "interrupted" (1070). `_write_model_record` then gives it `t_void: []` and `d1_plain_equal_103: {}` (1411–1413), so `exploration_stops` finds nothing.
+  - Scratch scenario E shows this: a T void in p160's round 1, then a kill before the incident's state write. The recovered record has `t_void []`, and the lock exits 0.
+  - There is also a narrower case. `run_arms` returns its `void` list only at its end (353–372). If a later arm in the same frame raises, that frame's T void entries never reach `progress`.
+- **Bounded.**
+  - The killed model saved no measurements (they are written at 1365–1366), so its prediction is NONE.
+  - If the failure recurs, `confirm`'s identity check voids T's split arms again (`SPLIT_NOT_EVALUABLE`).
+  - The authorization requires the assistant to stop and report on any incident.
+  - T identity failures are unlikely: the observed maxima are about 1e-6, against tolerances of 1e-3 to 0.047.
+- **Fix (optional).** Either change the code (before `reproduce`): write `progress` into the state after each frame, and keep it in `_recover`. Or treat it as procedure: after any recovered (killed) `explore`, T's identity status is unknown, so stop for review before the lock.
+
+**3. What the morning's `user-check.json` must contain, and what the runner leaves to the integrity review.**
+
+The runner requires (run.py:894–947):
+
+| field | requirement |
+|---|---|
+| `experiment` | `"106"` |
+| `kind` | exactly `"user check of C6"`, with an ASCII 6; "C₆" is refused |
+| `checker`, `date`, `instructions` | non-empty; `instructions` is the question, verbatim |
+| `exploration_results_shown` | a JSON boolean; the string "false" is refused |
+
+Then one of two forms:
+- **A waiver:** `waiver: {"text": "<the user's words, verbatim>"}` and no decisions.
+- **A check:** a non-empty `answer` (the user's words, verbatim), with `decisions`:
+  - the keys are row numbers as strings;
+  - all 36 frozen rows must be covered, and only frozen rows or spares may appear;
+  - each entry has `decision` keep or flag, and a non-empty `reason` for a flag;
+  - each entry's `text` must equal the runner's template, with `{cue}` left in, for example `"Pernilla and Rolf rented {cue} comfortable"`. A rendered sentence is refused.
+
+How the spares are used and what else is accepted:
+- `final_c6` fills each flagged row from the spares in frozen order: 729, then 637, 665, and so on. Every spare it reaches must have a decision, and a flagged spare is skipped.
+- `e6_view` is ignored.
+- A `content_sha256`, if present, must verify.
+- The file must be committed and unchanged.
+
+What the runner does not check:
+- **That a flag cites a rule.** S10's rule is not checked, so the AI integrity review must check it.
+- **Malformed shapes.** They raise a Python error instead of a refusal:
+  - a `waiver` given as a string (910);
+  - a non-numeric key (915);
+  - a decision that is not an object (920).
+  
+  Nothing is written before `final_c6`, so this is harmless.
+
+`explore`'s last log line prints E₆'s labels (1294–1295). Keep them from the user until the check is recorded (design §2 l.94).
+
+Fix: none required. Optionally add `isinstance` checks.
+
+**4. The freeze records the check record's sha256, but no later phase compares it. This predates the diff.**
+- **Evidence.**
+  - `frames-106.json` gets `check_sha256` (run.py:1017).
+  - The lock hashes the current file (1470), and `confirm` compares against the lock (1557–1559).
+  - Nothing compares the two, so an edit of `linguistic-check.json` between the freeze and the lock would pass. Only git history would show it.
+- **Fix (optional hardening).** Compare the frames payload's `check_sha256` in `require_frozen`, before `reproduce` or in a later revision. Otherwise, never touch the record after its commit.
+
+**5. Two stale docstrings; neither changes behavior.**
+- position_test.py:328 still says "T meets `md2.carries`' rec criterion (any CARRIES label)", the wording N16(c) removed from the design. The code at 346 uses any CARRIES label.
+- The gate's docstring (run.py:1160–1164) mentions `R_m(0)` but not `R_c(1)` and `R_m(1)`; only the comment at 1173 does.
+- **Fix.** Leave both for a later revision. Editing `src/` or `run.py` after `reproduce` blocks `explore`.
+
+**6. Two wording points in the records (optional, before their commit).**
+- **(a) The question's wording.** The addendum (l.48–49) quotes the question as "judging the sentences only, without consulting the exploration's results". Design §2 (l.99–100) says "judge the sentences only, …". Use the design's words in the morning's question, which is recorded verbatim.
+- **(b) The waiver.** `deviation` (JSON l.6) says "The user's own check of the frozen C₆ comes before the lock", but the design also allows an explicit waiver.
+- The JSON's sha256 is bound at the freeze, so edit it before the freeze or not at all.
+
+## Verification results
+
+**How I ran.**
+- An audit hook refused any write inside the repository.
+- I imported `run.py` as a library and used `HF_HUB_OFFLINE=1`, `PYTHONDONTWRITEBYTECODE=1`, `-B` and `pytest -p no:cacheprovider`.
+- The only refusals were false positives: `filelock`'s import-time probe and an `rmtree` by directory descriptor, both resolved against the working directory, as recorded in 025's lock evidence.
+- `git status --ignored` and the records' sha256 were identical before and after.
+
+**Tests.**
+- The 106 tests: 38 of 38 pass (54 s), including the new schema, waiver, round-2 identity and distance-1 archive tests.
+- Tier A: 682 pass.
+
+**`validate`.** Exit 0. Its summary line:
+- pins and 103's records verified;
+- read sets T70 {L03.H04}, T160 {L03.H01, L07.H07, L11.H00}, T410 {L07.H02, L07.H10, L17.H04};
+- tolerances 0.001, 0.030435 and 0.047492;
+- 65 of 130 candidates eligible, all 65 fresh; G7 covers 48,605 executed sequences;
+- the check (NOT committed): 44 flags; 49 rows kept, eligible and fresh, 37 of them without a note;
+- E₆ 19 frames, none rejected;
+- 696 is ineligible on the prefix rule (" arch").
+
+**The freeze, replicated in memory** (63a087b's code and the uncommitted record, sha256 `2d89e403…9379`):
+- **C₆:** 630, 657, 662, 663, 664, 670, 675, 679, 683, 684, 686, 687, 688, 691, 695, 697, 701, 703, 704, 707, 708, 709, 711, 712, 713, 716, 717, 718, 719, 721, 722, 723, 724, 726, 727, 728.
+  - All 36 are kept without a note.
+  - `p_c` is 7 in 27 rows and 6 in 9.
+- **Spares, in frozen order:**
+  - 729 (clean);
+  - then 637, 665, 671, 681, 685, 689, 692, 694, 698, 720, 725, 730, each with a note.
+  - 637 was judged under agent A's rules only.
+  - 671 has `p_c` 5; every other spare has 7.
+- **Flagged among the eligible rows:** 628, 631, 634, 635, 650, 651, 668, 678, 680, 682, 690, 702, 706, 710, 714, 715.
+- **E₆:** 101, 105, 110, 114, 115, 122, 140, 141, 160, 166, 168, 171, 172, 174, 176, 180, 181, 184, 185.
+  - `p_c` is 4 in 2 frames, 5 in 10, 6 in 6 and 7 in 1.
+- **The gate:**
+  - C₃ 120 ("Hector and Inez pruned {cue} mature") and 130 ("Tyler and Uma cooked {cue} terrible");
+  - D: "Lena and Omar displayed {cue} very small" and "Ravi and Elena sorted {cue} very plain", with `p_c` 5, `p_m` 6 and `p_t` 7.
+- **Checks:**
+  - `check_frames` passes.
+  - The JSON round trip gives identical frames and classes for E₆, C₆, the spares and the gate.
+  - None of the 392 sequences of C₆ and the spares, the 76 of E₆, or the 8 of the gate's D frames is executed or guarded.
+  - E₆'s 38 one/two `d1` prompts are executed and guarded as "103 C3"; only `explore` lifts them.
+
+**Run counts from the code's plans** (they match design §7):
+
+| model | `reproduce` | `explore` round 1 | `confirm` |
+|---|---|---|---|
+| 70M | 72 | 42 per frame (798) | 22 per frame (792) |
+| 160M | 84 | 84 per frame (1,596) | 40 per frame (1,440) |
+| 410M | 84 | 132 per frame (2,508) | 40 per frame (1,440) |
+
+The gate's capture sites (`profile=True`) hold the inputs that `R_c(1)`, `R_m(1)` and `R_m(0)` need in every model.
+
+**Production-shaped fake worlds** (TinyPlural fakes with 6×8, 12×12 and 24×16 layers×heads, production T sets; the test world otherwise):
+- **A. Every phase exits 0.**
+  - `reproduce`: 72, 84 and 84 runs; `RC-L01` and `RM-L01` saved on every gate D frame; the bitwise checks hold.
+  - `explore`: 4 round-2 heads per model.
+  - The lock's G0 passes; the report heading carries the user's check.
+- **B. Second-round-only identity failures.** 18 to 24 void runs per model, recorded as `frame|tag` with an empty `t_void`. `explore` exits 0, and the lock's G0 re-derives them.
+- **C. Tampered exploration records** (re-signed). The lock refused all seven:
+  - round-2 heads reversed, or one dropped;
+  - a void entry dropped, or duplicated;
+  - void entries given as bare tags;
+  - a `d1` key dropped;
+  - `identity_max` changed.
+  
+  A reordered `void` list was accepted, as intended.
+- **D. A T void in round 1, then an incident before round 2.** The incident keeps 24 `t_void` entries, and the lock refuses.
+- **E. A simulated kill.** See NOTE 2.
+- **F. The user check's schema.** The cases in NOTE 3 behave as described.
+
+On these worlds:
+- `select_round2` equals c425dc7's inline selection for caps 0, 1, 2, 4 and 32.
+- `is_t_arm` classifies correctly every form tried: T and per-head tags, X tags and profile tags, with and without a `frame|` prefix.
+
+**Real TransformerBridges around random GPT-NeoX models.**
+- The models: no Pythia weights; 6×8 (d_model 256), 12×12 (384) and 24×16 (512); rotary 25 %, parallel residual, eager attention, nonzero biases; production T sets.
+- All seven phases exit 0.
+- `reproduce`: 72, 84 and 84 runs.
+  - Identity maxima 2.0e-6, 3.3e-6 and 5.3e-6; the all-sources gap is at most 2.8e-7 nat.
+  - `RM-L00` and `T-prefixV` are bitwise on every D frame.
+  - The C₃ gate frames equal 103's own measure on the same bridge.
+  - `RC-L01` and `RM-L01` ran and moved the contrasts by 0.08–0.70 nat.
+- `explore`: every `d1` comparison is True, nothing is void, and the identity maximum is at most 6.6e-6.
+- The lock's G0, `confirm` and `report` all pass.
+- Random weights left every frame weak, so the scoring branches with non-weak frames ran only on the fake worlds.
+
+**The records.**
+- **The reports file.** All 12 fenced blocks are byte-identical to the agents' transcripts. The header's agent ids, session and times match the transcripts' first and last records:
+  - A: 19:44:54 to 19:59:33, and the follow-up 20:24:30 to 20:24:57;
+  - B: 20:05:42 to 20:29:12;
+  - C: 20:54:01 to 20:56:24.
+- **The record's rows.** All 130 rows match the governing reports on decision, reason and note; 628 carries agent C's flag. There are 44 flags and 22 notes.
+- **The latest reviews.** The three latest hand-backs are reproduced verbatim in their documents: the design re-check, the implementation re-check and the record re-check.
+- **The addendum.** Its new paragraphs agree with design revision 4 §2: the same schema, the same rows shown, and the same qualifier strings as run.py:525–526. They do not overclaim; the only point is NOTE 6(a).
+
+**Scratch files** (all in /private/tmp/claude-501/-Users-gaborhorvath-ulenius-myprojects-neural-decompiler/1e9b7b17-f314-4497-8f93-aab17cd53f53/scratchpad/final106/):
+- the guard: guard.py, guardplugin.py;
+- `validate`: run_validate.py with validate.log;
+- the freeze replica: freeze_dry.py with freeze_dry.log and freeze_dry.json;
+- the run counts: counts.py;
+- the fake worlds: scenarios.py with scenarios.log;
+- the bridges: bridge_world.py with bridge_world.log;
+- the equivalence checks: equivalence.py;
+- the records: records_check.py and verbatim_reviews.py;
+- the static scan: undefined_names.py;
+- the before-and-after state: git_status_before.txt, git_status_after.txt and sha_before.txt;
+- the worlds/ folder.
+
+I deleted my random-weight model folders to recover disk space.
+
+## Disposition
+
+| note | disposition |
+|---|---|
+| 1 | Done: the session's disposable scratch copies (2.9 GB, from paper II's supplement review) were removed; 14.0 GB free before the freeze. Disk and memory are checked again by the launcher before each model phase. |
+| 2 | Adopted as procedure, no code change: after any `explore` that is recovered from a killed process, T's identity status is unknown for the interrupted model, and 106 stops for review before the lock. |
+| 3 | Noted for the morning: the user check's record will be built to the schema (ASCII "C6", a JSON boolean, the templates with `{cue}`), and its AI integrity review will check that every flag cites a rule; E₆'s labels are kept from the user until the check is recorded. |
+| 4 | Adopted as procedure: the linguistic-check record is never edited after its commit; its sha256 is in `frames-106.json`. |
+| 5 | Left for a later revision (docstrings only; editing `src/` or `run.py` after `reproduce` would block `explore`). |
+| 6 | (a) The morning's question will use the design's words. (b) Fixed before the record's commit: the `deviation` field now names the waiver option. |

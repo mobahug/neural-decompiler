@@ -1,0 +1,974 @@
+{
+ "experiment": "106",
+ "kind": "linguistic check",
+ "checker": "independent AI agents (Claude subagents of the session), not a human: agent A for rows 601–654 and C₃'s gradability, agent B for rows 655–730, agent C for rows 628 and 630 again (agent A's two rows that the freeze would have taken)",
+ "date": "2026-10-21",
+ "deviation": "The linguistic check used for the freeze is an AI check, not the user's check that the authorization names; the user asked the assistant to work through the night (\"work all night i go to sleep\"). The user's own check of the frozen C₆, or the user's explicit waiver, comes before the lock (design revision 4, §2; user-check.json). See evidence/linguistic-check-deviation-2026-10-21.md.",
+ "instructions": "Each agent's prompt and every follow-up message are reproduced verbatim in evidence/linguistic-check-ai-reports-2026-10-21.md, with each report, and its header states what each agent was given. Agent A: rules 1–5 of its prompt (the reciprocal rule as 'animate objects come readily'; no explicit rule on resultative or depictive readings; it applied the user's strict reciprocal rule on its own). Agent B: the strict reciprocal rule and resultative and colour readings, and in round 3 the explicit rule that flags a resultative or depictive reading that 'very' makes more natural, under which it re-checked 655–707. Agent C: the strict reciprocal rule and the explicit 'very' rule, for rows 628 and 630.",
+ "method": "The assistant transcribed each row's verdict from the agents' report tables; a later report of a row replaces an earlier one (agent C's verdict on 628 replaces agent A's keep). 'keep borderline' becomes decision keep with a 'borderline: …' note, which orders the row after the rows kept without a note. Comments the agents wrote beside plain keeps (agent A's precedent references such as '(verb kept in 103, rows 143, 160)', agent B's note on 699 about measure nouns) are not carried: a non-empty note would demote a clean keep. For C₃'s gradability, agent A gave one shared reason for four participles (152, 154, 155, 159: 'participles that do not take degrees'); the record repeats it per adjective in the singular. The agents answered that they consulted no model output and no per-frame result; their sessions auto-loaded the project's memory index (aggregate results of 005–105, nothing about 106). Row 628's reason quotes agent C's report (block C.2, which has no table) and states its caveat.",
+ "reports": "experiments/106-position-test/evidence/linguistic-check-ai-reports-2026-10-21.md",
+ "decisions": {
+  "601": {
+   "text": "Ivo and Petra wrapped {cue} fragile",
+   "decision": "flag",
+   "reason": "Reciprocal-capable 'wrapped one another' (in blankets, in a hug); animate objects come readily.",
+   "note": ""
+  },
+  "602": {
+   "text": "Mira and Bram lifted {cue} heavy",
+   "decision": "flag",
+   "reason": "Reciprocal-capable 'lifted one another (up)'; animate objects come readily.",
+   "note": ""
+  },
+  "603": {
+   "text": "Ilse and Cyril framed {cue} bright",
+   "decision": "flag",
+   "reason": "Reciprocal-capable 'framed one another' (incriminated); 'bright' also describes people.",
+   "note": ""
+  },
+  "604": {
+   "text": "Hanne and Gustav stitched {cue} thick",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: 'stitched one another up' (sutured; British 'framed'); needs the particle."
+  },
+  "605": {
+   "text": "Ines and Juno dusted {cue} shiny",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: 'dusted one another off' extends the reflexive idiom; otherwise natural."
+  },
+  "606": {
+   "text": "Ignaz and Kaja installed {cue} narrow",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "607": {
+   "text": "Lotte and Konrad sorted {cue} tiny",
+   "decision": "flag",
+   "reason": "'very tiny' doubtful (tiny is near-extreme); also arguable 'sorted one another out'.",
+   "note": ""
+  },
+  "608": {
+   "text": "Maren and Lorenz bought {cue} cheap",
+   "decision": "flag",
+   "reason": "Adverb reading 'bought one cheap' (= at a low price), like 102's 'drew one quick'.",
+   "note": ""
+  },
+  "609": {
+   "text": "Milo and Oda built {cue} sturdy",
+   "decision": "flag",
+   "reason": "Idiomatic reciprocal 'built one another up', comparable to 104's 'filled one another in'.",
+   "note": ""
+  },
+  "610": {
+   "text": "Nils and Pia gathered {cue} smooth",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: 'gathered one ...' slightly odd: gathering implies several items."
+  },
+  "611": {
+   "text": "Oskar and Pavel hauled {cue} massive",
+   "decision": "flag",
+   "reason": "'very massive' unnatural (massive = huge, extreme); also 'hauled one another up'.",
+   "note": ""
+  },
+  "612": {
+   "text": "Saga and Tove traded {cue} rare",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "613": {
+   "text": "Rasmus and Sven washed {cue} soft",
+   "decision": "flag",
+   "reason": "Reciprocal-capable 'washed one another', as 103's 109 'scrubbed'.",
+   "note": ""
+  },
+  "614": {
+   "text": "Zora and Anton dyed {cue} pale",
+   "decision": "flag",
+   "reason": "Resultative colour reading 'dyed one pale blue': next word likely a colour.",
+   "note": ""
+  },
+  "615": {
+   "text": "Berit and Casper shelved {cue} thin",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "616": {
+   "text": "Dagny and Emil picked {cue} ripe",
+   "decision": "flag",
+   "reason": "'picked one another' (chose as partners); depictive 'picked one ripe', like 102's 'picked one early'.",
+   "note": ""
+  },
+  "617": {
+   "text": "Kasper and Linnea honed {cue} sharp",
+   "decision": "flag",
+   "reason": "Comparable to 104's 'sharpened' (209): figurative 'honed one another'; resultative 'honed ... sharp'.",
+   "note": ""
+  },
+  "618": {
+   "text": "Magnus and Olaf mounted {cue} tall",
+   "decision": "flag",
+   "reason": "'mounted' readily takes horses (animate); 'mounted one another' (animals) natural.",
+   "note": ""
+  },
+  "619": {
+   "text": "Pernille and Rune arranged {cue} delicate",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "620": {
+   "text": "Sigrid and Torben displayed {cue} vivid",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "621": {
+   "text": "Ulla and Valter sewed {cue} warm",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "622": {
+   "text": "Wenche and Arvid cut {cue} fresh",
+   "decision": "flag",
+   "reason": "Reciprocal-capable 'cut one another (off)', as 103's 158 'sliced'; 'Wenche' reads like 'wench'.",
+   "note": ""
+  },
+  "623": {
+   "text": "Bodil and Carsten scraped {cue} sticky",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "624": {
+   "text": "Ditte and Einar waxed {cue} sleek",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: Arguable spa sense 'waxed one another'; 'sleek' often describes animals or hair."
+  },
+  "625": {
+   "text": "Freja and Gorm frosted {cue} dense",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "626": {
+   "text": "Hedda and Ivar tightened {cue} loose",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "627": {
+   "text": "Jette and Knud laced {cue} tight",
+   "decision": "flag",
+   "reason": "Adverb/resultative reading 'laced one tight' (= laced it tightly); no noun needed.",
+   "note": ""
+  },
+  "628": {
+   "text": "Lene and Mogens glazed {cue} shallow",
+   "decision": "flag",
+   "reason": "agent C (block C.2), verbatim: \"Rule 4, applied because I am in doubt. Besides its pottery and food senses, \"glaze\" is current informal slang meaning \"to hype up or flatter someone too much\". In that sense it takes a person as its object, so \"they glazed one another\" is natural informal English.\" Agent C adds that the flag rests only on this slang sense, and that on the standard senses the row would be keep.",
+   "note": ""
+  },
+  "629": {
+   "text": "Nanna and Ove paved {cue} wide",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "630": {
+   "text": "Pernilla and Rolf rented {cue} comfortable",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "631": {
+   "text": "Solveig and Troels sold {cue} popular",
+   "decision": "flag",
+   "reason": "Reciprocal-capable 'sold one another (out)', as 103's 157.",
+   "note": ""
+  },
+  "632": {
+   "text": "Unni and Vagn copied {cue} famous",
+   "decision": "flag",
+   "reason": "Reciprocal-capable 'copied one another'; 'famous' most naturally describes people.",
+   "note": ""
+  },
+  "633": {
+   "text": "Asta and Bjorn designed {cue} modern",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "634": {
+   "text": "Dorte and Erling guarded {cue} precious",
+   "decision": "flag",
+   "reason": "Reciprocal-capable 'guarded one another', as 103's 136.",
+   "note": ""
+  },
+  "635": {
+   "text": "Gerda and Harald photographed {cue} charming",
+   "decision": "flag",
+   "reason": "Reciprocal-capable 'photographed one another'; 'charming' most naturally describes people.",
+   "note": ""
+  },
+  "636": {
+   "text": "Inger and Jens cooked {cue} spicy",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "637": {
+   "text": "Karin and Leif braised {cue} tender",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: 'tender' reads as braising's result; braising suits tough cuts; noun less obvious."
+  },
+  "638": {
+   "text": "Merete and Niels carried {cue} costly",
+   "decision": "flag",
+   "reason": "Reciprocal-capable 'carried one another', as 103's 135.",
+   "note": ""
+  },
+  "639": {
+   "text": "Oline and Preben oiled {cue} quiet",
+   "decision": "flag",
+   "reason": "'quiet' odd with 'oiled' (describes people, places); noun continuation unclear.",
+   "note": ""
+  },
+  "640": {
+   "text": "Ragna and Steen tested {cue} loud",
+   "decision": "flag",
+   "reason": "Reciprocal-capable 'tested one another' (quizzed); animate objects come readily.",
+   "note": ""
+  },
+  "641": {
+   "text": "Tilde and Ivo knitted {cue} cozy",
+   "decision": "flag",
+   "reason": "Noun reading at d1: 'knitted one cozy' (a tea cozy, a commonly knitted item).",
+   "note": ""
+  },
+  "642": {
+   "text": "Petra and Mira bent {cue} stiff",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "643": {
+   "text": "Bram and Ilse tidied {cue} messy",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "644": {
+   "text": "Cyril and Hanne mixed {cue} sour",
+   "decision": "flag",
+   "reason": "Noun reading 'mixed one sour' (a sour, the cocktail).",
+   "note": ""
+  },
+  "645": {
+   "text": "Juno and Ignaz brewed {cue} bitter",
+   "decision": "flag",
+   "reason": "Noun reading 'brewed one bitter' (a bitter, the British ale).",
+   "note": ""
+  },
+  "646": {
+   "text": "Kaja and Lotte sanded {cue} rough",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "647": {
+   "text": "Oda and Nils penned {cue} neat",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: 'penned' also means 'enclosed'; the noun after 'neat' (letters) is less obvious."
+  },
+  "648": {
+   "text": "Pia and Oskar ordered {cue} fancy",
+   "decision": "flag",
+   "reason": "Reciprocal-capable 'ordered one another (around)'; animate objects come readily.",
+   "note": ""
+  },
+  "649": {
+   "text": "Pavel and Saga poured {cue} cool",
+   "decision": "flag",
+   "reason": "'very cool' reads as slang ('trendy'); temperature 'very cool drinks' is odd.",
+   "note": ""
+  },
+  "650": {
+   "text": "Tove and Rasmus climbed {cue} steady",
+   "decision": "flag",
+   "reason": "Reciprocal 'climbed one another' (103's 125); 'climbed two very steady ___' lacks an obvious noun.",
+   "note": ""
+  },
+  "651": {
+   "text": "Sven and Tobias split {cue} hollow",
+   "decision": "flag",
+   "reason": "'very hollow' unnatural for literal hollowness (near non-gradable); noun (logs?) not obvious.",
+   "note": ""
+  },
+  "652": {
+   "text": "Ulrich and Xenia plastered {cue} solid",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: Arguable 'plastered one another (with mud)'; noun is essentially only 'walls'."
+  },
+  "653": {
+   "text": "Anton and Berit hemmed {cue} plain",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: 'plain' has noun/adverb uses; weak manner reading 'hemmed one plain' (a plain hem)."
+  },
+  "654": {
+   "text": "Casper and Dagny ate {cue} rich",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: 'rich' often describes people ('eat the rich'); figurative 'ate one another alive'."
+  },
+  "655": {
+   "text": "Greta and Hilde polished {cue} old",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "656": {
+   "text": "Agnes and Elin stacked {cue} large",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "657": {
+   "text": "Liv and Mette unpacked {cue} detailed",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "658": {
+   "text": "Signe and Brita folded {cue} dry",
+   "decision": "flag",
+   "reason": "R4: \"folded one another in their arms / into a hug\" is natural literary English (like \"wrapped\")",
+   "note": ""
+  },
+  "659": {
+   "text": "Kari and Randi ironed {cue} wet",
+   "decision": "flag",
+   "reason": "R3: \"ironed one wet (and one dry)\" can describe its state while ironed, like \"bought one cheap\"; ironing \"very wet\" laundry is odd (people iron it damp)",
+   "note": ""
+  },
+  "660": {
+   "text": "Trine and Marit glued {cue} rigid",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: faint resultative reading \"glued one [joint] rigid\"; the adjective-before-noun reading wins"
+  },
+  "661": {
+   "text": "Ronja and Tuva sealed {cue} deep",
+   "decision": "flag",
+   "reason": "R3: \"two deep\" means in two rows or layers; \"sealed one deep inside/underground\" reads \"deep\" as an adverb",
+   "note": ""
+  },
+  "662": {
+   "text": "Alva and Leni repaired {cue} unusual",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "663": {
+   "text": "Stina and Hege assembled {cue} complicated",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "664": {
+   "text": "Linn and Unn printed {cue} elaborate",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "665": {
+   "text": "Vilde and Ylva baked {cue} authentic",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: \"authentic\" is usually followed by an origin adjective (\"authentic Italian ___\"), so the next word is often not the noun"
+  },
+  "666": {
+   "text": "Ebba and Maja boiled {cue} small",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "667": {
+   "text": "Elsie and Hanna peeled {cue} rotten",
+   "decision": "flag",
+   "reason": "R4 (strict): \"peeled one another off the floor / out of wet clothes\"; R2: \"very rotten\" is marginal; peeling rotten produce is odd",
+   "note": ""
+  },
+  "668": {
+   "text": "Freya and Jonna planted {cue} exotic",
+   "decision": "flag",
+   "reason": "R3: \"an exotic / exotics\" is a noun for a non-native plant; \"planted one exotic\" can end there",
+   "note": ""
+  },
+  "669": {
+   "text": "Gudrun and Klara harvested {cue} healthy",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "670": {
+   "text": "Lilja and Malin displayed {cue} impressive",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "671": {
+   "text": "Nelly and Rut arranged {cue} traditional",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: \"traditional\" often takes another modifier next (\"traditional folk / Japanese ___\")"
+  },
+  "672": {
+   "text": "Siri and Tyra emptied {cue} dirty",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "673": {
+   "text": "Asa and Britt packaged {cue} fuzzy",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "674": {
+   "text": "Cilla and Doris renovated {cue} dull",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "675": {
+   "text": "Edda and Gunn refurbished {cue} advanced",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "676": {
+   "text": "Fanny and Karla sawed {cue} strong",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: weak fit (sawn wood is \"sturdy\" or \"thick\"); \"two strong\" primes \"men\""
+  },
+  "677": {
+   "text": "Hedvig and Dag diced {cue} mild",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "678": {
+   "text": "Ingeborg and Kai recharged {cue} powerful",
+   "decision": "flag",
+   "reason": "R4: \"recharged one another\" (re-energized each other) is natural figurative use",
+   "note": ""
+  },
+  "679": {
+   "text": "Jorid and Lise calibrated {cue} sophisticated",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "680": {
+   "text": "Mina and Thora lubricated {cue} reliable",
+   "decision": "flag",
+   "reason": "R4 (strict, in doubt): \"lubricated one another\" (plied each other with drink; oiled each other); \"reliable\" fits poorly here and usually describes people or sources",
+   "note": ""
+  },
+  "681": {
+   "text": "Rakel and Vanja recycled {cue} basic",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: vague fit for a recycled object; marginal noun reading (\"basics\")"
+  },
+  "682": {
+   "text": "Halvor and Lasse cataloged {cue} primitive",
+   "decision": "flag",
+   "reason": "R3: \"a primitive / primitives\" is a noun (naive painting, folk antique) that suits cataloguing; also \"primitive man/peoples\"",
+   "note": ""
+  },
+  "683": {
+   "text": "Joakim and Morten translated {cue} interesting",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "684": {
+   "text": "Ebbe and Bo photocopied {cue} accurate",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "685": {
+   "text": "Aksel and Gunnar maintained {cue} efficient",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: \"maintained\" can mean \"asserted\", so \"maintained one…\" allows a clause with generic \"one\" (no \"that\"); the adjective settles it"
+  },
+  "686": {
+   "text": "Jarle and Finn stocked {cue} affordable",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "687": {
+   "text": "Mads and Pelle staged {cue} dramatic",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "688": {
+   "text": "Stig and Vidar stored {cue} dangerous",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "689": {
+   "text": "Ronnie and Cosmo brewed {cue} aromatic",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: marginal noun reading \"an aromatic / aromatics\" (herb, cooking aromatics), compare \"brewed one bitter\" from round 1; drink nouns are mass nouns and take a plural only for kinds or servings"
+  },
+  "690": {
+   "text": "Dalia and Elmer unloaded {cue} hazardous",
+   "decision": "flag",
+   "reason": "R3 (compound): \"hazardous waste\" and \"hazardous materials\" are fixed compounds, so the next word is often a modifier whose number ignores the cue (\"one hazardous materials truck\", \"two hazardous waste drums\")",
+   "note": ""
+  },
+  "691": {
+   "text": "Ottilie and Farah stacked {cue} reflective",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "692": {
+   "text": "Helmi and Goran laminated {cue} transparent",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: weak fit (you laminate documents *with* transparent film); \"very transparent\" is marginal; \"transparent plastic ___\" puts a mass-noun modifier next"
+  },
+  "693": {
+   "text": "Ilka and Jalle excavated {cue} ancient",
+   "decision": "flag",
+   "reason": "R2: \"ancient\" is an extreme adjective (= very old), so \"very ancient\" is marginal, like tiny/massive in round 1; also \"ancient Roman/Greek ___\" puts an adjective next",
+   "note": ""
+  },
+  "694": {
+   "text": "Kaisa and Matti installed {cue} secure",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: faint resultative reading \"installed one [bracket] secure\" (same call as 660)"
+  },
+  "695": {
+   "text": "Orvar and Nadja engraved {cue} intricate",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "696": {
+   "text": "Raila and Sami archived {cue} obscure",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "697": {
+   "text": "Laila and Tarja purchased {cue} sensible",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "698": {
+   "text": "Urho and Veikko repaired {cue} luminous",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: weak fit (unclear what luminous thing gets repaired); \"very luminous\" sounds natural mainly of stars"
+  },
+  "699": {
+   "text": "Aino and Eero ladled {cue} generous",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "700": {
+   "text": "Lempi and Mauno digitized {cue} faded",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "701": {
+   "text": "Niilo and Onni simmered {cue} hearty",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "702": {
+   "text": "Seppo and Pentti unpacked {cue} portable",
+   "decision": "flag",
+   "reason": "R3: \"a portable / portables\" is a noun (portable TV or typewriter; temporary classroom); R2: \"very portable\" is marginal because the adjective usually classifies",
+   "note": ""
+  },
+  "703": {
+   "text": "Jukka and Riitta exhibited {cue} decorative",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "704": {
+   "text": "Kerttu and Taisto designed {cue} functional",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "705": {
+   "text": "Eila and Kalle tiled {cue} ordinary",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "706": {
+   "text": "Vappu and Leena shared {cue} delicious",
+   "decision": "flag",
+   "reason": "R2: \"delicious\" is an extreme adjective; \"very delicious\" sounds non-native, like tiny/massive",
+   "note": ""
+  },
+  "707": {
+   "text": "Martti and Oiva cataloged {cue} peculiar",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "708": {
+   "text": "Agda and Bodo designed {cue} angular",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "709": {
+   "text": "Ceri and Dorit printed {cue} distinctive",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "710": {
+   "text": "Ennio and Fiete bought {cue} impractical",
+   "decision": "flag",
+   "reason": "R4 (strict): \"bought one another out\" (co-owners in buy-sell agreements) and \"bought one another off\" (bribed each other) take an animate object; the rule's \"drinks\" example covers only the receiver use",
+   "note": ""
+  },
+  "711": {
+   "text": "Gesa and Hauke imported {cue} inexpensive",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "712": {
+   "text": "Imke and Jorn glued {cue} irregular",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "713": {
+   "text": "Peer and Piet upholstered {cue} uncomfortable",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "714": {
+   "text": "Lenja and Merle auctioned {cue} uncommon",
+   "decision": "flag",
+   "reason": "R4 (strict): \"auctioned one another off\" (charity date auctions; a sense of \"sell\", and \"sold\" was flagged in round 1); also a marginal noun reading \"an uncommon\" (trading-card rarity)",
+   "note": ""
+  },
+  "715": {
+   "text": "Nele and Onno dismantled {cue} unstable",
+   "decision": "flag",
+   "reason": "R4 (strict, in doubt): figurative \"dismantled one another\" (thoroughly beat each other, as in sports or debate writing)",
+   "note": ""
+  },
+  "716": {
+   "text": "Silke and Ole unboxed {cue} versatile",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "717": {
+   "text": "Rieke and Thore reprinted {cue} iconic",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "718": {
+   "text": "Ulrike and Wolf unearthed {cue} mysterious",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "719": {
+   "text": "Antje and Bente crafted {cue} realistic",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "720": {
+   "text": "Claas and Dirk renovated {cue} historic",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: R2: with \"renovated\", \"historic\" means \"heritage\" and works as a category label, so \"very historic buildings\" is marginal"
+  },
+  "721": {
+   "text": "Enno and Frauke installed {cue} effective",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "722": {
+   "text": "Gesche and Heiko exhibited {cue} bizarre",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "723": {
+   "text": "Insa and Jannes upgraded {cue} outdated",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "724": {
+   "text": "Kerstin and Lutz leased {cue} economical",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "725": {
+   "text": "Meike and Nico unrolled {cue} lightweight",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: \"unrolled … lightweight\" strongly predicts \"sleeping bags\", so the next word is often \"sleeping\", which shows no number (like 665/671)"
+  },
+  "726": {
+   "text": "Ocke and Pauline patented {cue} innovative",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "727": {
+   "text": "Uwe and Vicco unloaded {cue} cumbersome",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "728": {
+   "text": "Arne and Wenke grafted {cue} resilient",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "729": {
+   "text": "Swantje and Birte advertised {cue} desirable",
+   "decision": "keep",
+   "reason": "",
+   "note": ""
+  },
+  "730": {
+   "text": "Tjark and Elke reserved {cue} exclusive",
+   "decision": "keep",
+   "reason": "",
+   "note": "borderline: marginal noun reading \"an exclusive / exclusives\" (a store-exclusive item you reserve; a news exclusive)"
+  }
+ },
+ "gradable": {
+  "101": {
+   "adjective": "lovely",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "105": {
+   "adjective": "silly",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "110": {
+   "adjective": "ragged",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "114": {
+   "adjective": "moist",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "115": {
+   "adjective": "coarse",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "120": {
+   "adjective": "mature",
+   "verdict": "borderline",
+   "reason": "gradable for people, cheese or wine, but nearly an either/or term for trees"
+  },
+  "122": {
+   "adjective": "rural",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "130": {
+   "adjective": "terrible",
+   "verdict": "no",
+   "reason": "an extreme adjective, so \"very terrible\" is unnatural"
+  },
+  "133": {
+   "adjective": "tropical",
+   "verdict": "no",
+   "reason": "names a category, not a degree"
+  },
+  "140": {
+   "adjective": "humid",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "141": {
+   "adjective": "fertile",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "143": {
+   "adjective": "vacant",
+   "verdict": "no",
+   "reason": "a room is vacant or not; \"very vacant\" fits only a stare"
+  },
+  "152": {
+   "adjective": "canned",
+   "verdict": "no",
+   "reason": "a participle that does not take degrees"
+  },
+  "154": {
+   "adjective": "grated",
+   "verdict": "no",
+   "reason": "a participle that does not take degrees"
+  },
+  "155": {
+   "adjective": "boiled",
+   "verdict": "no",
+   "reason": "a participle that does not take degrees"
+  },
+  "159": {
+   "adjective": "peeled",
+   "verdict": "no",
+   "reason": "a participle that does not take degrees"
+  },
+  "160": {
+   "adjective": "pleasant",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "166": {
+   "adjective": "tricky",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "167": {
+   "adjective": "metallic",
+   "verdict": "borderline",
+   "reason": "gradable only for a sheen, taste or sound"
+  },
+  "168": {
+   "adjective": "fiery",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "169": {
+   "adjective": "faulty",
+   "verdict": "borderline",
+   "reason": "\"very faulty\" is uncommon; \"badly faulty\" is the idiom"
+  },
+  "170": {
+   "adjective": "coastal",
+   "verdict": "no",
+   "reason": "names a category"
+  },
+  "171": {
+   "adjective": "slippery",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "172": {
+   "adjective": "potent",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "173": {
+   "adjective": "curved",
+   "verdict": "borderline",
+   "reason": "\"sharply curved\" is the usual phrase"
+  },
+  "174": {
+   "adjective": "vibrant",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "175": {
+   "adjective": "useless",
+   "verdict": "no",
+   "reason": "absolute; \"completely useless\" is the idiom"
+  },
+  "176": {
+   "adjective": "uneven",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "177": {
+   "adjective": "usable",
+   "verdict": "borderline",
+   "reason": "\"very usable\" mostly appears in the sense of easy to use"
+  },
+  "178": {
+   "adjective": "organic",
+   "verdict": "no",
+   "reason": "names a category (\"organically grown\")"
+  },
+  "180": {
+   "adjective": "harmful",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "181": {
+   "adjective": "acidic",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "182": {
+   "adjective": "burnt",
+   "verdict": "borderline",
+   "reason": "\"very burnt\" is colloquial; \"badly burnt\" is the usual phrase"
+  },
+  "183": {
+   "adjective": "soaked",
+   "verdict": "no",
+   "reason": "an extreme participle; \"completely soaked\" is the idiom"
+  },
+  "184": {
+   "adjective": "scenic",
+   "verdict": "yes",
+   "reason": ""
+  },
+  "185": {
+   "adjective": "speedy",
+   "verdict": "yes",
+   "reason": ""
+  }
+ }
+}
