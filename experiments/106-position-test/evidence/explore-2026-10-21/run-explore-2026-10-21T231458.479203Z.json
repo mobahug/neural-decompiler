@@ -1,0 +1,256 @@
+{
+ "experiment": "106",
+ "kind": "a guarded phase launch",
+ "phase": "explore",
+ "argv": [
+  "explore"
+ ],
+ "head": "aaf508721ffbb64c47005ce854a4696e090e0e26",
+ "started": "2026-10-21T23:14:58.479203Z",
+ "launcher_sha256": "574f05c52e6ce46b89c72e890cd6f2bdd9f9907ef3a63c6cfdccc52bdbc58fe3",
+ "run_py_sha256": "f4591cc90929ce10c74bee37b87c4609372a384014690cb7dafedd5ff057fa08",
+ "position_test_sha256": "f6adc81d0af6e0f2f78c248fa66a1b81c556402931fe5d9cc5b18199a5571e4f",
+ "run_105_sha256": "a713796be1309683f037bdddde72e0b7ac67d59e217c3370a1ff4baa833958e8",
+ "run_104_sha256": "d203b15014c6aa4cfd8a73e18c13004e15227ee06412d836c9dccef9dc87c64d",
+ "run_103_sha256": "83df4d78e1f41edffc00eb600c810d96903691ac697e5e145a2a5b7431cc20d9",
+ "preflight": {
+  "available_bytes": 3052093440,
+  "pages": {
+   "free": 37609,
+   "inactive": 119592,
+   "speculative": 29084
+  },
+  "purgeable_pages_not_counted": 987,
+  "memorystatus_level": "68",
+  "swap": "total = 3072.00M  used = 2557.81M  free = 514.19M  (encrypted)",
+  "disk_free_bytes": 13989605376
+ },
+ "python": "3.12.13",
+ "torch": "2.14.0",
+ "torch_num_threads": 4,
+ "allowed_models": {
+  "EleutherAI/pythia-70m-deduped": "e93a9faa9c77e5d09219f6c868bfc7a1bd65593c",
+  "EleutherAI/pythia-160m-deduped": "582159a2dfe3e712a8d47ae83dec95ae3bde8e7e",
+  "EleutherAI/pythia-410m-deduped": "c4fc8d586d62df497f1f9b69d66d3ca419992d3e"
+ },
+ "finished": "2026-10-21T23:33:42.233117Z",
+ "exit_code": 0,
+ "model_loads": [
+  [
+   "EleutherAI/pythia-70m-deduped",
+   "e93a9faa9c77e5d09219f6c868bfc7a1bd65593c"
+  ],
+  [
+   "EleutherAI/pythia-160m-deduped",
+   "582159a2dfe3e712a8d47ae83dec95ae3bde8e7e"
+  ],
+  [
+   "EleutherAI/pythia-410m-deduped",
+   "c4fc8d586d62df497f1f9b69d66d3ca419992d3e"
+  ]
+ ],
+ "allowed_writes": [
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.run.lock"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.0rmh8l4p.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.0rmh8l4p.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/results.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.emskuq_s.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.emskuq_s.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/results.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.hruchyj_.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.hruchyj_.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/results.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/explore/.p70.pt.ij6s_p0o.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/explore/.p70.pt.ij6s_p0o.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/explore/p70.pt"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.vqj2fsx6.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.vqj2fsx6.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/results.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.jzix3r73.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.jzix3r73.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/results.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.gu2hatao.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.gu2hatao.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/results.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/explore/.p160.pt._svqgawh.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/explore/.p160.pt._svqgawh.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/explore/p160.pt"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.2nz13qk4.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.2nz13qk4.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/results.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.is0hvecu.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.is0hvecu.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/results.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.jnc7c2wp.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.jnc7c2wp.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/results.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/explore/.p410.pt.tm2div_o.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/explore/.p410.pt.tm2div_o.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/explore/p410.pt"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.6covo22y.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.6covo22y.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/results.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/106-position-test/.exploration-106.json.2dm4nkck.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/106-position-test/.exploration-106.json.2dm4nkck.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/experiments/106-position-test/exploration-106.json"
+   ]
+  ],
+  [
+   "open",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.q_zo5udb.part"
+   ]
+  ],
+  [
+   "os.rename",
+   [
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/.results.json.q_zo5udb.part",
+    "/Users/gaborhorvath-ulenius/myprojects/neural-decompiler/outputs/experiment-106/results.json"
+   ]
+  ]
+ ],
+ "refused": []
+}
