@@ -425,3 +425,187 @@ v1 stands once B1 and B2 are fixed; S1–S4 should go in the same pass. Every fi
 | F4 410M | VERIFIED | 35 pairs joined by `paired` → `number`. Adjective and cue ids are equal in each pair, and every value equals `report.md`'s per-pair table to 3 decimals. Median difference −0.0511; lower in 26 of 35. |
 | F4 160M | VERIFIED | Same join and checks. Median difference +0.0347; lower in 7 of 35. |
 | F4 70M | VERIFIED | Same join and checks. Median difference +0.0350; lower in 8 of 35. |
+
+## Review of draft v2 (`3863fa9`, 2026-10-21): READY WITH CHANGES
+
+Applied in the commit that follows `418f676`: B1, B2, S1–S5 and the NOTEs N1–N6. N2's further uses of D went into a
+sentence below Table 2 rather than into the "used in" cell, and its suggested "models run" column was not added. N3's
+limitation in §10 names the discoveries of 102 and 103, which ran on D; 105's discovery ran on D₂, which the human check
+covered. N7, the straight quotes, is left for the checker pass of v3. Line numbers refer to v2 at `3863fa9`.
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+**Scope.** I reviewed `research/paper-ii/draft-v2-2026-10-21.md` at `3863fa9` on branch `c004-exp102-design`.
+
+What I read:
+- **The diffs.** I read v1 (`b09e841`) → v2 and v2's two commits (`e041ef7` → `3863fa9`). Only the header (lines 3–13) and §2's insertion (lines 157–194) changed.
+- **Table 2, against the designs:** 102 §3.3, §4, §8.6, §15 and §19 @`fcb11c5`; 103 §3, §4 and §6 @`56ae875`; 104 §3 @`999c84f`; 105 §1–§5 @`522a487`.
+- **Table 2, against the frozen frame files:** 102's `confirmation-v1.json` and `evidence/freeze-2026-10-17/REVIEW.md` @`fcb11c5`; `confirmation-103.json` @`13252e5`; `confirmation-104.json` @`daebe73`; `frames-105.json` and its integrity review @`d073751`.
+- **Table 2, against the four human-check JSONs** (@`fcb11c5`, `48c9593`, `591f194`, `09f9413`). I recounted every number from the JSON itself.
+- **The pseudo-code, line by line,** against the frozen design text and the code that ran:
+  - MD-1: `src/neural_decompiler/read_discovery.py` and `experiments/102-…/run.py` @`fcb11c5`;
+  - MD-2: `src/neural_decompiler/read_chain.py` and `experiments/103-…/run.py` @`56ae875`, which 105 called unchanged through its adapter;
+  - the stage records in 103's `discovery-410m.json` and 105's `discovery-105.json` (@`1a9a11a`).
+
+How I worked:
+- I recomputed the D1/D2 split of D and of D₂ from the frame ids with sha256.
+- I ran the project checker from scratch copies re-pinned at `3863fa9` (on v2) and at `b09e841` (on v1).
+- I loaded no model and wrote nothing in the repository; the working tree is clean.
+- Every git call used `--no-optional-locks`. Scratch files are in `…/scratchpad/review-v2/`.
+- HEAD moved to `418f676` during the review. That commit only adds `research/paper-ii/literature-review/protocol-2026-10-21.md`; the draft is unchanged.
+
+Line numbers below are v2's at `3863fa9`.
+
+## Verdict: READY WITH CHANGES
+
+v2 stands once B1 and B2 are fixed, and S1–S5 should go in the same pass. Every fix is a change to text or traces; none needs new analysis.
+
+- **Table 2.** Five of its six rows (D, C₃, C₄, D₂, C₂) match the records, with wording notes N2–N4. Row C's source is wrong: it gives the design's pre-check plan, not the set that was frozen.
+- **The pseudo-code.** These all match the frozen designs and the code: thresholds, inequalities, halves, medians, R_c(L) := 0, and the six stop names it uses. But it is missing three things:
+  - one of MD-1's four frozen stops (`NO_COMPACT_READ`);
+  - two of MD-2's branches (`PROFILE_UNDEFINED`, and every stage skipped → `NO_STAGE`);
+  - an unambiguous coverage rule: as written, one reading of it changes 103's result.
+- **No regression.** Outside the header and §2's insertion, v2 is v1 byte for byte. The checker reports the same 31 failures as on v1, and all 10 new citation groups resolve.
+
+## BLOCKER
+
+**B1. Table 2's row C (line 164) describes a set that was never frozen.**
+- **The draft says:** source = "101's unused candidates 37–60 and the first 12 eligible new candidates".
+- **The record says:** the frozen C is `selected` = 38, 40, 42, 45–47, 51, 52, 54, 56, 57, 59–72, 75–79, 90, 91, 94, 97–99 (`experiments/102-blind-read-discovery-transfer/confirmation-v1.json@fcb11c5:1`). The freeze review agrees: "exactly the first 36 kept candidates in order" (`evidence/freeze-2026-10-17/REVIEW.md@fcb11c5:10–12`).
+  - So C is 13 of 37–60 plus 23 new candidates, not 24 plus 12.
+  - The human check flagged 11 of 37–60 (37, 39, 41, 43, 44, 48, 49, 50, 53, 55, 58; `human-linguistic-check.json@fcb11c5`).
+  - §15's replacement rule then filled those slots with the next kept new candidates (102 design `@fcb11c5:606–610`).
+  - The cell copies the design's pre-check plan instead: `@fcb11c5:104` ("after the human linguistic check of §15") and `@fcb11c5:604` ("so C would take 61–72; the freeze re-checks and decides").
+  - Commit `3863fa9` made D, C₃ and C₄ "exact from the designs" but left C unchanged. A design is not the record of what was frozen.
+- **Fix:**
+  - Source cell → "13 of 101's unused candidates 37–60 (its 11 flagged ones dropped) and the first 23 kept candidates written for 102 (61–72, 75–79, 90, 91, 94, 97–99)".
+  - In line 170's trace group, change the 102 design range `99–108` to `99–108, 604–610`.
+  - Add `<!-- (experiments/102-blind-read-discovery-transfer/confirmation-v1.json@fcb11c5:1) --><!-- (experiments/102-blind-read-discovery-transfer/evidence/freeze-2026-10-17/REVIEW.md@fcb11c5:10–12) -->`.
+
+**B2. The MD-1 pseudo-code leaves out MD-1's frozen stop `NO_COMPACT_READ` (line 184).**
+- **The draft says:** "T := the shortest prefix (≤ 3 heads) with joint rec ≥ 0.70 on D1", with no else-branch. MD-1 thus shows three stops, and `NO_COMPACT_READ` appears only under MD-2 (line 192).
+- **The record says:**
+  - Step (d) stops with "`NO_COMPACT_READ` (no candidate, or no prefix reaches 0.70)" (102 design `@fcb11c5:136`).
+  - It is one of 102's preregistered verdicts: `MD1_DISCOVERY_STOPPED_<NOT_CONCENTRATED | NO_COMPACT_READ | NOT_REPLICATED>` (`@fcb11c5:409`).
+  - The code has four stops (`read_discovery.py@fcb11c5:49–53`). It returns `NO_COMPACT_READ` both when L* has no candidate and when no prefix reaches 0.70 (`@fcb11c5:229–234`).
+  - Someone re-implementing from line 184 has no rule for either case.
+- **Fix:**
+  - Line 184 → `T := the shortest prefix (at most 3 heads, or all candidates if fewer) with joint rec ≥ 0.70 on D1   (no candidate, or none reaches it: stop NO_COMPACT_READ)`.
+  - In §5's prose (line 264), after "reaches 0.70 on D1", add "(otherwise MD-1 stops, `NO_COMPACT_READ`)".
+
+## SHOULD
+
+**S1. MD-2's stop set is incomplete too (lines 178, 187–189).**
+- **The draft:** says nothing about an undefined profile. "(a stage without one is skipped)" does not say what happens when every stage is skipped.
+- **The record:**
+  - "An undefined profile stops `PROFILE_UNDEFINED`" (103 design `@56ae875:128`; `read_chain.py@56ae875:35, 165–166`). 105's design lists it among the possible stops (`@522a487:95`).
+  - "If every stage is skipped, stop `NO_STAGE`" (`@56ae875:137–138`). The code returns NO_STAGE whenever the path of non-skipped stages is empty (`read_chain.py@56ae875:167–169`). The pseudo-code as written would carry on to NO_COMPACT_READ instead.
+  - In MD-1's code, an undefined profile counts as "not concentrated" (`read_discovery.py@fcb11c5:133–138`). That rule is in the code only, not in the design.
+- **Fix:**
+  - Append to line 178: `(an undefined median: MD-1 not concentrated; MD-2 stop PROFILE_UNDEFINED)`.
+  - Append to line 189: `(a stage with no candidate of s > 0 is skipped; every stage skipped: stop NO_STAGE)`.
+
+**S2. The coverage rule (line 188) has two readings, and they give different results on 103's data.**
+- **The draft says:** "add its heads with att ≥ 0.1, ranked by s, while their summed s < 0.5·Δ_l, at most 3, each with s > 0".
+- **The code:** always takes the top candidate if its s > 0. It then adds each next candidate while the summed s of the heads *already taken* is below 0.5·Δ_l (`read_chain.py@56ae875:87–99`: `heads, total = [ranked[0]], top`; break when `total >= coverage * delta`).
+- **The other reading:** the sum including the candidate must stay below 0.5·Δ_l. With the record's numbers (`experiments/103-…/discovery-410m.json@56ae875`, `md2.stages`), that reading would give a different read:
+  - L17.H04 would not enter: s 0.4890 against 0.5·Δ₁₇ = 0.2064.
+  - L07.H10 would not enter either: 0.1396 + 0.0092 = 0.1489 against 0.5·Δ₇ = 0.1417.
+- §6's account (line 305) settles the question only for a reader who reads both places.
+- **Fix:** lines 188–189 → `for each stage l: candidates := its heads with att ≥ 0.1, ranked by s; take the top one if s > 0 (else skip the stage); then add the next while the summed s of those taken is < 0.5·Δ_l and its own s > 0, at most 3 in all`.
+
+**S3. Line 151 now contradicts the new sentence at lines 172–173.**
+- **The draft says:**
+  - line 151: "A weak frame takes the worst value (−∞) in every median and counts as a loss in every comparison";
+  - lines 172–173: in MD-1 and MD-2, "every quantity is a median over non-weak frames".
+- **The record:**
+  - The −∞ rule belongs to the confirmations: 103 design `@56ae875:284–285` (§6), 104 `@999c84f:187`, 105 `@522a487:434`.
+  - Discovery medians are taken over the non-weak frames: 102 design `@fcb11c5:126–127`; `read_discovery.py@fcb11c5:115–118`; 103 `run.py@56ae875:955–966, 1061–1064`.
+  - So line 173 is right, and line 151 claims too wide a scope.
+- **Fix:** line 151 → "In the confirmations (103–105), a weak frame takes the worst value (−∞) in every median and counts as a loss in every comparison; the discovery procedures take their medians over the non-weak frames (below)."
+
+**S4. Two of Table 2's human-check cells have no supporting trace (line 170).**
+- **Row C, "60 candidates; the 17 AI-flagged rows flagged".** None of the cited lines holds this; the 102 design lines 99–108 are the data table. Add `<!-- (experiments/102-blind-read-discovery-transfer/human-linguistic-check.json@fcb11c5:326) -->`. That line is the method field: "The user read the 60 candidates … 'I uphold all 17 ⚑ flags'".
+- **Rows D₂ and C₂, "84 candidates and 16 alternates; 19 flagged, 1 alternate declined".** The cited freeze-review lines 44–58 hold the composition and the pairing, but not these counts. "84 rows + 16 alternates" is at line 73, and the 19 flags and the decline of 446 are not in that file. Add `<!-- (experiments/105-cross-template-read/human-linguistic-check.json@09f9413:7) --><!-- (experiments/105-cross-template-read/evidence/final-report-2026-10-21.md@ad5e7b1:6–8) -->`.
+
+**S5. The header (lines 3–7 and 12–13) leaves items off the to-do list and speaks too early about the reviews.**
+- **Missing from the to-do list:**
+  - the rest of item 2 of v0's v1 list (`reviews.md@3863fa9:272–277`): who set each rule and on which data, beside the pseudo-code; and the statistics experiment by experiment, since §2 gives only 103–105's;
+  - the anonymization for TMLR, which is part of item 11 (`:290`).
+- **Not stated:** whether item 8 (`:287`) is done.
+- **Not yet true:** "The AI reviews of v0 …, v1 and v2 are in reviews.md". At `3863fa9`, reviews.md holds only v0's and v1's.
+- **Fix:**
+  - Lines 5–7 → "Still to do from that list: who set each rule and on which data, beside the pseudo-code, and 101's and 102's statistics (the rest of item 2); the protocol and data timeline figure; the restructuring of 101 and 102's 70M battery as background; the targeted literature search; the checker pass; the audit of the AI-use statement; and a human expert review and the anonymization for TMLR."
+  - State item 8's status.
+  - Commit this review together with v2's fixes, or write "v2's is pending" until it is committed.
+
+## NOTE
+
+**N1. Details a re-implementer needs (lines 176–192).**
+- **Line 176:** D1 is the first 18 frames in sha256("102|split|" + frame id) order (102 design `@fcb11c5:109–110`; `read_discovery.py@fcb11c5:46, 91–98`). I reproduced this split for D and for D₂.
+- **Line 180:** att(h) is, per frame, the mean of the `one` and `two` runs' attention from p_t to p_c, then the median over D1 (`@fcb11c5:136`; 102 `run.py@fcb11c5:1263–1272`; 103 `run.py@56ae875:956–965`). R_c is computed on all of D.
+- **Lines 182, 183, 187 (ties):** L* and the stage order go to the lower layer; rankings break ties in canonical head order (`@fcb11c5:135–136`; `@56ae875:130, 134`).
+- **Line 190:** should read "the first j non-skipped stages; a stage that would take the union past 8 heads ends the path" (`@56ae875:142–143`; `read_chain.py@56ae875:113–125`).
+- **Line 192:** should read "its top 3 candidates (att ≥ 0.1) with s > 0, whatever the coverage" (`@56ae875:147–149`).
+- **Notation:** `L` here is the number of layers, but §5 (lines 260–261) uses `L` for a single layer. Say so.
+- **Line 173:** "every quantity is a median" also covers the behavior check, which is a count. "Every statistic" would be exact.
+
+**N2. Row D (line 163).**
+- "spent on 70M; never run on 160M (102) or 410M (103)" reads as if D was never run on 160M. By 103 it had been: "D is spent for 70M and 160M" (`@56ae875:64`). Suggest "spent on 70M, and on 160M from 102 on; never run on 410M before 103".
+- "used in" leaves out three uses of D:
+  - 102's calibration on D (`@fcb11c5:103`);
+  - 105's reproduction gate on spent D;
+  - the D1 tables that chose N-BEST, B-DLA and B-TOP in 104 and 105.
+- A "models run" column would also help: C ran on 70M only, and D₂ on 410M only.
+
+**N3. "none recorded in 102–103" is narrower than it needs to be.** I found no human linguistic check recorded before 102 anywhere: no match in `experiments/0*`, the 2026-09 specs or `research/paper`. Write "none recorded". Consider adding to §10 that both blind discoveries ran on frames no human checked.
+
+**N4. "never run" for D₂ and C₂ (lines 167–168) is true of the sentences only.** Their cue–adjective bigrams ran as C₃'s and C₄'s (105 design `@522a487:81–82`). Line 379 says this for D₂ only. Suggest "never run (its cue–adjective bigrams ran as C₃'s / C₄'s)".
+
+**N5. Trace precision.**
+- The 103 and 104 human-check JSONs have 528 and 262 lines, so `:1` points at a lone `{`. Use `@48c9593:7` and `@591f194:7, 254–261`.
+- D's "never run on 410M" is at 103 design `@56ae875:63–65`, just outside the cited 66–74. Use `63–74`.
+- The pseudo-code's split rule is at 102 design `@fcb11c5:109–110`, outside the cited 116–138.
+
+**N6. The README.** `research/paper-ii/README.md@3863fa9` does not list v2.
+
+**N7. The checker.**
+- Re-pinned at `3863fa9`, on v2: 3 quotes, 84 citation groups, 5 hashes and 25 labels, with 31 failures.
+- Re-pinned at `b09e841`, on v1: 74 citation groups and the same 31 failures, identical line for line. These are 11 straight-quoted strings and 20 Table 1 rows checked as overview rows against the experiments' READMEs.
+- All 10 new citation groups parse, and every cited line exists.
+- The stop labels sit inside the fenced block, so the checker does not check them. All six do occur in the committed code and designs.
+
+## Checks that passed
+
+- **Diff.**
+  - `b09e841` → `3863fa9` changes only lines 3–13 and inserts lines 157–194.
+  - `e041ef7` → `3863fa9` changes only rows D, C₃ and C₄ and the trace group.
+  - The figures, reviews.md and the README are unchanged.
+- **Table 2, recounted from the frozen files and the JSONs:**
+  - every set holds 36 frames;
+  - C₃ = 101, 105 and 110 plus 33 frames within 114–185; the file is identical at `13252e5` and `56ae875` (sha256 84f9908d…);
+  - 103's check: 84 rows (7 reserve, 77 new); 45 flagged, which are exactly the 45 AI-flagged rows; 39 kept; four answers (method field);
+  - C₄ = 186 and 187 plus 34 frames within 190–229;
+  - 104's check: 46 rows; 7 flagged, exactly the 7 AI-flagged; spare 188 withdrawn;
+  - D₂ = 30 paired rows plus 6 alternates;
+  - C₂ = 26 paired rows, 9 alternates and spare 374;
+  - pairing: the adjective tokens are equal in 36 of 36 pairs (D₂–C₃, 36 distinct partners) and 35 of 36 (C₂–C₄);
+  - 105's check: 84 rows and 19 flags; 16 alternates, of which 15 were kept and 446 declined;
+  - 102's check: 60 rows; 17 flagged, exactly the 17 AI-flagged;
+  - D's source;
+  - "never run" for C, C₃, C₄, D₂ and C₂.
+- **The pseudo-code, against design and code:**
+  - thresholds: 30 of 36, −1 nat, 0.5, 0.7, 0.1, 0.70, 0.60, at most 3 heads, 0.05, 0.5·Δ, 3 per stage, 6 stages, 8 heads;
+  - inequalities: ≥ for att, Δ and joint recovery; strict < for coverage; strict > 0 for s;
+  - R_c(L) := 0 in both procedures;
+  - the profile on all of D; att and s on D1; j* on D1; replication on D2;
+  - medians over the non-weak frames throughout discovery;
+  - the second pass runs only when the first finds no j*, and a first-pass j* that fails D2 stops `NOT_REPLICATED` at once;
+  - all six stop names used are the frozen ones;
+  - D₂ uses the same `md1.split_d` (105 design `@522a487:264–265`; recomputed).
+- **Hidden traces.** Each new group supports its sentence, apart from the gaps in B1, S4 and N5: the two 102 design ranges, 103 design 66–74 and 91–105, 104 design 111–137, the two one-line confirmation JSONs, and freeze review 44–58 for D₂'s and C₂'s composition and pairing.
+- **The rest of the draft.** I found no new overstatement or conflation. These agree with Table 2 and the pseudo-code, apart from what B2 and S1–S3 list:
+  - §5's and §6's prose rules;
+  - §6's L07.H10 account (coverage 0.4926);
+  - §8's L07.H13 account (0.3741, 0.4115, 0.4121, as in `discovery-105.json@1a9a11a`);
+  - §10's pairing statements.
