@@ -1,4 +1,4 @@
-# Paper II: the read-discovery series (Experiments 101–105)
+# Paper II: the read-discovery series (Experiments 101–106)
 
 The second paper of the project. The first paper reports Experiments 005–025 (`research/paper/`); its records and
 submission build are unchanged.
@@ -12,6 +12,9 @@ submission build are unchanged.
   (§4), 101's and 102's statistics, the related work from the targeted literature search (§11), the review exceptions
   the records show (§3, Appendix B), and the statement on AI tools from the audit's proposal, with the parts that wait
   for the author's answers marked pending.
+- `draft-v4-2026-10-22.md`: v3 plus Experiment 106, the position test (a new §9 with Table 7 and Figure 6, 106's rows in
+  Tables 1 and 2, and the statements that change with it); the sections after §8 are renumbered. The author's answers of
+  `12726d6` are not yet folded into the statement on AI tools.
 - `literature-review/`: the targeted literature search for this paper: its protocol (committed before any search
   result was read), the review, and the read-only AI verification pass with its corrections.
 - `ai-use-audit-2026-10-21.md`: the read-only audit of the statement on AI tools against the records, with the

@@ -8,7 +8,8 @@ writes `figure-data.json` with each record's path, commit and blob sha256 and ea
   `confirmation-104.json`'s numbers);
 - the medians and counts printed on the figures, taken over the plotted per-frame values. They equal the records'
   medians: 0.850, 0.858 and 0.822; −0.051, +0.035 and +0.035; 26, 7 and 8 of 35; and F3's 0.86/0.82, 0.53/0.53,
-  0.76/0.69 and 0.34/0.32 (C₄/C₂), equal to the `medians` blocks of 104's and 105's `confirm-result.json`.
+  0.76/0.69 and 0.34/0.32 (C₄/C₂), equal to the `medians` blocks of 104's and 105's `confirm-result.json`; and F6's
+  medians, equal to the `summaries` of 106's `confirm-result.json` (for example 0.809, 0.730 and 0.572 from the cue).
 
 F5 is drawn from the commits themselves: each event names the commit that recorded it (a frame freeze, a procedure's
 retrodiction record, a lock, or a phase that ran a model, 101's and 102's stage-1 runs included) and, for a phase that
@@ -28,7 +29,7 @@ To rebuild, from the repository root:
     .venv/bin/python research/paper-ii/figures/make_figures.py
 
 The files keep the names they were drawn under. From draft v3 on, the figures are numbered by their place in the text:
-F1 is Figure 1, F5 Figure 2, F2 Figure 3, F3 Figure 4 and F4 Figure 5.
+F1 is Figure 1, F5 Figure 2, F2 Figure 3, F3 Figure 4, F4 Figure 5 and F6 (from draft v4 on) Figure 6.
 
 | figure | what it shows | records (path @ commit) |
 |---|---|---|
@@ -37,6 +38,7 @@ F1 is Figure 1, F5 Figure 2, F2 Figure 3, F3 Figure 4 and F4 Figure 5.
 | F3 `F3-members` | 410M: T₄₁₀ and T₄₁₀ − {h} per frame on C₄ and C₂ | 104's and 105's `confirm-result.json` and locks, as for F1 |
 | F5 `F5-protocol-timeline` | every frame freeze, procedure record, lock and model-running phase of 101–105, in commit order, by model: spent data, discovery on frames the model had never run, 101's and 102's first confirmation stages, and the once-only confirmations | the commits and run records listed in `figure_data.py`'s `F5_EVENTS` (30 events, `a857f9a` to `24b0b46`) |
 | F4 `F4-paired-frames` | each read's recovery on a C₂ frame against its paired C₄ frame (35 pairs) | 104's and 105's `confirm-result.json` and locks; `experiments/105-cross-template-read/frames-105.json` @ `d073751`; `experiments/104-read-specificity-controls/confirmation-104.json` @ `daebe73` |
+| F6 `F6-position-test` | 106 on C₆: each read's per-frame `rec` at distance 1 and 2, and the parts of its distance-2 output read from the cue's position and from " very" (`T-whole` at both distances, `T-cue`, `T-mid`) | `experiments/106-position-test/confirm-result.json` @ `4d1a374` |
 
 **Palette.** The validated first three categorical slots (blue `#2a78d6`, orange `#eb6834`, aqua `#1baf7a`) and a
 neutral gray `#8a8984` for comparators. All pairs pass the CVD and normal-vision checks (worst all-pairs CVD ΔE 9.2,

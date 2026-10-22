@@ -5,8 +5,8 @@ It runs `research/synthesis/checks/check_source_map.py` unchanged (quotes, citat
 file's docstring), with two settings for paper II:
 - the pin is a commit given on the command line (default: HEAD), so that every committed record is in reach;
 - the overview rule ("every backticked label in an experiment's row must occur in that experiment's own README") reads
-  each experiment's final report instead of its README, because Table 1's labels are taken from the five final reports
-  (the draft's Appendix A), and 103-105 have no README. The rule is otherwise unchanged.
+  each experiment's final report instead of its README, because Table 1's labels are taken from the experiments' final reports
+  (the draft's Appendix A), and 103-106 have no README. The rule is otherwise unchanged.
 
 Usage, from the repository root:
 
@@ -26,6 +26,7 @@ FINAL_REPORTS = {
     "103": "experiments/103-multi-stage-read-discovery/evidence/final-report-2026-10-18.md",
     "104": "experiments/104-read-specificity-controls/evidence/final-report-2026-10-19.md",
     "105": "experiments/105-cross-template-read/evidence/final-report-2026-10-21.md",
+    "106": "experiments/106-position-test/evidence/final-report-2026-10-22.md",
 }
 
 

@@ -67,11 +67,17 @@ the machine replaced by placeholders; it stops if any is left. It writes `SUPPLE
 the appendices page 23. The first paper's records note that TMLR reviews a main text of up to 12 pages in 2 weeks and a
 longer one in 4 weeks (`research/paper/paper-review-2026-09-30/format.md`, line 28).
 
+## The result for draft v4
+
+29 pages: the main text runs to page 22, the references begin on page 23, and the appendices follow them. In v4's
+Markdown, Table 2's block sits after the pseudo-code, so that the unbreakable pseudo-code is set before LaTeX places the
+table; the build log has no overfull box. The converter is unchanged.
+
 ## What the build does not settle
 
-- The statement on AI tools, which waits for the author's answers (the audit's §9). As drafted it starts as a footnote
-  on page 1 and continues on page 2.
-- The length: about 17 pages of main text.
+- The statement on AI tools, which waits for the author's answers (the audit's §9). In v3 it started as a footnote on
+  page 1 and continued on page 2; in v4 it sits on page 2.
+- The length: about 17 pages of main text for v3, about 22 for v4.
 - How the anonymous version refers to the first paper. It says "an earlier study by the authors (withheld for
   anonymous review)" and describes that study's findings. While the first paper is itself unpublished or anonymous,
   "Anonymous (2026)" with its anonymized PDF in the supplement is one option; once it is public, it should be cited in

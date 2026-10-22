@@ -869,3 +869,201 @@ draft were applied to v3 in place:
 - **N9:** no record names who authorized 101's freeze, calibration and lock runs (question 13).
 - **N10** and **N11:** 101's closure and 102's final report are among the exceptions, and 101's design reviews are
   kept condensed and name no model.
+
+## Review of draft v4 (uncommitted, at `d6eeeca`, 2026-10-22): READY WITH CHANGES, then a re-check: READY WITH CHANGES
+
+Applied before v4's first commit: the review's SHOULD-FIXes 1–13 and NOTEs 14–26, and the re-check's SHOULD-FIX 1 and
+NOTEs 2–8. Two exceptions and the choices made in applying them:
+- **The review's N19, in part:** the inner straight quotes of the quoted preregistered reading stay, because the quote
+  must be verbatim.
+- **S1 (the overfull page):** the new cells of Tables 1 and 2 were trimmed, and Table 2's Markdown block moved after
+  the pseudo-code and its paragraph, so that the unbreakable pseudo-code is set before LaTeX places the table. The
+  converter is unchanged, and the build log has no overfull box (29 pages, main text to page 22).
+- **S3:** Table 1's 106 row keeps its misses short; §9 compares all three E₆ medians in full.
+- **C₆'s selection rule** moved from Table 2 into §9's text, with the design's trace (the re-check's N5).
+- **S12 and N20, and the re-check's N8:** Figure 6 is retitled; its panels follow Table 7's order (70M, 160M, 410M);
+  each median's value is printed under its strip, in the tick label, so no label covers a point. F1–F5 rebuild
+  byte-identical.
+
+Line numbers in the review refer to the first working-tree v4, and in the re-check to the revised one.
+
+*This is an AI review (Claude), read-only. It is not human validation.*
+
+**The review** (report received 2026-10-22T10:27:21.501Z):
+
+**Verdict: READY WITH CHANGES.** I found no BLOCKER, 13 SHOULD-FIXes and 13 NOTEs.
+
+This is an independent AI review by a separate Claude agent. It is not human validation. It was strictly read-only: no repository file was modified, created or moved, nothing was committed, and no phase, launcher, build or model ran. `git status` is unchanged from the start. My scratch scripts, recomputations, the scratch figure rebuild and the rendered PDF pages are in `/private/tmp/claude-501/-Users-gaborhorvath-ulenius-myprojects-neural-decompiler/1e9b7b17-f314-4497-8f93-aab17cd53f53/scratchpad/review-paper-v4/`.
+
+## What checks out
+
+- **Checker.** `check_paper_ii.py` on v4 gives PASS: 8 quotes, 154 citation groups, 8 commits, 31 labels. v3 still passes with the edited checker.
+- **Numbers.** I recomputed every 106 number in v4 from the committed records: `confirm-result.json@4d1a374` (medians from the per-frame values), `report.md@d6eeeca`, `exploration-106.json@05c2a50`, `preregistration.md@affa06e`, `user-check.json@398c021` and the final report.
+  - Table 7 is correct in every cell.
+  - Table 1's 106 row and Table 2's E₆ and C₆ rows are correct (19 frames; 44 of 130 flagged; all 36 of C₆ kept without a note; "never run").
+  - These are also correct: the abstract's 0.809/0.730/0.572 and ≤ 0.016; the 0.83/0.74/0.68 part sums; the per-head 0.018, 0.431/0.366, 0.417/0.202; E₆'s 0.854/0.804/0.776; R_m's maximum of 0.110 (160M, entering L4); the second-round maximum of 0.123; 36/36 wins; p = 2⁻³⁶ (1/68719476736); the paired drops and their intervals; H1's 0.85–0.87.
+  - Appendix A's row (d6eeeca) is correct.
+- **Quote.** The preregistered reading (design@8ccad6d:346–348) is verbatim.
+- **Labels.** `CUE_READ` (content), `CARRIES_AT_DISTANCE` and the distance-1 `CARRIES` hold in all three models, with prediction_met true.
+- **Claims kept in bounds.** §10 keeps correlation, prediction, localization and causality apart, with attention under Correlation. No claim that the heads "read number" and no algorithm claim. C002/C003 are not upgraded. Author answers are not folded in, and the header says so (12726d6: Q5, 10, 12, 13, 15 open). AI reviews are labelled as AI.
+- **Cross-references.** All § references after renumbering point to the right sections. Appendix A/B references and Tables 1–7 are consistent.
+- **Figure 6 provenance.**
+  - `figure_data.py` reads `confirm-result.json@4d1a374`, and its blob sha256 ad49ae36… matches. The per-frame values equal the record, and the plotted medians equal its `summaries`.
+  - `figure-data.json` only gains lines.
+  - A scratch rebuild with redirected paths reproduced `figure-data.json` and all 18 F1–F6 PNG/SVG/PDF files byte for byte.
+- **Anonymous build.**
+  - `main.tex` has no names, paths, hashes, URLs or "EEST". The only "the user" occurrences are v3's Appendix B text for 101/102.
+  - The nested lists render correctly at 3-space depth: contribution 5's sub-list, the §9 qualifier list, §11, and Appendix B to three levels.
+  - Table 7 and Figure 6 render. One layout regression is in finding 1.
+
+## SHOULD-FIX
+
+**1. Build regression on PDF page 6.**
+- *Evidence:*
+  - `build/main.log:450` has "Overfull \vbox (64.51582pt too high)" on page 6.
+  - The rendered page shows the MD-2 pseudo-code running into the bottom margin, with the page number "6" printed over "would take the union past 8 heads ends the path".
+  - v3's build review recorded 0 overfull boxes (`tmlr-build/reviews.md:19, 148`).
+  - The cause: Table 2's two new rows (draft l.212–213) now share the page with the unbreakable pseudo-code minipage (`md2tex.py:343–344`).
+- *Fix (untested, since I was not to run the build):* do either or both of the following, then rebuild and confirm that `main.log` has no `Overfull` line.
+  - Make the pseudo-code breakable by dropping the minipage wrapper.
+  - Shorten the new rows, e.g. E₆ source "C₃'s 19 frames with a gradable adjective (AI check)", check "none (AI gradability check only)"; C₆ check "AI check (44 of 130 flagged); the authors kept all 36 (Appendix B)".
+
+**2. "Every set holds 36 frames" (l.198) is now false.** E₆ holds 19.
+- *Fix:* "**The frame sets.** Every discovery and confirmation set holds 36 frames, and 106's exploration set E₆ holds 19; Table 2 says where each came from and what had run on it before."
+
+**3. The E₆→C₆ comparison is reported selectively (l.663–664; also l.157 and l.44).**
+- *Evidence:*
+  - The lock recorded all three E₆ medians as predictions (`preregistration.md@affa06e:12, 17, 22`).
+  - The draft says "predicted … the medians closely" but quotes only rec(T), the closest.
+  - `rec_cue` was 0.839/0.743/0.618 on E₆ against 0.809/0.730/0.572 on C₆. 70M's and 410M's E₆ values lie above C₆'s 95 % intervals [0.796, 0.829] and [0.557, 0.595].
+  - Table 1 lists such point-prediction misses for 103 and 105, but not for 106.
+- *Fix, l.663–664:* "**The exploration predicted the labels.** The lock also recorded E₆'s medians, compared descriptively: `rec(T)` 0.854, 0.804 and 0.776 (C₆: 0.848, 0.785, 0.786); `rec_cue` 0.839, 0.743 and 0.618 (C₆: 0.809, 0.730, 0.572); `rec_mid` 0.021, 0.010 and 0.005 (C₆: 0.016, 0.006, 0.005)." Trace: final-report@d6eeeca:163–169.
+- *Fix, Table 1's 106 "misses" cell:* "whole read weaker at distance 2 in 160M and 410M (paired −0.075, −0.073; 70M −0.010, interval includes 0); `rec_cue` below E₆'s medians in 70M and 410M (0.809 and 0.572 against 0.839 and 0.618) (all no force)".
+- *Fix, abstract l.44:* change "as the lock had predicted from an exploration" to "the labels the lock had predicted from an exploration".
+
+**4. Sufficiency and necessity are omitted for 106, and they qualify "carries most of the effect".**
+- *Evidence* (`report.md@d6eeeca:26–31, 61–66, 96–101`; `confirm-result.json`):
+  - 410M's cue part: ins 0.864, blk 0.299.
+  - The whole read's blk falls from 0.780/0.790 at distance 1 to 0.600/0.653 at distance 2 (410M/160M), while ins stays at 0.92–0.98. So the distance-2 drop is in necessity, as on template 2 (§8).
+  - By `CARRIES`' thresholds, the 410M cue part alone would not qualify: median 0.572 < 0.60, blk < 0.50. `CARRIES` was never applied to parts.
+  - Tables 3–5 report ins and blk; Table 7 does not.
+- *Fix, Table 7:* add rows "`rec(T)` ins / blk, d1": 0.905/0.820, 0.952/0.790, 0.963/0.780; "d2": 0.903/0.792, 0.923/0.653, 0.976/0.600; "`rec_cue` ins / blk": 0.887/0.742, 0.883/0.586, 0.864/0.299.
+- *Fix, "Carried, not unchanged":* add "The drop is in necessity: blocking T at distance 2 removes a median 0.653 (160M) and 0.600 (410M) of the shift, against 0.790 and 0.780 at distance 1. In 410M the cue part is mostly sufficiency (ins 0.864, blk 0.299)."
+- *Fix, contribution 5 and §10:* change "carries most of the effect" to "recovers a median 0.81, 0.73 and 0.57 of the shift (in 410M mostly as sufficiency)".
+- *Fix, §11 l.733–734:* append "; at distance 2 on C₆, about 40 % survives blocking it in 410M (106)."
+
+**5. The abstract omits the distance-2 drop (l.40–44),** although it reports 105's smaller effect and contribution 5 and §13 state the drop.
+- *Fix:* after "at most 0.016;" insert "the whole reads were weaker there than at distance 1 in 160M and 410M (paired medians −0.075 and −0.073), not clearly in 70M (−0.010);".
+
+**6. §9 does not explain why the output is split, and its "Three limits stay" list (l.681–687) is incomplete.**
+- *Evidence:*
+  - "relay" appears nowhere in v4. `RELAY_READ` is called "the mirror case" with no explanation. Design@8ccad6d:29–33 gives the reason for the split.
+  - The final report (l.235–252) and design §9 (l.381–386) also state these limits, which the draft lacks: "content" is an attention rule, not a causal test; the query changes between the two forms; C₆ differs from earlier frames (sub-word names, Latinate adjectives, multi-token verbs).
+- *Fix, insert before "The source split":* "Carrying the effect at distance 2 would not by itself exclude previous-token heads: if `very`'s representation took up the number from the cue in earlier layers, a head attending to `very` could relay it. So 106 splits each read's output by the position it reads from."
+- *Fix, l.681:* replace "Three limits stay:" with "The limits that stay:" and add two bullets:
+  - "**Content is an attention rule, not a causal test.** The causal evidence is the source split. The query also changes between the forms: at distance 2 the adjective follows `very`."
+  - "**C₆ differs from 103's frames** (rare names split into sub-words, longer Latinate adjectives, many multi-token verbs); the paired comparison within C₆ is unaffected."
+
+**7. The second round's cap is under-described (l.666).**
+- *Evidence:* recomputed from `attention_all`, the second round tested all 16 cue-attending heads in 70M, 32 of 37 in 160M and 32 of 82 in 410M, on E₆ only. The final report's review (S3) required stating this.
+- *Fix:* "The second round tested, each alone and on E₆ only, the heads outside T attending at least 0.1 to the cue at distance 2, capped at 32 per model: all 16 in 70M, 32 of 37 in 160M, 32 of 82 in 410M. None carried more than 0.123 through the cue (70M's L05.H07); untested heads and joint effects are not covered." Trace: final-report:183–187.
+
+**8. 410M's L07.H10 on E₆ is omitted (l.659–660).**
+- *Evidence:* on E₆ it attended more to `very` than to the cue (0.406 against 0.344), and its own qualifier was *mixed* (exploration-106.json@05c2a50). The final report's "For paper II's limit" paragraph keeps this (final-report:227–228).
+- *Fix:* append to the bullet: "on E₆ it attended more to `very` than to the cue (0.406 against 0.344; its own qualifier there was *mixed*)."
+
+**9. "not in where they look" (l.646–647) can read as attention being irrelevant,** which contradicts the attention finding.
+- *Fix:* "…not in a change of where they look between the `one` and `two` runs" (final-report:99).
+
+**10. Figure 2's caption gives a wrong reason for not drawing 106 (l.314).** The figure's own inclusion criteria (froze a frame set, locked, ran a model) cover 106's freeze, gate, exploration, lock and confirmation.
+- *Fix, l.314:* "The figure ends at 105; 106's phases (freeze, reproduction gate, an exploration on E₆, whose distance-1 forms had run in 103, the authors' check, lock and confirmation on C₆, in that order) are not drawn (§9, Appendix B)."
+- *Fix, l.300–301:* "…and each confirmation of 101–105 ran."
+
+**11. The conclusion (l.857–882) drops 106's failure and its main scope limit.**
+- *Evidence:*
+  - The failure list includes 105's "smaller effect" but not 106's.
+  - "What this is" and "What it is not" drop the verb confound that the preregistered reading carries.
+  - l.862, "took the effect from the cue's position", is too strong for 410M (0.572 of 0.786).
+- *Fix:*
+  - l.862: "took most of the effect from the cue's position and almost none from the inserted word".
+  - Add the bullet "in 106, a smaller effect at distance 2 for 160M and 410M;".
+  - Append to "What it is not": ", or a test that separates attraction to the cue from avoidance of the verb".
+  - Add to the next steps: "a test that separates attraction to the cue from avoidance of the verb (e.g. a non-verb two tokens before the adjective at distance 1)".
+
+**12. Figure 6's title overclaims (`make_figures.py:245`).** "T's effect comes from the cue's position" does not fit 410M, where the figure itself shows 0.572 against 0.786.
+- *Fix:* "With “very” inserted, most of T's effect is read from the cue's position", then rebuild.
+
+**13. The figures README's F6 entry sits outside the table.** It was appended at `figures/README.md:51` after the "Note on F1" paragraph, so it renders as paragraph text and the provenance table lacks F6.
+- *Fix:* move it after l.40, inside the table.
+
+## NOTEs
+
+14. **Header and stale ranges.** The header's change list omits §2's "Behavior and frames" parenthetical and the "Statistics (103–106)" heading, so "nothing else changes" is not literal. Stale ranges remain:
+    - l.189 "(103–105)": 106 uses the same weak-frame rule.
+    - l.215: D also served 106's gate.
+    - l.318–319: "§5–§8" and "103–105".
+15. **§8's "(§9 inserts a word to test this)" (l.487).** "this" is telling number-reading heads from previous-token heads, and §9 tests only the previous-token reading. Suggest "(§9 tests the previous-token reading; what the heads look for stays open)".
+16. **Table 7 and Figure 6 are never cited in the body text.** Every other table and figure is. Add "(Table 7, Figure 6)" in §9.
+17. **The new AI-tools sentence (l.66–68) is ambiguous.** Suggest: "…before the freeze, a check the authorization had reserved for the authors; the authors' own check of the frozen rows came before the lock (Appendix B)."
+18. **Appendix B 106 (l.1041–1053) could be more complete.**
+    - The restatement listed only the d2 forms with "two", and gave no AI verdicts, spares or E₆ sentences.
+    - The question form added option descriptions ("lock and confirm run next").
+    - The results were also in the assistant's memory file.
+    - The gate's two sentences had no check.
+    - "130 candidate rows" is more precise than "sentences".
+    - Worth adding: C₆ was frozen before the exploration ran, and no row was changed, so no row was chosen after it (user-check.json:224, 228; deviation@1d250f4:56–59).
+19. **Wording.**
+    - "the attention left beside the offset-1 key" (l.612): suggest "not on the offset-1 key".
+    - Label the share row of Table 7 as a paired median (content needs ≥ 0.10).
+    - The inner straight quotes in l.676 render as nested double quotes.
+20. **Figure 6 cosmetics.** The median labels are overprinted by the points (0.572, 0.730, 0.809). The panel order (410M first) is the reverse of Table 7's. The caption could note that the parts need not add up to the whole, and point to Table 7 for 410M's self part (0.100).
+21. **The split's exactness is not reported.** A referee will ask. Identity errors are ≤ 3.4e-6, and the all-sources split matched the whole patch within 3.2e-4 nat (final-report:277–286). Consider adding the split formula (design §5.4) and the per-head fixed-value caveat (final-report:129–131).
+22. **l.131–133.** The search's candidates were contributions 1–4 and the findings (l.851). Contribution 5 was not judged by the search, which ran before 106; its cluster C did cover position tests. Say so.
+23. **§3 step 3 (l.283–284).** 106's gate also rehearsed the d2 path on new sequences (two spent D frames with `very`). Only some of those arms are bit-for-bit.
+24. **"What the heads look for" (l.50, 684–685, 876).** Add "or something else" (final-report:239–241).
+25. **Length.** The abstract grew from 441 to 584 words, and the main text now runs to p. 21 (v3: about 17 pages). The AI footnote now sits wholly on p. 2. `tmlr-build/README.md` still describes v3's layout. The title does not name the position test; that is the author's decision.
+26. **Contribution 5 (l.118–122) lacks its interpretive limits.** Suggest adding "(the verb confound and what the heads look for remain open; §9)".
+
+**The re-check of the revised draft** (report received 2026-10-22T10:38:52.466Z):
+
+**Re-check verdict: READY WITH CHANGES.** I found 0 BLOCKERs, 1 SHOULD-FIX and 7 NOTEs.
+
+This is an AI review by a separate Claude agent, not human validation. It was read-only: no repository file was changed and no build was re-run. I ran only the checker; the figures were rebuilt and the pages rendered in scratch only (`/private/tmp/claude-501/-Users-gaborhorvath-ulenius-myprojects-neural-decompiler/1e9b7b17-f314-4497-8f93-aab17cd53f53/scratchpad/review-paper-v4/`).
+
+**Applied as stated:** S1–S13 and N14–N26, except where noted below.
+- **Checker:** PASS (8 quotes, 163 citation groups, 8 commits, 31 labels).
+- **Build:**
+  - `main.log` has no overfull box, only 5 underfull vboxes.
+  - The pseudo-code fits on p. 6 and Table 2 is on p. 7.
+  - The PDF has 29 pages, with references from p. 23.
+  - `main.tex` was built after the draft's last save and has no identifying strings.
+- **Numbers:**
+  - Table 7's ins/blk rows match `report.md@d6eeeca` (lines 28–31, 63–66, 98–101) and `confirm-result.json`.
+  - "About 40 %" is 1 − 0.600 (`report.md:65`).
+  - The E₆ medians match `preregistration.md@affa06e` (lines 12, 17, 22).
+  - The second-round counts (16/16, 32/37, 32/82) and L07.H10's 0.406/0.344 and *mixed* match `exploration-106.json`.
+- **Literature search timing:** it ran 2026-10-21 02:50–04:44, before 106's design at 22:57, as l.137 says.
+- **Figures:** a scratch rebuild reproduces `figure-data.json` and all 18 figure files byte for byte. F1–F5 equal HEAD, and the F6 PDF in the build equals the repository's.
+
+**SHOULD-FIX**
+
+1. **Table 1, l.164: "`rec_cue` below E₆'s in 70M and 410M".**
+   - C₆'s `rec_cue` is below E₆'s in all three models, including 160M (0.730 against 0.743).
+   - Only 70M's and 410M's E₆ values lie outside C₆'s intervals, which §9 states correctly.
+   - *Fix:* "`rec_cue` below E₆'s in all three, outside C₆'s intervals in 70M and 410M (no force)".
+
+**NOTEs**
+
+2. **l.281:** "verbatim for 102–105" should be "102–106". 106's design and implementation reviews are both recorded verbatim (`docs/superpowers/specs/2026-10-21-experiment-106-design-reviews.md`, `…/2026-10-22-experiment-106-implementation-reviews.md`).
+3. **Length and footnote placement.**
+   - l.10 says "about 21 pages". `tmlr-build/README.md:80` says "about 22 for v4", and the PDF agrees with 22: p. 22 is full main text and the references start on p. 23. Use "about 22".
+   - The README's line that the AI statement "starts as a footnote on page 1 and continues on page 2" is stale: the abstract now fills p. 1 and the statement sits wholly on p. 2.
+4. **l.623:** "The split is exact up to float error" states as fact what the record gives as an attribution: the review "attributed this to the float32 floor, which was not tested directly for 410M" (final report, lines 280–281).
+   - *Fix:* "…within 3.2e-4 nat, which the gate's AI review attributed to float32 rounding (not tested directly for 410M), and…".
+5. **l.640:** the trace for "the first 36 eligible, fresh rows … kept without a note (it flagged 44)" points to final report lines 6–16 and 155–161, which state none of those facts.
+   - *Fix:* add `design@8ccad6d:87–89, 96` or `user-check.json@398c021:224`.
+6. **Abstract, l.48:** "These were the labels the lock had predicted" follows a sentence of numbers and drops, not labels.
+   - *Fix:* "The labels these give (`CUE_READ`, content, and `CARRIES_AT_DISTANCE`, in all three models) were those the lock had predicted from an exploration."
+7. **l.679:** "The drop is in necessity" is slightly too strong, because 160M's installation also falls (0.952 → 0.923; `report.md:28, 30`).
+   - *Fix:* "mostly in necessity".
+8. **Figure 6:** the white label boxes (alpha 0.85) hide a few points just above each median, e.g. 70M "from the cue" at 0.84–0.86. Optionally, put the labels beside the bars.

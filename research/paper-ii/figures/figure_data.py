@@ -33,6 +33,7 @@ SOURCES = {
     "discovery_105": ("experiments/105-cross-template-read/discovery-105.json", "1a9a11a"),
     "frames_105": ("experiments/105-cross-template-read/frames-105.json", "d073751"),
     "confirmation_104": ("experiments/104-read-specificity-controls/confirmation-104.json", "daebe73"),
+    "confirm_106": ("experiments/106-position-test/confirm-result.json", "4d1a374"),
 }
 
 E101 = "experiments/101-read-component-intervention"
@@ -194,6 +195,16 @@ def main() -> None:
 
     # F5: the protocol and data timeline of 101-105.
     data["F5"] = timeline()
+
+    # F6: Experiment 106 on C₆: T's per-frame rec at distance 1 and 2, and the parts of its distance-2 output read from the
+    # cue's position and from the inserted word " very".
+    f6 = {}
+    for tag, label in (("p410", "410M: T₄₁₀"), ("p160", "160M: T₁₆₀"), ("p70", "70M: T₇₀")):
+        score = rec["confirm_106"]["results"][tag]["score"]
+        arms = (("d1_whole", "d1", "T-whole"), ("d2_whole", "d2", "T-whole"), ("d2_cue", "d2", "T-cue"), ("d2_mid", "d2", "T-mid"))
+        f6[tag] = {"label": label, **{key: score[distance]["per_arm"][arm]["rec"] for key, distance, arm in arms},
+                   "provenance": [provenance("confirm_106", f"results.{tag}.score.{distance}.per_arm.{arm}.rec") for _, distance, arm in arms]}
+    data["F6"] = f6
     OUT.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)}")
 

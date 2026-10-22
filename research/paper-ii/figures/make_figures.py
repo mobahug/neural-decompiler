@@ -222,10 +222,36 @@ def figure_5() -> None:
     save(fig, "F5-protocol-timeline")
 
 
+def figure_6() -> None:
+    """Experiment 106 on C₆: T's per-frame recovery at distance 1 and 2, and the parts of its distance-2 output read from
+    the cue's position and from the inserted word " very"."""
+    strips = [("d1_whole", "T\nd = 1", GRAY), ("d2_whole", "T\nd = 2", GRAY), ("d2_cue", "from\nthe cue", BLUE), ("d2_mid", "from\n“very”", ORANGE)]
+    fig, axes = plt.subplots(1, 3, figsize=(7.6, 3.3), sharey=True)
+    for ax, tag in zip(axes, ("p70", "p160", "p410")):  # Table 7's order
+        entry = DATA["F6"][tag]
+        ticks = []
+        for i, (key, label, color) in enumerate(strips):
+            values = sorted(entry[key].values())
+            ax.scatter([i + d for d in jitter(len(values), 0.17)], values, s=9, color=color, alpha=0.6, edgecolor="none", zorder=2)
+            m = statistics.median(values)
+            ax.plot([i - 0.24, i + 0.24], [m, m], color=INK, linewidth=2, solid_capstyle="round", zorder=4)
+            ticks.append(f"{label}\n{m:.3f}")  # the median, under its strip
+        ax.set_xticks(range(len(strips)), ticks, fontsize=7.5)
+        ax.set_xlim(-0.6, len(strips) - 0.4)
+        ax.set_ylim(-0.12, 1.08)
+        ax.axhline(0, color=INK2, linewidth=0.8)
+        ax.set_title(entry["label"], fontsize=9)
+        tidy(ax)
+    axes[0].set_ylabel("rec per frame (bar: median, value below)")
+    fig.suptitle("With “very” inserted, most of T's effect is read from the cue's position", fontsize=10, fontweight="bold", y=1.02)
+    save(fig, "F6-position-test")
+
+
 if __name__ == "__main__":
     figure_1()
     figure_2()
     figure_3()
     figure_4()
     figure_5()
+    figure_6()
     print("wrote", sorted(p.name for p in HERE.glob("F*.png")))
