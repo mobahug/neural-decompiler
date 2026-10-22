@@ -1,0 +1,256 @@
+{
+ "experiment": "106",
+ "kind": "user check of C6",
+ "checker": "the user (mobahug), in the Claude Code session",
+ "date": "2026-10-22",
+ "instructions": "Experiment 106's check of C₆, before the lock. Judge the sentences only, without consulting the exploration's results.\nBelow are the 36 frozen C₆ rows in both forms (\"… two <adjective> ___\" and \"… two very <adjective> ___\"; the model must\npredict a plural noun after \"two\", a singular noun after \"one\"), with the AI check's verdicts; then the ordered spares\n(used only to replace a row you flag), with their AI notes; then E₆'s 19 exploratory sentences (no decision is needed;\nany view you give is recorded and changes nothing). Flag a row if: (1) either form is unnatural, with either cue;\n(2) \"very\" does not fit the adjective; (3) the adjective can read as a noun or an adverb, or the frame invites a\nresultative or depictive reading (\"honed one very sharp\"), so the next word need not be a noun; (4) the verb can take\n\"one another\" as an animate object (103's strict rule: figurative uses and particle idioms included); (5) the verb\ninvites a reading other than a plural inanimate object after \"two\". A flag needs its rule number. How do you decide?\nOptions: keep all 36; flag some (give the numbers and rules); or waive the check (then C₆ stays as the AI check left it).",
+ "exploration_results_shown": false,
+ "answer": "Keep all 36",
+ "waiver": null,
+ "decisions": {
+  "630": {
+   "decision": "keep",
+   "text": "Pernilla and Rolf rented {cue} comfortable"
+  },
+  "657": {
+   "decision": "keep",
+   "text": "Liv and Mette unpacked {cue} detailed"
+  },
+  "662": {
+   "decision": "keep",
+   "text": "Alva and Leni repaired {cue} unusual"
+  },
+  "663": {
+   "decision": "keep",
+   "text": "Stina and Hege assembled {cue} complicated"
+  },
+  "664": {
+   "decision": "keep",
+   "text": "Linn and Unn printed {cue} elaborate"
+  },
+  "670": {
+   "decision": "keep",
+   "text": "Lilja and Malin displayed {cue} impressive"
+  },
+  "675": {
+   "decision": "keep",
+   "text": "Edda and Gunn refurbished {cue} advanced"
+  },
+  "679": {
+   "decision": "keep",
+   "text": "Jorid and Lise calibrated {cue} sophisticated"
+  },
+  "683": {
+   "decision": "keep",
+   "text": "Joakim and Morten translated {cue} interesting"
+  },
+  "684": {
+   "decision": "keep",
+   "text": "Ebbe and Bo photocopied {cue} accurate"
+  },
+  "686": {
+   "decision": "keep",
+   "text": "Jarle and Finn stocked {cue} affordable"
+  },
+  "687": {
+   "decision": "keep",
+   "text": "Mads and Pelle staged {cue} dramatic"
+  },
+  "688": {
+   "decision": "keep",
+   "text": "Stig and Vidar stored {cue} dangerous"
+  },
+  "691": {
+   "decision": "keep",
+   "text": "Ottilie and Farah stacked {cue} reflective"
+  },
+  "695": {
+   "decision": "keep",
+   "text": "Orvar and Nadja engraved {cue} intricate"
+  },
+  "697": {
+   "decision": "keep",
+   "text": "Laila and Tarja purchased {cue} sensible"
+  },
+  "701": {
+   "decision": "keep",
+   "text": "Niilo and Onni simmered {cue} hearty"
+  },
+  "703": {
+   "decision": "keep",
+   "text": "Jukka and Riitta exhibited {cue} decorative"
+  },
+  "704": {
+   "decision": "keep",
+   "text": "Kerttu and Taisto designed {cue} functional"
+  },
+  "707": {
+   "decision": "keep",
+   "text": "Martti and Oiva cataloged {cue} peculiar"
+  },
+  "708": {
+   "decision": "keep",
+   "text": "Agda and Bodo designed {cue} angular"
+  },
+  "709": {
+   "decision": "keep",
+   "text": "Ceri and Dorit printed {cue} distinctive"
+  },
+  "711": {
+   "decision": "keep",
+   "text": "Gesa and Hauke imported {cue} inexpensive"
+  },
+  "712": {
+   "decision": "keep",
+   "text": "Imke and Jorn glued {cue} irregular"
+  },
+  "713": {
+   "decision": "keep",
+   "text": "Peer and Piet upholstered {cue} uncomfortable"
+  },
+  "716": {
+   "decision": "keep",
+   "text": "Silke and Ole unboxed {cue} versatile"
+  },
+  "717": {
+   "decision": "keep",
+   "text": "Rieke and Thore reprinted {cue} iconic"
+  },
+  "718": {
+   "decision": "keep",
+   "text": "Ulrike and Wolf unearthed {cue} mysterious"
+  },
+  "719": {
+   "decision": "keep",
+   "text": "Antje and Bente crafted {cue} realistic"
+  },
+  "721": {
+   "decision": "keep",
+   "text": "Enno and Frauke installed {cue} effective"
+  },
+  "722": {
+   "decision": "keep",
+   "text": "Gesche and Heiko exhibited {cue} bizarre"
+  },
+  "723": {
+   "decision": "keep",
+   "text": "Insa and Jannes upgraded {cue} outdated"
+  },
+  "724": {
+   "decision": "keep",
+   "text": "Kerstin and Lutz leased {cue} economical"
+  },
+  "726": {
+   "decision": "keep",
+   "text": "Ocke and Pauline patented {cue} innovative"
+  },
+  "727": {
+   "decision": "keep",
+   "text": "Uwe and Vicco unloaded {cue} cumbersome"
+  },
+  "728": {
+   "decision": "keep",
+   "text": "Arne and Wenke grafted {cue} resilient"
+  }
+ },
+ "how_asked": {
+  "material": {
+   "path": "experiments/106-position-test/evidence/user-check-material-2026-10-22.md",
+   "committed_in": "4704bfb (the freeze, 2026-10-22 01:55 EEST), before reproduce and explore ran",
+   "sha256": "92b8c196bdb49ba8066eb3dec306cea2338980bb028b834ff09605f8b8cd3d71",
+   "sent_to_user": "as a file in the session (SendUserFile) at 2026-10-21T23:45:30.004Z (02:45 EEST on 2026-10-22), after the exploration's commit; its caption, verbatim: \"Experiment 106: your one check before the confirmation — 36 sentences (both forms), the spares, and the question. Written before any results existed.\"",
+   "read_by_user": "not recorded: the user had said they were going to sleep (\"work all night i go to sleep, ...\"), and their next message came at 07:15 EEST (\"so whatsup ?\"); whether they opened the file before answering is not known"
+  },
+  "user_message_before_the_question": {
+   "time": "2026-10-22T04:15:35.584Z",
+   "text": "so whatsup ?"
+  },
+  "chat_message": {
+   "time": "2026-10-22T04:16:18.693Z",
+   "author": "the assistant (Claude)",
+   "text": "Overnight, 106 got through everything that doesn't need you: design reviewed (four revisions), code reviewed, the 36 test sentences frozen, the reproduction check passed, and the exploration run. The exploration's results are sealed until you check the sentences, so your check stays blind. Confirmation takes about 30 minutes after your answer.\n\n**The check.** Judge the sentences only. Flag a row if:\n1. either form is unnatural (with \"one\" or \"two\");\n2. \"very\" doesn't fit the adjective;\n3. the adjective can read as a noun or an adverb, or the frame suggests a result reading (\"honed one very sharp\");\n4. the verb can take \"one another\" with a person as object, including figurative uses and particle idioms;\n5. the verb invites anything other than a plural object after \"two\".\n\nThe 36 sentences (shown at distance 2; distance 1 is the same without \"very\"):\n630 Pernilla and Rolf rented two very comfortable ___ · 657 Liv and Mette unpacked two very detailed ___ · 662 Alva and Leni repaired two very unusual ___ · 663 Stina and Hege assembled two very complicated ___ · 664 Linn and Unn printed two very elaborate ___ · 670 Lilja and Malin displayed two very impressive ___ · 675 Edda and Gunn refurbished two very advanced ___ · 679 Jorid and Lise calibrated two very sophisticated ___ · 683 Joakim and Morten translated two very interesting ___ · 684 Ebbe and Bo photocopied two very accurate ___ · 686 Jarle and Finn stocked two very affordable ___ · 687 Mads and Pelle staged two very dramatic ___ · 688 Stig and Vidar stored two very dangerous ___ · 691 Ottilie and Farah stacked two very reflective ___ · 695 Orvar and Nadja engraved two very intricate ___ · 697 Laila and Tarja purchased two very sensible ___ · 701 Niilo and Onni simmered two very hearty ___ · 703 Jukka and Riitta exhibited two very decorative ___ · 704 Kerttu and Taisto designed two very functional ___ · 707 Martti and Oiva cataloged two very peculiar ___ · 708 Agda and Bodo designed two very angular ___ · 709 Ceri and Dorit printed two very distinctive ___ · 711 Gesa and Hauke imported two very inexpensive ___ · 712 Imke and Jorn glued two very irregular ___ · 713 Peer and Piet upholstered two very uncomfortable ___ · 716 Silke and Ole unboxed two very versatile ___ · 717 Rieke and Thore reprinted two very iconic ___ · 718 Ulrike and Wolf unearthed two very mysterious ___ · 719 Antje and Bente crafted two very realistic ___ · 721 Enno and Frauke installed two very effective ___ · 722 Gesche and Heiko exhibited two very bizarre ___ · 723 Insa and Jannes upgraded two very outdated ___ · 724 Kerstin and Lutz leased two very economical ___ · 726 Ocke and Pauline patented two very innovative ___ · 727 Uwe and Vicco unloaded two very cumbersome ___ · 728 Arne and Wenke grafted two very resilient ___\n\nIf you flag a row, it's replaced from the spares in order: 729 first (clean), then rows the AI marked borderline. The full sheet I sent earlier lists them."
+  },
+  "question_form": {
+   "time": "2026-10-22T04:16:22.063Z",
+   "tool": "AskUserQuestion",
+   "input": {
+    "questions": [
+     {
+      "question": "Experiment 106's check of C₆, before the lock: judging the 36 sentences only, without consulting the exploration's results, how do you decide?",
+      "header": "C₆ check",
+      "multiSelect": false,
+      "options": [
+       {
+        "label": "Keep all 36",
+        "description": "No flags. C₆ is the 36 frozen rows; lock and confirm run next (~30 min)."
+       },
+       {
+        "label": "Flag some",
+        "description": "Choose this, then type the row numbers and rule numbers in the notes (e.g. '713 rule 5'). Flagged rows are replaced from the spares in order."
+       },
+       {
+        "label": "Waive the check",
+        "description": "C₆ stays as the AI check left it; every label says 'checked by an AI agent only (the user waived the check)'."
+       },
+       {
+        "label": "Show results first",
+        "description": "See the exploration's results before deciding; your check is then recorded as not blind."
+       }
+      ]
+     },
+     {
+      "question": "Have you seen any of the exploration's results (e.g. labels or numbers in tool outputs higher up in this session)?",
+      "header": "Blindness",
+      "multiSelect": false,
+      "options": [
+       {
+        "label": "No",
+        "description": "Recorded as exploration_results_shown: false."
+       },
+       {
+        "label": "Yes",
+        "description": "Recorded as exploration_results_shown: true."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "answer_received": {
+   "time": "2026-10-22T05:33:50.785Z",
+   "tool_result": "Your questions have been answered: \"Experiment 106's check of C₆, before the lock: judging the 36 sentences only, without consulting the exploration's results, how do you decide?\"=\"Keep all 36\", \"Have you seen any of the exploration's results (e.g. labels or numbers in tool outputs higher up in this session)?\"=\"No\". You can now continue with these answers in mind."
+  }
+ },
+ "deviation": "The question in `instructions` (the committed material's wording) reached the user only in the file sent at 02:45 EEST. The user answered the restatement in the assistant's chat message (07:16 EEST, after the user asked for the status) and the question form, both quoted verbatim in `how_asked` (their wording is also in `instructions_as_asked`). The restatement differs from the committed wording:\n- It omits the sentence 'the model must predict a plural noun after \"two\", a singular noun after \"one\"'.\n- Rule 1 says '(with \"one\" or \"two\")' for 'with either cue'; this is the same rule.\n- Rule 3 says 'the frame suggests a result reading' where the committed rule says 'the frame invites a resultative or depictive reading (...), so the next word need not be a noun'. This is narrower: it has no depictive reading and no next-word criterion.\n- Rule 4 says 'with a person as object' where the committed rule says 'as an animate object (103's strict rule ...)'. This is narrower in wording, although in these frames 'one another' can only denote the two named people.\n- Rule 5 says 'anything other than a plural object' where the committed rule says 'a reading other than a plural inanimate object'. This is narrower: a plural animate object is not flagged.\n- The chat listed the 36 rows at distance 2 with 'two' only (distance 1 described as 'the same without \"very\"'). It gave no AI verdicts, spares or E6 sentences, and did not invite a view of E6; it pointed to the sheet sent earlier.\n- The question form shortened the question and added a fourth option, 'Show results first'. It added option descriptions that the committed question lacks: on 'Keep all 36', 'lock and confirm run next (~30 min)'; on 'Flag some', the example '713 rule 5', which names a frozen row. It also added a second question, on blindness.\n- The chat message opened with a preface the committed question lacks: that the exploration's results \"are sealed until you check the sentences, so your check stays blind\", and \"Confirmation takes about 30 minutes after your answer.\"\nUnder the narrower wording of rules 3, 4 and 5, a row could be kept that the committed wording would flag. This record's AI integrity review found no such row plausible under rules 3 and 4. Under rule 5 it found only weak secondary animate readings (707 most), all in rows the AI check kept without a note under a rule 5 that names inanimate objects. The user's answer is recorded as given.\nThe AI check, which kept all 36 rows without a note, applied rules that contain the committed wording: agent C's near-verbatim rules (block C.1) for row 630, agent A's row; and agent B's rules 1-6 (block B.1), with round 3's explicit resultative-or-depictive rule, for the other 35.",
+ "blindness": {
+  "question": "Have you seen any of the exploration's results (e.g. labels or numbers in tool outputs higher up in this session)?",
+  "answer": "No",
+  "note": "No assistant message, push notification, file caption or session title showed an exploration result.\nAfter the exploration, the assistant's messages reported only that it ran once with no incidents, no stops and no identity failures; that its distance-1 runs equal 103's archive; and that the lock's dry check re-derived the exploration exactly, with nothing stopping the lock. The confirmation run counts it gave are fixed by the design.\nTool calls (inputs and outputs) and subagent reports in this session contain exploration results from about 02:33 EEST on, that is, before the material was sent. One of them, the memory update at 02:45:26 EEST, also wrote the results into the assistant's memory file for 106, outside the repository; that file was not shown to the user.\nAt 02:47 EEST the assistant told the user that tool outputs higher up show the results, and asked them to answer from the sheet. The user answered that they had not seen any. `exploration_results_shown` is false on that basis."
+ },
+ "instructions_as_asked": {
+  "chat_message_check_section": "**The check.** Judge the sentences only. Flag a row if:\n1. either form is unnatural (with \"one\" or \"two\");\n2. \"very\" doesn't fit the adjective;\n3. the adjective can read as a noun or an adverb, or the frame suggests a result reading (\"honed one very sharp\");\n4. the verb can take \"one another\" with a person as object, including figurative uses and particle idioms;\n5. the verb invites anything other than a plural object after \"two\".\n\nThe 36 sentences (shown at distance 2; distance 1 is the same without \"very\"):\n630 Pernilla and Rolf rented two very comfortable ___ · 657 Liv and Mette unpacked two very detailed ___ · 662 Alva and Leni repaired two very unusual ___ · 663 Stina and Hege assembled two very complicated ___ · 664 Linn and Unn printed two very elaborate ___ · 670 Lilja and Malin displayed two very impressive ___ · 675 Edda and Gunn refurbished two very advanced ___ · 679 Jorid and Lise calibrated two very sophisticated ___ · 683 Joakim and Morten translated two very interesting ___ · 684 Ebbe and Bo photocopied two very accurate ___ · 686 Jarle and Finn stocked two very affordable ___ · 687 Mads and Pelle staged two very dramatic ___ · 688 Stig and Vidar stored two very dangerous ___ · 691 Ottilie and Farah stacked two very reflective ___ · 695 Orvar and Nadja engraved two very intricate ___ · 697 Laila and Tarja purchased two very sensible ___ · 701 Niilo and Onni simmered two very hearty ___ · 703 Jukka and Riitta exhibited two very decorative ___ · 704 Kerttu and Taisto designed two very functional ___ · 707 Martti and Oiva cataloged two very peculiar ___ · 708 Agda and Bodo designed two very angular ___ · 709 Ceri and Dorit printed two very distinctive ___ · 711 Gesa and Hauke imported two very inexpensive ___ · 712 Imke and Jorn glued two very irregular ___ · 713 Peer and Piet upholstered two very uncomfortable ___ · 716 Silke and Ole unboxed two very versatile ___ · 717 Rieke and Thore reprinted two very iconic ___ · 718 Ulrike and Wolf unearthed two very mysterious ___ · 719 Antje and Bente crafted two very realistic ___ · 721 Enno and Frauke installed two very effective ___ · 722 Gesche and Heiko exhibited two very bizarre ___ · 723 Insa and Jannes upgraded two very outdated ___ · 724 Kerstin and Lutz leased two very economical ___ · 726 Ocke and Pauline patented two very innovative ___ · 727 Uwe and Vicco unloaded two very cumbersome ___ · 728 Arne and Wenke grafted two very resilient ___\n\nIf you flag a row, it's replaced from the spares in order: 729 first (clean), then rows the AI marked borderline. The full sheet I sent earlier lists them.",
+  "question_form_first_question": {
+   "question": "Experiment 106's check of C₆, before the lock: judging the 36 sentences only, without consulting the exploration's results, how do you decide?",
+   "options": [
+    {
+     "label": "Keep all 36",
+     "description": "No flags. C₆ is the 36 frozen rows; lock and confirm run next (~30 min)."
+    },
+    {
+     "label": "Flag some",
+     "description": "Choose this, then type the row numbers and rule numbers in the notes (e.g. '713 rule 5'). Flagged rows are replaced from the spares in order."
+    },
+    {
+     "label": "Waive the check",
+     "description": "C₆ stays as the AI check left it; every label says 'checked by an AI agent only (the user waived the check)'."
+    },
+    {
+     "label": "Show results first",
+     "description": "See the exploration's results before deciding; your check is then recorded as not blind."
+    }
+   ]
+  },
+  "note": "The wording the user answered (verbatim parts of `how_asked`); `instructions` holds the committed wording, which reached the user only in the file sent at 02:45 EEST. See `deviation`."
+ },
+ "decisions_note": "The 36 per-row entries apply the user's single answer, \"Keep all 36\" (the first option of the question form), to each frozen C6 row; the user gave no separate per-row decisions or notes. The answer came 77 minutes after the question form (07:16 to 08:33 EEST)."
+}
