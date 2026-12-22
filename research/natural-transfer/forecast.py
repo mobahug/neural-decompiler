@@ -4,7 +4,7 @@ import time
 import numpy as np
 import torch
 
-from common import MODELS, settings, start, finish, verify
+from common import MODELS, read, settings, start, finish, verify
 from corpus import cache
 from engine import Model, ordinary, batches, observed, FILES
 from proposals import PROPOSE, LOCATORS, surface, make, details
@@ -50,7 +50,7 @@ def collect(dataset, model, lock, start_time):
         att = out[name+"_att"]
         np.testing.assert_allclose(att.sum(1), 1., atol=1e-5, rtol=0.)
         out[name+"_strict"] = surface(dataset, model, att)
-        out.update(make(rows, out, name, lock[name]))
+        out.update(make(read("index.json")["rows"], out, name, lock[name]))
     return out
 
 

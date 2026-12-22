@@ -10,3 +10,9 @@
   scores or intervention outcomes. The corrected pass slices the first 48
   rows, matching the layout of all other recipient fields. Restarted both
   models from the beginning with the same design, IDs and locks.
+* In the next attempt the final assembly of Pythia's proposals expected
+  the public position index but received the private token cache. A
+  `KeyError` on the model name stopped the run. No score was printed
+  or saved. The call now uses the matching rows of the public index.
+  Tested the complete assembly with artificial uniform probabilities
+  before restarting the same ordinary runs.
