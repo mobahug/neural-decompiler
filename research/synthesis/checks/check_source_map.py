@@ -31,7 +31,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path("/Users/gaborhorvath-ulenius/myprojects/neural-decompiler")
+ROOT = Path(__file__).resolve().parents[3]
 PIN = "d7c5e6279e171ef0d8d8bc8aa4b8b512356d962e"
 PATH = r"(?:[0-9]{3}|[A-Za-z0-9_./-]+\.(?:md|json|py))"
 LINES = r"[0-9]+(?:–[0-9]+)?(?:,\s*(?![0-9]{3}(?:@[0-9a-f]+)?:)[0-9]+(?:–[0-9]+)?)*"
@@ -46,7 +46,7 @@ NON_COMMITS = {"e93a9faa9c77e5d09219f6c868bfc7a1bd65593c": "the pinned Pythia-70
 
 
 def git(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "--no-optional-locks", *args], cwd=ROOT, capture_output=True, text=True)
+    return subprocess.run(["git", "--no-optional-locks", *args], cwd=ROOT, capture_output=True, encoding="utf-8")
 
 
 def readme_of(number: str, rev: str) -> str | None:
