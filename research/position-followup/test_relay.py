@@ -1,11 +1,15 @@
 """Run with python -m unittest -v test_relay from this directory. No network or weights."""
 import math
+import json
 import unittest
 from types import SimpleNamespace
 
 import numpy as np
 
-from inputs import SETS, nouns, population
+from inputs import HERE, SETS, nouns, population
+from measure import FILES, SENDER, gate, incoming
+from replay import stamp
+from summarize import comparisons, decide
 from model import attention_weights, gelu, rotate
 from patches import edit, shares, source, swap
 
@@ -59,6 +63,48 @@ class Tests(unittest.TestCase):
                                    [-0.158655254, 0, 0.841344746], rtol=1e-6)
         w = attention_weights(np.array([2., 2., 100.]), np.array([True, True, False]))
         np.testing.assert_allclose(w, [0.5, 0.5, 0])
+
+    def test_gate_requires_complete_agreement(self):
+        data = json.loads((HERE / "replay.json").read_bytes())
+        meta = stamp(FILES)
+        gate(data, meta)
+        data["sets"]["C6-d2"]["checks"]["shares"]["n"] -= 1
+        with self.assertRaises(ValueError):
+            gate(data, meta)
+
+    def test_hybrid_direction_and_no_direct_path(self):
+        # Two plain self terms .2*10, .3*20. Mixed terms .1*30 and .4*40.
+        n = len(SENDER)
+        z = np.full((2, 5, 1), 19.)
+        a = np.zeros((2, 5, 3))
+        a[:, 4, -1] = [0.2, 0.3]
+        v = np.zeros((2, 5, 3, 1))
+        v[:, 4, -1, 0] = [10., 20.]
+        ha = np.tile(a, (n, 1, 1, 1))
+        ha[:, :, 4, -1] = [0.1, 0.4]
+        hv = np.zeros((n, 2, 5, 1))
+        hv[:, :, 4, 0] = [30., 40.]
+        hz = np.full((n, 2, 5, 1), -1000.)
+        batch = SimpleNamespace(states={17: SimpleNamespace(attention=a, values=v, z=z)},
+                                attention=lambda x, i: (hz, ha, hv))
+        out = incoming(batch, None, 2)
+        np.testing.assert_allclose(out["via.H02"].ravel(), [20., 29.])
+        np.testing.assert_allclose(out["rest.H02"].ravel(), [33., 16.])
+        np.testing.assert_allclose(out["viaV.H02"].ravel(), [23., 25.])
+        np.testing.assert_allclose(out["viaWhole.H02"].ravel(), [-1000., -1000.])
+        np.testing.assert_allclose(out["viaCue.H02"].ravel(), [19., 19.])
+
+    def test_no_single_screen_can_force_decision(self):
+        d = {f"H02_minus_H{i:02d}": {"median": 0.1} for i in range(16) if i != 2}
+        d.update({k: {"median": 0.1} for k in ("C_minus_A", "C_minus_B", "value_half_margin",
+                  "value_minus_weight", "via_half_margin", "removed_half_margin")})
+        a = {k: {"rec": {"median": m, "positive": 27}} for k, m in
+             (("self.C", 0.1), ("self.AB", 0.0), ("via.H02", 0.06))}
+        self.assertTrue(decide({"paired": d, "arms": a})["all_pass"])
+        for k in d:
+            d[k]["median"] = -0.01
+            self.assertFalse(decide({"paired": d, "arms": a})["all_pass"])
+            d[k]["median"] = 0.1
 
 
 if __name__ == "__main__":
