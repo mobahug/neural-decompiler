@@ -6,3 +6,7 @@
   implementation wrongly demanded one ID pair per stem. It now averages the
   differences of the distinct observed ID pairs within a stem before the
   equal-stem average. No example, score, threshold or split changed.
+* A synthetic test of the projection analysis caught a missing transpose
+  before the first score run. The two columns were being unpacked on
+  the example axis. The fix unpacks the parallel and residual effects
+  by column. The archived model outputs and definitions are unchanged.

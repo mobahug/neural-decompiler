@@ -14,7 +14,7 @@ def analyze(s, c, target, proj, label, boot):
     result = dict(mean=mean(y), absolute=mean(abs(y)), methods={})
     loss = {}
     for j, k in enumerate(label["methods"]):
-        par, rem = s[:, None]*(c[:, None]-proj[:, j])
+        par, rem = (s[:, None]*(c[:, None]-proj[:, j])).T
         diff = abs(y-par)
         loss[k] = diff
         ratio, rel, left = mean(par)/mean(y), mean(diff)/mean(abs(y)), mean(abs(rem))/mean(abs(y))
