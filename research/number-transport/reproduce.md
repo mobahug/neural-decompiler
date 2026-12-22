@@ -110,7 +110,8 @@ and the checkpoint. They are separate code paths by the same author.
 
 These are 6,688 comparisons, with some repeated ordinary scores. The
 post-test [integration check](integrated-check.json) adds 1,040 dense
-scores. These numerical checks include many variants of the same sentence.
+scores with maximum error 0.000438, for 7,728 comparisons. These
+numerical checks include many variants of the same sentence.
 
 ## Chronology
 
@@ -132,8 +133,11 @@ neither independent registration nor an external timestamp.
 | Matched directions, forecasts, edits, decisions | `45b291e`, `4b5e132`, `1b85e15`, `b00c00d` |
 | Primary measurements, primary and secondary decisions | `24e825f`, `7962432`, `aaf295c` |
 | One-sentence plan, coefficients, forecasts, edits, decisions | `f32d113`, `762d733`, `4b704f7`, `f201759`, `f90e73e` |
+| Integration plan and executable, separate reference, measurements | `f9f3b0f`, `a1b2a05`, `12e808a` |
 
-No held-out measurement was rerun for selection. The first one-sentence
+All 265 recorded input hashes agreed with the 23 Git snapshots at the
+start of their respective runs. No held-out measurement was rerun for selection.
+The first one-sentence
 forecast launch stopped at the clean-tree guard because a parallel reference
 run had just finished. It started after committing that evidence. The
 original calibration boundary issue occurred on development alone.

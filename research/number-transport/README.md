@@ -12,6 +12,10 @@ turn its change into a new verb preference.
 [Primary study](design.md) · [Two-word test](window-plan.md) ·
 [Matched orders](matched-plan.md) · [Single-sentence test](solo-plan.md)
 
+To inspect individual predictions, open the [11,520-row CSV](examples.csv)
+or run `python -B inspect_prefix.py M2a 58` from this folder. The latter
+reconstructs the second example below from stored measurements.
+
 This is local research on one deduplicated Pythia-410M checkpoint.
 It extends [the preceding-token test](../controller-transfer/ending-note.md).
 Earlier claims and experiments remain unchanged. The primary study and the
@@ -104,8 +108,8 @@ No opposite-number input is needed for the following practical rule.
    64-dimensional mixed output. Continue the ordinary forward computation.
 
 [compact.py](compact.py) and [solo-lock.json](solo-lock.json) implement this
-small rule. The locator and the one-sentence edit were evaluated separately.
-A combined automatic pipeline on new, unannotated text remains untested.
+small rule. The original comparison supplied the intended subject to all
+methods. We later combined the locator with the edit in the audit below.
 
 | One-sentence edit | MAE to the head effect |
 |---|---:|
@@ -127,6 +131,36 @@ versus 0.414 for the direct direction, a 9.3% reduction. The gap favored the
 gradient [0.029, 0.049] nats but missed the 10% criterion and reversed for
 first subjects. Giving each direction an extra development scale factor left
 the best comparison unchanged. The earlier 21.5% win is specific to its test.
+
+## Running the pieces together
+
+The [integration audit](integration-results.json) revisited every test row
+after selecting the simple sum. It used the original token pieces and the
+attention row at one head. The code looked for three nouns immediately
+following *the*, selected one with the two-token attention sum and used a
+final *s* as the plural indicator. It then applied the proposed edit with
+no donor, supplied subject or number label. The actual subject swap remained
+the reference, including when the code chose the wrong noun.
+
+| Reused evaluation | Correct subject | Matched verb choice | Sum MAE | Constant MAE | Two-coefficient MAE |
+|---|---:|---:|---:|---:|---:|
+| Initial routing test | 7,680 / 7,680 | 7,680 / 7,680 | 0.651 | **0.580** | 0.881 |
+| Matched word orders | 1,531 / 1,536 | 1,521 / 1,536 | **0.526** | 0.589 | 0.652 |
+| Single-sentence stress test | 2,291 / 2,304 | 2,294 / 2,304 | **0.595** | 0.739 | 0.812 |
+
+These errors are relative to the whole-head **intervention** in nats.
+All rows were editable. On the second example above, the noun *comics*
+received 0.516 attention and the word *from* received 0.459. The rule
+added 2.998 along the learned direction, changing the verb margin by
++3.830 nats. The whole head moved it +3.847. The separate paired-value
+experiment in the first table used a different scalar (+3.605 nats of
+downstream change). The automated verb choice uses the selected word's
+number. The earlier observational test used a weighted sum over all three.
+
+This is a [post-test check](integration-plan.md) with no new sample. The
+surface assumptions break on irregular plurals, intervening adjectives
+and numerous other natural constructions. The locator still needs model
+attention and the resulting change still runs through the remaining blocks.
 
 ## Where the signal entered the final token
 
@@ -175,8 +209,8 @@ fraction gets both ordinary sentence scores. It is a conditional baseline.
 ## Decision
 
 Keep the two-position signal and the tested one-dimensional intervention
-as a compact local explanation. Prefer the simple sum for the one-sentence
-version until another test favors a different rule. These results do not
+as a compact local explanation. Use the simple sum as the working rule for
+the one-sentence test and keep the constant comparison. These results do not
 establish a general parser, a complete decompilation or a consistent gain
 from a more complicated estimator. All intervals resample complete noun
 triples, preserving repeated forms and methods. They describe variation over
