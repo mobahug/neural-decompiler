@@ -1,0 +1,50 @@
+{
+  "medium-config.json": {
+    "url": "https://huggingface.co/openai-community/gpt2-medium/resolve/6dcaa7a952f72f9298047fd5137cd6e4f05f41da/config.json",
+    "sha256": "ef1a44d889ad1a0acc7731c78134f1b87d2d222f110e97dd10fd4117331caf22"
+  },
+  "medium-tokenizer.json": {
+    "url": "https://huggingface.co/openai-community/gpt2-medium/resolve/6dcaa7a952f72f9298047fd5137cd6e4f05f41da/tokenizer.json",
+    "sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
+  },
+  "medium-model.safetensors": {
+    "url": "https://huggingface.co/openai-community/gpt2-medium/resolve/6dcaa7a952f72f9298047fd5137cd6e4f05f41da/model.safetensors",
+    "sha256": "fc5a354a19255ad494f3d71549390baca1ccf61d1d822b9408971705c687c9cd"
+  },
+  "wiki.tsv.gz": {
+    "url": "https://www.dropbox.com/scl/fi/fph8xsz683bne62rpxcjs/agr_50_mostcommon_10K.tsv.gz?rlkey=t7tgb87xd3073qzv7fghu7vm6&dl=1",
+    "sha256": "a37663ef3973a0d1253bf47b2f3110bc6c872e188831878b9fbe8274dc9c9efa"
+  },
+  "../410-tokenizer.json": {
+    "url": "https://huggingface.co/EleutherAI/pythia-410m-deduped/resolve/c4fc8d586d62df497f1f9b69d66d3ca419992d3e/tokenizer.json",
+    "sha256": "c24618a1b3e6a38167beff1c72cffd126c3a66254347304b50547d12c5f25624"
+  },
+  "../410.safetensors": {
+    "url": "https://huggingface.co/EleutherAI/pythia-410m-deduped/resolve/c4fc8d586d62df497f1f9b69d66d3ca419992d3e/model.safetensors",
+    "sha256": "e7ae132489f63d5d86009a8178a75c7d5d195410d067fca01a3160623e370fae"
+  },
+  "en_ewt-ud-dev.conllu": {
+    "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/r2.17/en_ewt-ud-dev.conllu",
+    "sha256": "de507882611c54f19934f9a65d654b37f55a5c315da1794b9f13348b28b39c12"
+  },
+  "en_ewt-ud-test.conllu": {
+    "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/r2.17/en_ewt-ud-test.conllu",
+    "sha256": "b837531faddd54f5c89cf5259cfe5306b075556a9ff19b2271393df29c6b02f8"
+  },
+  "en_ewt-ud-train.conllu": {
+    "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/r2.17/en_ewt-ud-train.conllu",
+    "sha256": "6fe5692f2e02198262483daba0626efe346dd19f0ce6c3ee7728b08af9b90a9c"
+  },
+  "en_gum-ud-dev.conllu": {
+    "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-GUM/r2.17/en_gum-ud-dev.conllu",
+    "sha256": "3d82f594c1945994230f6376ef5f7251954764e692fb063cddf4f698ee286f91"
+  },
+  "en_gum-ud-test.conllu": {
+    "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-GUM/r2.17/en_gum-ud-test.conllu",
+    "sha256": "b878a09cd66bac2a714cd15bc3d5eb81bfcb6f2f35c414168b161b029d31435b"
+  },
+  "en_gum-ud-train.conllu": {
+    "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-GUM/r2.17/en_gum-ud-train.conllu",
+    "sha256": "617aaf9a0e537c481cfc7604103c12d3a6e215f3188e7e2da90257a5449681dd"
+  }
+}
