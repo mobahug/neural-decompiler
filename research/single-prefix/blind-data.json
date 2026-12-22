@@ -1,0 +1,38 @@
+{
+ "sample": {
+  "n": 320,
+  "stems": 320,
+  "clusters": 320,
+  "plural": 160,
+  "conflict": 109,
+  "later": 93,
+  "multiple": 248,
+  "sources": {
+   "wiki": 320
+  },
+  "new_stems": 60,
+  "stress": 147
+ },
+ "private": {
+  "recipient": "78a403e06931f4f2f064c27abd39635eb7dad0a604136e7d2155283545c747c8",
+  "address": "2a34a5a2823efbfad3884d52b8ab8e104a61ded78c3e79b8f1f5fe9452ec84d2",
+  "scoring": "bb806cfa1852daffb9e22289350f0dd052b470e3e6407c3bac01b2913bc40de6"
+ },
+ "files": {
+  "blind-plan.md": "0382f7c7a4ed94bc680020725c73e25d49a60b6880907405ce36ab035a562cbf",
+  "blind_data.py": "c61a89a36f1b768f8ff3b15156b7daa9186242bd4afeeadc9b689879bd98b371",
+  "blind-index.json": "dc6566391a3a4391430175a2ebde2e447f85242cb5b5139261c93568151c36e6",
+  "inputs.py": "01665afe3dd6164b0bdde2f682463fcffe29da8fb87d7e6300773cd5032fe862",
+  "inputs.json": "a269d867b3634b1fdb6e3e2d8cc4fc79449ad74aa592a7cf9bb5c03121924614",
+  "reserve.py": "97cd26e4b1ea18a338b9e5ddc98da33351b7722933cbb35f8fed6661e10c5965",
+  "reserve.json": "97470c326069d97923b5797bb9fed18baa6fdcc4f2bb10c4d42acd5f688e7b7d",
+  "verbs.py": "736c0432a855ecf112e7491817fb80e19180b6e920d0fe10092f73560261d140",
+  "verbs.json": "bdff6d288f2f210af04a417601ba93fafdcc3a6cf209676d0bbb884035523d68",
+  "difficult.py": "93a64b38d22dfdd21a1d64eaa0e793fae2e0e2efdf82501869ee43d2e8cd12a8",
+  "difficult.json": "efa837f1ca050de2ac273cc554348be5413fe33a35acdc340c8b6e8e0c25c141",
+  "test-index.json": "e7b4651f4761a4df501bc182c47fba6b2c58121b204861efe7a5021349578269",
+  "reserve-index.json": "3772459a0399303934dd11fff9f321cffd7e1cc58eb072553f03a5117df45147",
+  "verbs-index.json": "8f1826c3b360ba3b94c1a2a4b8ce29faf258e422576fa08ce2f171475a7c451c",
+  "difficult-index.json": "857cb3b3139fed66d7ada30836c08717578657050eec0d25402fbdc5e51855c8"
+ }
+}
