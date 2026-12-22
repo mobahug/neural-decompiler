@@ -1,0 +1,568 @@
+{
+ "ud": {
+  "pythia": {
+   "n": 129,
+   "initially_correct": 129,
+   "edits": {
+    "full": {
+     "switches": 118,
+     "shared_with_full": 118,
+     "only_here": 0,
+     "missed_full": 0,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 129
+    },
+    "subject": {
+     "switches": 101,
+     "shared_with_full": 95,
+     "only_here": 6,
+     "missed_full": 23,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 100
+    },
+    "pair": {
+     "switches": 116,
+     "shared_with_full": 110,
+     "only_here": 6,
+     "missed_full": 8,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 115
+    },
+    "rest": {
+     "switches": 3,
+     "shared_with_full": 3,
+     "only_here": 0,
+     "missed_full": 115,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 14
+    },
+    "whole": {
+     "switches": 0,
+     "shared_with_full": 0,
+     "only_here": 0,
+     "missed_full": 118,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 11
+    },
+    "sum": {
+     "switches": 0,
+     "shared_with_full": 0,
+     "only_here": 0,
+     "missed_full": 118,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 11
+    },
+    "projection": {
+     "switches": 0,
+     "shared_with_full": 0,
+     "only_here": 0,
+     "missed_full": 118,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 11
+    }
+   }
+  },
+  "gpt2": {
+   "n": 129,
+   "initially_correct": 128,
+   "edits": {
+    "full": {
+     "switches": 115,
+     "shared_with_full": 115,
+     "only_here": 0,
+     "missed_full": 0,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 129
+    },
+    "subject": {
+     "switches": 76,
+     "shared_with_full": 74,
+     "only_here": 2,
+     "missed_full": 41,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 86
+    },
+    "pair": {
+     "switches": 101,
+     "shared_with_full": 100,
+     "only_here": 1,
+     "missed_full": 15,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 113
+    },
+    "rest": {
+     "switches": 6,
+     "shared_with_full": 6,
+     "only_here": 0,
+     "missed_full": 109,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 20
+    },
+    "whole": {
+     "switches": 0,
+     "shared_with_full": 0,
+     "only_here": 0,
+     "missed_full": 115,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 14
+    },
+    "sum": {
+     "switches": 0,
+     "shared_with_full": 0,
+     "only_here": 0,
+     "missed_full": 115,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 14
+    },
+    "projection": {
+     "switches": 0,
+     "shared_with_full": 0,
+     "only_here": 0,
+     "missed_full": 115,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 14
+    }
+   }
+  }
+ },
+ "wiki": {
+  "pythia": {
+   "n": 981,
+   "initially_correct": 964,
+   "edits": {
+    "full": {
+     "switches": 926,
+     "shared_with_full": 926,
+     "only_here": 0,
+     "missed_full": 0,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 981
+    },
+    "subject": {
+     "switches": 766,
+     "shared_with_full": 766,
+     "only_here": 0,
+     "missed_full": 160,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 821
+    },
+    "pair": {
+     "switches": 894,
+     "shared_with_full": 893,
+     "only_here": 1,
+     "missed_full": 33,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 947
+    },
+    "rest": {
+     "switches": 13,
+     "shared_with_full": 13,
+     "only_here": 0,
+     "missed_full": 913,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 68
+    },
+    "whole": {
+     "switches": 0,
+     "shared_with_full": 0,
+     "only_here": 0,
+     "missed_full": 926,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 55
+    },
+    "sum": {
+     "switches": 1,
+     "shared_with_full": 1,
+     "only_here": 0,
+     "missed_full": 925,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 56
+    },
+    "projection": {
+     "switches": 0,
+     "shared_with_full": 0,
+     "only_here": 0,
+     "missed_full": 926,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 55
+    }
+   }
+  },
+  "gpt2": {
+   "n": 981,
+   "initially_correct": 974,
+   "edits": {
+    "full": {
+     "switches": 948,
+     "shared_with_full": 948,
+     "only_here": 0,
+     "missed_full": 0,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 981
+    },
+    "subject": {
+     "switches": 532,
+     "shared_with_full": 532,
+     "only_here": 0,
+     "missed_full": 416,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 565
+    },
+    "pair": {
+     "switches": 855,
+     "shared_with_full": 854,
+     "only_here": 1,
+     "missed_full": 94,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 886
+    },
+    "rest": {
+     "switches": 53,
+     "shared_with_full": 53,
+     "only_here": 0,
+     "missed_full": 895,
+     "opposite_to_correct": 2,
+     "same_choice_as_donor": 84
+    },
+    "whole": {
+     "switches": 6,
+     "shared_with_full": 6,
+     "only_here": 0,
+     "missed_full": 942,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 39
+    },
+    "sum": {
+     "switches": 6,
+     "shared_with_full": 6,
+     "only_here": 0,
+     "missed_full": 942,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 39
+    },
+    "projection": {
+     "switches": 2,
+     "shared_with_full": 2,
+     "only_here": 0,
+     "missed_full": 946,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 35
+    }
+   }
+  }
+ },
+ "twins": {
+  "pythia": {
+   "n": 352,
+   "initially_correct": 351,
+   "edits": {
+    "full": {
+     "switches": 350,
+     "shared_with_full": 350,
+     "only_here": 0,
+     "missed_full": 0,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 352
+    },
+    "subject": {
+     "switches": 322,
+     "shared_with_full": 322,
+     "only_here": 0,
+     "missed_full": 28,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 324
+    },
+    "pair": {
+     "switches": 344,
+     "shared_with_full": 344,
+     "only_here": 0,
+     "missed_full": 6,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 346
+    },
+    "rest": {
+     "switches": 6,
+     "shared_with_full": 6,
+     "only_here": 0,
+     "missed_full": 344,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 8
+    },
+    "whole": {
+     "switches": 2,
+     "shared_with_full": 2,
+     "only_here": 0,
+     "missed_full": 348,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 4
+    },
+    "sum": {
+     "switches": 6,
+     "shared_with_full": 6,
+     "only_here": 0,
+     "missed_full": 344,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 8
+    },
+    "projection": {
+     "switches": 2,
+     "shared_with_full": 2,
+     "only_here": 0,
+     "missed_full": 348,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 4
+    }
+   }
+  },
+  "gpt2": {
+   "n": 352,
+   "initially_correct": 352,
+   "edits": {
+    "full": {
+     "switches": 352,
+     "shared_with_full": 352,
+     "only_here": 0,
+     "missed_full": 0,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 352
+    },
+    "subject": {
+     "switches": 256,
+     "shared_with_full": 256,
+     "only_here": 0,
+     "missed_full": 96,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 256
+    },
+    "pair": {
+     "switches": 349,
+     "shared_with_full": 349,
+     "only_here": 0,
+     "missed_full": 3,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 349
+    },
+    "rest": {
+     "switches": 3,
+     "shared_with_full": 3,
+     "only_here": 0,
+     "missed_full": 349,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 3
+    },
+    "whole": {
+     "switches": 2,
+     "shared_with_full": 2,
+     "only_here": 0,
+     "missed_full": 350,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 2
+    },
+    "sum": {
+     "switches": 7,
+     "shared_with_full": 7,
+     "only_here": 0,
+     "missed_full": 345,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 7
+    },
+    "projection": {
+     "switches": 2,
+     "shared_with_full": 2,
+     "only_here": 0,
+     "missed_full": 350,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 2
+    }
+   }
+  }
+ },
+ "participle": {
+  "pythia": {
+   "n": 146,
+   "initially_correct": 143,
+   "edits": {
+    "full": {
+     "switches": 136,
+     "shared_with_full": 136,
+     "only_here": 0,
+     "missed_full": 0,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 146
+    },
+    "subject": {
+     "switches": 94,
+     "shared_with_full": 94,
+     "only_here": 0,
+     "missed_full": 42,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 104
+    },
+    "pair": {
+     "switches": 128,
+     "shared_with_full": 128,
+     "only_here": 0,
+     "missed_full": 8,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 138
+    },
+    "rest": {
+     "switches": 5,
+     "shared_with_full": 5,
+     "only_here": 0,
+     "missed_full": 131,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 15
+    },
+    "preposition": {
+     "switches": 121,
+     "shared_with_full": 121,
+     "only_here": 0,
+     "missed_full": 15,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 131
+    }
+   }
+  },
+  "gpt2": {
+   "n": 146,
+   "initially_correct": 141,
+   "edits": {
+    "full": {
+     "switches": 135,
+     "shared_with_full": 135,
+     "only_here": 0,
+     "missed_full": 0,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 146
+    },
+    "subject": {
+     "switches": 33,
+     "shared_with_full": 33,
+     "only_here": 0,
+     "missed_full": 102,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 44
+    },
+    "pair": {
+     "switches": 122,
+     "shared_with_full": 122,
+     "only_here": 0,
+     "missed_full": 13,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 133
+    },
+    "rest": {
+     "switches": 10,
+     "shared_with_full": 10,
+     "only_here": 0,
+     "missed_full": 125,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 21
+    },
+    "preposition": {
+     "switches": 82,
+     "shared_with_full": 82,
+     "only_here": 0,
+     "missed_full": 53,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 93
+    }
+   }
+  }
+ },
+ "preposition": {
+  "pythia": {
+   "n": 146,
+   "initially_correct": 139,
+   "edits": {
+    "full": {
+     "switches": 130,
+     "shared_with_full": 130,
+     "only_here": 0,
+     "missed_full": 0,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 146
+    },
+    "subject": {
+     "switches": 108,
+     "shared_with_full": 108,
+     "only_here": 0,
+     "missed_full": 22,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 124
+    },
+    "pair": {
+     "switches": 125,
+     "shared_with_full": 124,
+     "only_here": 1,
+     "missed_full": 6,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 139
+    },
+    "rest": {
+     "switches": 1,
+     "shared_with_full": 1,
+     "only_here": 0,
+     "missed_full": 129,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 17
+    },
+    "preposition": {
+     "switches": 125,
+     "shared_with_full": 124,
+     "only_here": 1,
+     "missed_full": 6,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 139
+    }
+   }
+  },
+  "gpt2": {
+   "n": 146,
+   "initially_correct": 144,
+   "edits": {
+    "full": {
+     "switches": 139,
+     "shared_with_full": 139,
+     "only_here": 0,
+     "missed_full": 0,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 146
+    },
+    "subject": {
+     "switches": 72,
+     "shared_with_full": 72,
+     "only_here": 0,
+     "missed_full": 67,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 79
+    },
+    "pair": {
+     "switches": 123,
+     "shared_with_full": 123,
+     "only_here": 0,
+     "missed_full": 16,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 130
+    },
+    "rest": {
+     "switches": 9,
+     "shared_with_full": 9,
+     "only_here": 0,
+     "missed_full": 130,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 16
+    },
+    "preposition": {
+     "switches": 123,
+     "shared_with_full": 123,
+     "only_here": 0,
+     "missed_full": 16,
+     "opposite_to_correct": 0,
+     "same_choice_as_donor": 130
+    }
+   }
+  }
+ }
+}

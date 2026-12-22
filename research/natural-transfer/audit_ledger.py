@@ -136,6 +136,23 @@ def main():
             assert len(selected) == 1
             compare(selected[0], labels[:count], x[:, :count], boot[:, :count], plural)
     assert len(visited) == 16
+    switches = report("switches")
+    for group, group_rows in by_group.items():
+        rows = [r for r in group_rows if r["two_or_more_partners"] == "1"]
+        for model, head in (("pythia", "pythia"), ("gpt2", "gpt2_local")):
+            values = switches[group][model]
+            columns = {k: model+"_all_"+k for k in ("pair", "rest", "subject")}
+            columns["full"] = model+"_F"
+            if group in check:
+                columns["preposition"] = model+"_all_preposition"
+            else:
+                columns.update({k: head+"_d_"+k for k in ("whole", "sum", "projection")})
+            margin = np.array([float(r[model+"_c"])*(1 if r["number"] == "sg" else -1) for r in rows])
+            assert len(margin) == values["n"] and (margin > 0).sum() == values["initially_correct"]
+            flip = {k: (margin > 0) & (margin < [float(r[col]) for r in rows]) for k, col in columns.items()}
+            for name, changes in flip.items():
+                assert changes.sum() == values["edits"][name]["switches"]
+                assert (changes & flip["full"]).sum() == values["edits"][name]["shared_with_full"]
     print("Independently checked 4,202 rows, 2,073 paired inputs and 32 comparisons including intervals")
 
 

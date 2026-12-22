@@ -14,6 +14,7 @@ suffice for these commands. None downloads files or loads checkpoints.
 python -B verify.py
 python -B export.py
 python -B audit_ledger.py
+python -B switches.py
 python -B inspect_row.py main 9
 python -B inspect_row.py twins 0
 python -B inspect_row.py challenge 0
@@ -32,6 +33,8 @@ results can depend on the numerical libraries and CPU. The standalone
 [ledger audit](audit_ledger.py) imports no analysis code. It reads the
 rounded CSVs, recomputes headline effects, and independently resamples
 the row totals to cross-check all 32 comparisons and both interval scales.
+The optional switch counts are a later descriptive readout. They are
+recomputed by the separate `switches.py` command.
 
 The compact bundle includes the earlier input files needed here and
 context from the preceding study. Other historical links in that study

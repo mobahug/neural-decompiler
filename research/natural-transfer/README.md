@@ -139,6 +139,27 @@ mean contribution to values. Attention still determines what the model
 reads. These comparisons concern how a *change* reaches the prediction.
 [Position results](route-results.json)
 
+### When does the preferred verb actually switch?
+
+This descriptive readout was added after the decisions. Each entry counts
+prefixes where the original model preferred the recorded verb and an edit
+made it prefer the opposite verb. Every row with competing partners stays
+in the denominator. The scalar gets the true subject. The last column
+counts the intersection of full-input and two-position switches.
+
+| Sample | Rows | Change input | Scalar | Whole head | Subject alone | Two positions | Shared switches |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| UD · Pythia | 129 | 118 | 0 | 0 | 101 | 116 | 110 |
+| UD · GPT-2 local | 129 | 115 | 0 | 0 | 76 | 101 | 100 |
+| Wikipedia · Pythia | 981 | 926 | 1 | 0 | 766 | 894 | 893 |
+| Wikipedia · GPT-2 local | 981 | 948 | 6 | 6 | 532 | 855 | 854 |
+
+A physical effect can be real yet too small to change the preferred verb.
+For example, even swapping the *entire* selected GPT-2 head produced only
+six switches on these Wikipedia rows. This helps explain why improving a
+local approximation alone has limited value here.
+[Counts for all groups](switches.json) · [Calculation](switches.py)
+
 ## 4. Two checks on the interpretation
 
 **Both forms attested.** In [256 additional Wikipedia pairs](sensitivity-plan.md),
