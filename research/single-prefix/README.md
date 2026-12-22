@@ -212,4 +212,4 @@ checkpoint received its own fitted parameters. The evidence supports a
 shared procedure across these two models.
 
 [All endpoints](score.json) · [Independent model checks](native.json) ·
-[Run history and limitations](notes.md) · [Reproduction](reproduce.md)
+[Run history and limitations](notes.md) · [Reproduction and replay receipts](reproduce.md)

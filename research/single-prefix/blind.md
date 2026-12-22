@@ -141,3 +141,5 @@ per checkpoint. Its largest discrepancy was 0.000578 nat in Pythia and
 [offline verifier](blind_verify.py) independently recomputes subject
 choices, checks the frozen input history when requested, reruns the
 statistics and regenerates the [640 model–prefix rows](blind.csv).
+An isolated [clean replay](blind-receipt.json) recreated all 329,200
+array entries and the ledger exactly.

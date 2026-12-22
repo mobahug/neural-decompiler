@@ -3,6 +3,27 @@
 [Study report](README.md) · [Protocol](design.md) · [Added controls](extensions.md) ·
 [Sparse connections](route-plan.md) · [Run notes](notes.md)
 
+## What was independently rerun
+
+We recollected the study from pinned files, in isolated temporary
+checkouts for the three groups below. On this machine all array values,
+types and shapes matched exactly, every array archive matched byte for
+byte, and all listed table hashes matched. The summaries were checked
+numerically. The jobs used different run times and temporary Git objects.
+
+| Replay | Stages | Matched array entries | Matched table files |
+|---|---:|---:|---:|
+| [Primary and reserve](replay-receipt.json) | 13 | 14,615,076 | 4 |
+| [Verbs, location and projection](extra-receipt.json) | 12 | 325,980 | 6 |
+| [Unassisted trial](blind-receipt.json) | 4 | 329,200 | 1 |
+
+The [direct search](minimal.md) was repeated in memory against the saved
+inputs. Its 1,358,760 array entries also matched exactly. These are
+reproducibility checks on the same samples. The separate native checks
+use a different implementation on selected rows. All 26 tests in this
+study passed. Neither repeated runs nor repeated measurements are
+additional independent examples.
+
 ## Read the results without a model
 
 From `research/single-prefix`, run the following in a checkout or extracted
