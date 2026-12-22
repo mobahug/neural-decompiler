@@ -129,12 +129,55 @@ def twins_reference(pred, raw, ref):
     return errors
 
 
+def challenge_checks(logs, local):
+    from challenge_score import evaluate
+    from route_defs import choices, PAIR
+    rows = read("challenge-index.json")["rows"]
+    validate_challenge_rows(rows)
+    if local:
+        from challenge import dataset
+        assert len(dataset()["rows"]) == len(rows)
+    f = arrays("challenge-forecast.npz")
+    y = arrays("challenge-measured.npz")
+    ref = arrays("challenge-reference.npz")
+    errors, diff = {}, {}
+    for m in MODELS:
+        key = "challenge_"+m
+        z = y[key+"_sections"]
+        pick = choices(rows, m, f)
+        np.testing.assert_array_equal(f[key+"_choices"], pick)
+        np.testing.assert_array_equal(f[key+"_prep"], [r["offset"][m] for r in rows])
+        errors[m] = dict(none=check(z[:, 0], f[m+"_c"], "ordinary"),
+                         all=check(z[:, 1], f[m+"_donor"], "donor"))
+        for i in range(8):
+            name = m+"_"+str(i)
+            diff[name] = check(z[i, :PAIR+pick[i, 0]], ref[name], name)
+    same(errors, logs["challenge-measured"]["checks"])
+    same(diff, logs["challenge-reference"]["checks"])
+    same(evaluate(), {k: v for k, v in logs["challenge-results"].items() if k != "run"})
+    print("Matched construction contrast and preposition control verified")
+
+
+def validate_challenge_rows(rows):
+    old = {r["prefix"] for tag in SETS for r in index(tag)}
+    assert len(rows) == len({r["prefix"] for r in rows}) == 292
+    assert len({r["cluster"] for r in rows}) == 73
+    for i, r in enumerate(rows):
+        assert r["prefix"] not in old and r["paired"] and r["labels"][r["subject"]] == (i//2) % 2
+        assert r["cluster"] == rows[(i//4)*4]["cluster"]
+        for m in MODELS:
+            p = r[m]["ends"][r["subject"]]
+            assert 1 <= r["offset"][m] < r[m]["n"]-1-p
+            assert (r["offset"][m] == 1) == (r["group"] == "preposition") == (i % 2 == 1)
+
+
 def main(local=False, git=False):
     if not __debug__:
         raise ValueError("enable Python assertions")
     jobs = ("development", "forecast", "ordinary", "measured", "reference", "results",
             "twins-forecast", "twins-measured", "twins-reference", "sensitivity",
-            "routes", "route-reference", "route-results")
+            "routes", "route-reference", "route-results", "challenge-forecast",
+            "challenge-measured", "challenge-reference", "challenge-results")
     logs = {k: verify(k) for k in jobs}
     if git:
         for name, log in logs.items():
@@ -198,6 +241,7 @@ def main(local=False, git=False):
     same(route_diff, logs["route-reference"]["checks"])
     for name, results in (("sensitivity", sensitivities()), ("route-results", routes())):
         same(results, {k: v for k, v in logs[name].items() if k != "run"})
+    challenge_checks(logs, local)
     print("All recorded comparisons and 10,000-draw intervals reproduced")
 
 
