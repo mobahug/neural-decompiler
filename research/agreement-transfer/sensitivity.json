@@ -1,0 +1,67 @@
+{
+ "donor_md2 minus donor_greedy": {
+  "mean": 0.36842858195304873,
+  "ci": [
+   0.3242629441122214,
+   0.41339682181676224
+  ],
+  "control_wins": 60,
+  "ties": 0,
+  "leave_one_family_out": [
+   0.36117489055051644,
+   0.3736210334098945
+  ]
+ },
+ "donor_md2 minus donor_top": {
+  "mean": 0.16490613023440043,
+  "ci": [
+   0.15259377161661783,
+   0.17676614900430046
+  ],
+  "control_wins": 60,
+  "ties": 0,
+  "leave_one_family_out": [
+   0.16307935674311752,
+   0.16698680691799875
+  ]
+ },
+ "forecast_product minus forecast_ridge": {
+  "mean": 0.09568694689451457,
+  "ci": [
+   0.07455119994007918,
+   0.11847517990893942
+  ],
+  "control_wins": 55,
+  "ties": 0,
+  "leave_one_family_out": [
+   0.0905726082604274,
+   0.09795920079653864
+  ]
+ },
+ "forecast_product minus forecast_fraction": {
+  "mean": 0.01743845248429006,
+  "ci": [
+   -0.009860923381311965,
+   0.04634422565422601
+  ],
+  "control_wins": 28,
+  "ties": 0,
+  "leave_one_family_out": [
+   0.011971192949403063,
+   0.020440937172791208
+  ]
+ },
+ "forecast_product minus forecast_add_signals": {
+  "mean": -0.04517189757117303,
+  "ci": [
+   -0.05097629383710822,
+   -0.03901255471673676
+  ],
+  "control_wins": 3,
+  "ties": 0,
+  "leave_one_family_out": [
+   -0.04612104261798776,
+   -0.04442783489994222
+  ]
+ }
+}
