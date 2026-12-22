@@ -82,6 +82,21 @@ def compare(sub, name):
     return dict(summary=True, entries=entries, equal=True, byte_identical=sha(x) == sha(y))
 
 
+def keep_signals(source, destination, expected):
+    """Preserve verified value changes for extra_replay without replacing a cache."""
+    for model, checks in expected.items():
+        name = model+"-signals.npy"
+        origin, target = source/name, destination/name
+        if sha(origin) != checks["signals"]:
+            raise ValueError("unverified regenerated signals for "+model)
+        destination.mkdir(parents=True, exist_ok=True)
+        if not target.exists():
+            with origin.open("rb") as src, target.open("xb") as dst:
+                shutil.copyfileobj(src, dst, length=1024**2)
+        if sha(target) != checks["signals"]:
+            raise ValueError("signal cache differs for "+model)
+
+
 def rerun(dest, args):
     t = time.monotonic()
     log = dict(started=datetime.datetime.now(datetime.timezone.utc).isoformat(), jobs={})
@@ -122,6 +137,8 @@ def rerun(dest, args):
         log["tables"][k] = digest
     log["seconds"] = time.monotonic()-t
     log["entries"] = sum(x.get("entries", 0) for x in log["jobs"].values())
+    if args.keep_signals:
+        keep_signals(dest/"work"/"single-prefix", WORK, load("given.json")["checks"])
     return log
 
 
@@ -130,6 +147,7 @@ if __name__ == "__main__":
     p.add_argument("--reference-python", default=sys.executable)
     p.add_argument("--reference-packages", help="optional Transformers installation directory")
     p.add_argument("--receipt", type=Path, help="new JSON output, only written after all checks")
+    p.add_argument("--keep-signals", action="store_true", help="retain the two verified value caches for extra_replay")
     args = p.parse_args()
     if args.receipt and args.receipt.exists():
         raise FileExistsError(args.receipt)
