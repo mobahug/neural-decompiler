@@ -1,0 +1,31 @@
+{
+ "run": {
+  "commit": "61054979c5c786f024e7c27ea8bd7d8233971ada",
+  "utc": "2026-12-22T09:13:17.613444+00:00",
+  "weights": "e7ae132489f63d5d86009a8178a75c7d5d195410d067fca01a3160623e370fae",
+  "python": "3.12.16 (main, Dec  8 2026, 22:33:02) [MSC v.1944 64 bit (AMD64)]",
+  "numpy": "2.3.5",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "files": {
+   "design.md": "19a04f8686f4fadfebe40fd808659ced279f860444fa1116be447ed0b488f6cf",
+   "manifest.json": "a1fce49bb820fa2779cdda190b54ecc72689032307d19ed904443468f7f8bada",
+   "protocol.py": "9cc8bdd46767afea0c9c24495f934952becb30694277e10bd5ba6ac45ab79be6",
+   "records.py": "032e01a0cf986ebf37404929d2601272b095c9c1ae7173ddbd08802fd5de60c7",
+   "../agreement-transfer/stimuli.py": "8b3d266ef7877fefd1d5cba8c0796ba24afea1ff104468eabe28cc6f250b3d4d",
+   "../agreement-transfer/network.py": "6f77597cbf34f936ea6c6bf13ea928aee5091de7c612a5d190bfcfdbab27eceb",
+   "lock.json": "b98e21e7355ea96e6fdf6169b409eb4864c29dbfcf188dc989aa944ea6c0b685",
+   "forecast_order.py": "803452d4f2805359eea6765853aa896f3c2c0f38684c5d89aaf129698985340e"
+  },
+  "torch": "2.14.0+cpu",
+  "threads": 4,
+  "device": "cpu",
+  "dtype": "float32",
+  "batch": 96
+ },
+ "last_layer_run": 22,
+ "arrays": {
+  "features.npz": "882218fffa61f7b074c76cc4740e84fdf622499567b402842d530e741a036f4b",
+  "predictions.npz": "06c78cce05579554e237135dd5d9807a6bc18f9ae80209d23b1328d9e8525d3f"
+ },
+ "n": 7776
+}
