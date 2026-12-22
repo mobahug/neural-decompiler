@@ -1,0 +1,70 @@
+{
+ "samples": {
+  "have": {
+   "n": 256,
+   "stems": 228,
+   "clusters": 228,
+   "plural": 128,
+   "conflict": 84,
+   "later": 59,
+   "multiple": 196,
+   "sources": {
+    "wiki": 256
+   },
+   "new_stems": 52,
+   "new_rows": 53
+  },
+  "include": {
+   "n": 256,
+   "stems": 236,
+   "clusters": 236,
+   "plural": 128,
+   "conflict": 82,
+   "later": 34,
+   "multiple": 182,
+   "sources": {
+    "wiki": 256
+   },
+   "new_stems": 26,
+   "new_rows": 27
+  }
+ },
+ "targets": {
+  "have": {
+   "pythia": [
+    556,
+    452
+   ],
+   "gpt2": [
+    468,
+    423
+   ]
+  },
+  "include": {
+   "pythia": [
+    3797,
+    2486
+   ],
+   "gpt2": [
+    3407,
+    2291
+   ]
+  }
+ },
+ "private": {
+  "recipient": "d86ab1b3ba45ff2bbfec8c9392e6aeafb64b24139be908e682c827b09a3319d3",
+  "address": "d334e327447f898d4fa5047cf7d11443de6df14223dc7cb9c259014b5a9af8d9",
+  "scoring": "9a30cc87bdf21dd27da9a78d0234a43f306fc7e8272f0884ec7d44419218ef5c"
+ },
+ "files": {
+  "verbs-plan.md": "58339d07217ac4f8b9621e1d8d33f78785ba5c3269293ca9d92da0f74ed510fc",
+  "verbs.py": "736c0432a855ecf112e7491817fb80e19180b6e920d0fe10092f73560261d140",
+  "inputs.py": "01665afe3dd6164b0bdde2f682463fcffe29da8fb87d7e6300773cd5032fe862",
+  "inputs.json": "a269d867b3634b1fdb6e3e2d8cc4fc79449ad74aa592a7cf9bb5c03121924614",
+  "reserve.json": "97470c326069d97923b5797bb9fed18baa6fdcc4f2bb10c4d42acd5f688e7b7d",
+  "reserve.py": "97cd26e4b1ea18a338b9e5ddc98da33351b7722933cbb35f8fed6661e10c5965",
+  "verbs-index.json": "8f1826c3b360ba3b94c1a2a4b8ce29faf258e422576fa08ce2f171475a7c451c",
+  "test-index.json": "e7b4651f4761a4df501bc182c47fba6b2c58121b204861efe7a5021349578269",
+  "reserve-index.json": "3772459a0399303934dd11fff9f321cffd7e1cc58eb072553f03a5117df45147"
+ }
+}
