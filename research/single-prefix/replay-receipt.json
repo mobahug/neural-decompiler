@@ -1,0 +1,85 @@
+{
+ "started": "2026-12-22T15:46:32.399778+00:00",
+ "jobs": {
+  "fitted": {
+   "summary": true,
+   "entries": 8916056,
+   "equal": true,
+   "byte_identical": true
+  },
+  "tuned": {
+   "summary": true,
+   "entries": 40192,
+   "equal": true,
+   "byte_identical": true
+  },
+  "lock": {
+   "summary": true,
+   "entries": 104788,
+   "equal": true,
+   "byte_identical": true
+  },
+  "raw": {
+   "summary": true,
+   "entries": 181824,
+   "equal": true,
+   "byte_identical": true
+  },
+  "given": {
+   "summary": true,
+   "entries": 181824,
+   "equal": true,
+   "byte_identical": true
+  },
+  "ranked": {
+   "summary": true,
+   "entries": 692218,
+   "equal": true,
+   "byte_identical": true
+  },
+  "masked": {
+   "summary": true,
+   "entries": 41654,
+   "equal": true,
+   "byte_identical": true
+  },
+  "judge": {
+   "summary": true,
+   "entries": 4405444,
+   "equal": true,
+   "byte_identical": true
+  },
+  "native": {
+   "summary": true,
+   "entries": 1926,
+   "equal": true,
+   "byte_identical": true
+  },
+  "score": {
+   "summary": true
+  },
+  "ablation": {
+   "summary": true,
+   "entries": 47302,
+   "equal": true,
+   "byte_identical": true
+  },
+  "directed": {
+   "summary": true,
+   "entries": 1848,
+   "equal": true,
+   "byte_identical": true
+  },
+  "sparse": {
+   "summary": true
+  }
+ },
+ "tables": {
+  "observations.csv": "f9c2feb46c1730c0cab28804dd76f1353812ef476a838a29956ed15a036dead2",
+  "comparisons.csv": "e96a85d60a0f3ae20b2ef6cc315e99bb7b15c2012c52de673e09efb1281c7f7e",
+  "connections.csv": "627a057b9a28cdcd7c8b337f30d78990d5dc09c444c4eb8c8d9b544b57ab9925",
+  "reserve.csv": "040f87c72f6000538beeeb70e602c7d798b8570635bbe897f063c3f098ccb9da"
+ },
+ "seconds": 4425.094000000001,
+ "entries": 14615076
+}
