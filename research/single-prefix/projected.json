@@ -1,0 +1,62 @@
+{
+ "run": {
+  "commit": "27780dd9094717d6a7148b060cefb59198cb11a6",
+  "utc": "2026-12-22T16:01:18.947822+00:00",
+  "files": {
+   "study.py": "a6be64876502838f1bbc6bb1a01a65483a967bd3ddc4dc6496da88eb187c4d8f",
+   "design.md": "7cfd9b2e3c26e9cd612affeb3bf669343adc5f1f7e614d56fe981c1f2d26e872",
+   "inputs.json": "a269d867b3634b1fdb6e3e2d8cc4fc79449ad74aa592a7cf9bb5c03121924614",
+   "../natural-transfer/sources.json": "e2cad2b839e9e8fa5ea2b72fc7922dfeb54782026848a93c3241cc965b3cb18d",
+   "../natural-transfer/hf-pin.json": "43317be3789bf43c83742a7b0a82deb977aa432b992ed358b6e2278840daae15",
+   "../natural-transfer/common.py": "7280a3a6a7abfef39426deb0bc0c2a12da453f9ce868cb978ffdd914ccf3d9e7",
+   "../number-transport/compact.py": "a09f4613c977525e017f0ecbf68194e139ee27be1ae352cf2f1791c230f83c61",
+   "../number-transport/solo-lock.json": "20668ca2a8c46342678d09c14c78def5c8b9f8b9cfbc1e43609f61d073429ef4",
+   "../natural-transfer/engine.py": "2b44d51545845c514ed524d27f28cb36d224e41e7f66e44de770cddc6ab6b5c0",
+   "../agreement-transfer/network.py": "6f77597cbf34f936ea6c6bf13ea928aee5091de7c612a5d190bfcfdbab27eceb",
+   "../agreement-transfer/stimuli.py": "8b3d266ef7877fefd1d5cba8c0796ba24afea1ff104468eabe28cc6f250b3d4d",
+   "projection.py": "363d9e7f30b42ae69a1d377f61f050004cf0d560dc8dc0ffdc98e2e50caf5406",
+   "projection-plan.md": "4eb456309be31fb1d1102e9d57d1bef66bb0e8e457592ec8b5ce3943e477f3ef",
+   "prefix.py": "55ab42e21748e4b2e79af86d8182d540b56aefd7059b0fa9cf2fb56c90530e3b",
+   "counterfactual.py": "63d9b976f6d7ff169ff99774118f14bed7d29f709c2d84878412ea290b283e22",
+   "extensions.md": "5deb7aca356fe1f7d69eb53ae6fb82304d481123a1c6d140ea110f5bc68684e0",
+   "lock.json": "1963196c104cb5c7d1e21295678ae288626771a11ddb432ebbe86f933bb3d80b",
+   "lock.npz": "d552ebc4530c1bf9e6992175f385115bab0ffb4bffaeb338fde17953a6fda44c",
+   "given.json": "3653cd1e08c71272f8e1927f564809b96cdea71d3e74ddc2153fc828a14b6707",
+   "given.npz": "8fb4714d9a46cbe583a74a82a424aa238791731bc993b281552d6c7b77a7e081",
+   "judge.json": "2d83ffcd5b364a0fba869782b63831ed25c79060b0a3e1d1fe94a8ea1e698402",
+   "judge.npz": "2d1e4cba544845d1088d2b64491145f3726fe44d428e45562992ccd4cdecefdc"
+  },
+  "python": "3.12.16 (main, Dec  8 2026, 22:33:02) [MSC v.1944 64 bit (AMD64)]",
+  "numpy": "2.3.5",
+  "torch": "2.14.0+cpu",
+  "threads": 4,
+  "device": "cpu",
+  "dtype": "float32",
+  "artifact": "25da78906f8c30791f30bb4652a9d4d7115a47edbf9f77529a65b0ac28359c63",
+  "seconds": 601.7189999999991
+ },
+ "checks": {
+  "pythia": {
+   "ordinary_values": 0.0013427734375,
+   "projection_orthogonality": 1.326187123482752e-09
+  },
+  "gpt2": {
+   "ordinary_values": 4.57763671875e-05,
+   "projection_orthogonality": 1.6712059207976013e-09
+  }
+ },
+ "methods": [
+  "frozen",
+  "live",
+  "static"
+ ],
+ "endpoints": [
+  "values",
+  "subject_v",
+  "successor_v"
+ ],
+ "parts": [
+  "parallel",
+  "residual"
+ ]
+}
