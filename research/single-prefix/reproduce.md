@@ -16,6 +16,7 @@ python -B audit_tables.py
 python -B extra_verify.py
 python -B extra_export.py
 python -B search_verify.py
+python -B budgets.py
 ```
 
 [Verification](verify.py) checks file hashes, data partitions, numerical
@@ -44,6 +45,14 @@ the paired inference and writes or verifies [search.csv](search.csv).
 The search covers 1,690 previously evaluated prefixes and adds no new rows
 to the count of distinct sentences. All three verifiers accept `--history`.
 The first two accept `--local`.
+
+[Budgets](budgets.csv) puts both interventions on the same scale for
+plotting. It divides the mean **absolute** isolated successor effect under
+each mask by its mean absolute size under a real noun change with all
+connections available. Its whiskers use 10,000 paired stem resamples and
+are pointwise 95% intervals. The planned keep test instead uses the ratio
+of **signed** means. Individual masks need not add to 100%, and a subset
+can have a stronger effect than the complete set.
 
 ### Reading the evidence
 
