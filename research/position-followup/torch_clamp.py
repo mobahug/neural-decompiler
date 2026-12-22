@@ -12,7 +12,24 @@ from safetensors.torch import load_file
 
 from c3 import population
 from inputs import HERE, SETS, WEIGHTS, digest
-from torch_check import F, NOUN_PAIRS, add, components, directional, ends, norm, other, run
+from torch_check import F, NOUN_PAIRS, add, components, dense, directional, ends, norm, other, run
+
+
+def all_outputs(w, x):
+    """The first cross-check materializes just H04 at block 17. Here we need all heads."""
+    p = "gpt_neox.layers.17."
+    qkv = dense(w, p + "attention.query_key_value", norm(w, p + "input_layernorm", x))
+    b, t = x.shape[:2]
+    q, k, v = qkv.reshape(b, t, 16, 3, 64).permute(3, 0, 2, 1, 4)
+    theta = torch.outer(torch.arange(t).float(), 10000 ** (-torch.arange(8).float()/8))
+    def rot(y):
+        x1, x2 = y[..., :8], y[..., 8:16]
+        return torch.cat([x1*theta.cos()-x2*theta.sin(), x2*theta.cos()+x1*theta.sin(), y[..., 16:]], -1)
+    weights = rot(q)[:, :, -1:]
+    a = (weights @ rot(k).transpose(2, 3) / 8).softmax(-1)
+    z = (a @ v).squeeze(2)
+    weight = w[p + "attention.dense.weight"]
+    return [F.linear(z[:, h].double(), weight[:, h*64:(h+1)*64].double()) for h in range(16)]
 
 
 def contrast(w, x):
@@ -36,13 +53,16 @@ def independent(w, sequences, gap):
         curves[i][:, -1] = (a[:, -1].double() + b[:, -1].double() - plain[:, -1].double()).float()
         if i == 24:
             break
+        if i == 17:
+            heads = all_outputs(w, states)
         states, parts = components(w, i, states)
         if i == 17:
             def cancel(z):
                 ref, *swapped = z.chunk(4)
                 return torch.cat([ref - v for v in swapped])
 
-            delta = {f"H{h:02d}": cancel(parts[h][0].sum(1)) for h in range(16)}
+            torch.testing.assert_close(heads[4], parts[4][0].sum(1), atol=1e-4, rtol=1e-4)
+            delta = {f"H{h:02d}": cancel(heads[h]) for h in range(16)}
             delta["all"] = sum(delta.values())
             delta["self"] = cancel(parts[4][0][:, -1])
             delta["cue"] = cancel(parts[4][0][:, -1-gap])
