@@ -43,8 +43,12 @@ in GPT-2. The reader's three candidates plus a second selection by
 largest effect performed similarly to the exhaustive search.
 
 ```sh
-python -B trace_edges.py --model pythia --method all --prefix "the pilot near the cars"
+python -B trace_edges.py --model pythia --method all --prefix "our pilot near the cars"
 ```
 
-This is the unassisted program used here. The example is illustrative.
-The actual trial excludes immediate *the* at the true position.
+On this illustrative example Pythia picks *pilot*. Its two-position
+forecast takes the log odds of *is* versus *are* from +1.08 to −3.21.
+The estimated isolated contribution at *near* is 0.88 nat across all
+connections. It is 0.85 with the 16 selected connections and 0.17 with
+those 16 disabled. This trace only needs the original prefix. The
+example is separate from the scored sample.
