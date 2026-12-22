@@ -1,0 +1,156 @@
+{
+  "run": {
+    "utc": "2026-12-22T07:38:25.290500+00:00",
+    "model": "EleutherAI/pythia-410m-deduped",
+    "revision": "c4fc8d586d62df497f1f9b69d66d3ca419992d3e",
+    "weight_sha256": "e7ae132489f63d5d86009a8178a75c7d5d195410d067fca01a3160623e370fae",
+    "code": {
+      "protocol.md": "4ed5115118089161d913644290fa292f984455f8e14cffc1163cd3bf86bba347",
+      "data-note.md": "3a2c5b7e489902063089bf6d576d0f95f17d9efba988e574e0c7fb932aa943bf",
+      "inputs.py": "fcea2e06f6921a32e4d9baea832324199a5041954acdd1f79b0751613607d18b",
+      "model.py": "22b4deed47369c628bf9a72c8731ff73b622773d65bcc97c81fe06187205cb35",
+      "patches.py": "5f82937aa783c1ba5cd46bf87d41eb1abd002d33882028a46e29d406cdc546fc",
+      "replay.py": "6f20ad7712ee8931b87a960ab5c3925b5e0a100091bf0d8fb3f9f5c3180877db",
+      "interaction-plan.md": "4570be9ee4920adf7c69c3baf30d92a63b27037997c96bc68633d852c85e1fab",
+      "extra_sets.py": "6c5d26404be3bc4e241ddfc24353ce37d9ad3bdb733d1fdcaf452bd31b936bed",
+      "extra_replay.py": "6a50dd8a67ded419c5595383b364b0662e0239ee859d59e5e29ccbe67815eb75"
+    },
+    "sources": {
+      "experiments/106-position-test/frames-106.json": "56bc4722f4cc255fc7bc3595ed63b82c59d9968eec94428c41e75882259a86e7",
+      "experiments/106-position-test/confirm-result.json": "ad49ae366b89659d03845e142b922a63299c0e662ef6486fee36baa19a1e4be1",
+      "experiments/106-position-test/exploration-106.json": "3554be11601da7e4d499fda3608d22887b43c0b97f42e1814175faba67bde0db",
+      "screening/behavior-candidates/manifest-v1.json": "1ca39caf57b16d75a3bf0587414fe090d7ad4b7aeac14cd195fd39d96b5bc6a6",
+      "experiments/006-low-rank-cue-decompilation/confirmation-v1.json": "f508f78deb7b3a7b1ccd9cb14ee1bb79313ef47c108daa9ce05a7305e31e2e60",
+      "experiments/020-readout-decompilation/confirmation-v1.json": "de4ebb7b25eb3022a72ad202a623bd62fafc80268a9178250cb94f7ea96a38b9"
+    },
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.16 (main, Dec  8 2026, 22:33:02) [MSC v.1944 64 bit (AMD64)]",
+    "numpy": "2.3.5",
+    "blas_threads_env": "4",
+    "dtype": "float32"
+  },
+  "archive": {
+    "C4": [
+      "104-read-specificity-controls",
+      "confirmation-104.json",
+      "frames",
+      "1f12f47827c2d4a0e25647ce6189e359f2379581601498a47a2ea516c03e32c6",
+      "81a8d9d5806a9478bc701e9f83ddd5d97704558cb2c55e912239a45c7bf4ff4d",
+      "447a210ba4b0c94783d354396339ca19fd704ebce28ac5b90c67509412497a83"
+    ],
+    "C2": [
+      "105-cross-template-read",
+      "frames-105.json",
+      "c2",
+      "acc267ec121da4c91c90140e1c13c8161baf097a0d1b92fe5889f23d2c1b1cca",
+      "8f5d9e703af3c8b24b492b61d49ed13f97ce080e0d772cc2527bbbd040fe3183",
+      "b420df23b8a760450c0b5c0e9bd9e77dc7242a708e8b48c1c99f2383c85421f9"
+    ]
+  },
+  "sets": {
+    "C4": {
+      "sets": {
+        "S0": [
+          "L07.H02",
+          "L07.H10",
+          "L17.H04"
+        ],
+        "S153": [
+          "L07.H10",
+          "L17.H04"
+        ],
+        "S154": [
+          "L07.H02",
+          "L17.H04"
+        ],
+        "S155": [
+          "L07.H02",
+          "L07.H10"
+        ],
+        "S161": [
+          "L17.H04"
+        ]
+      },
+      "max_abs": {
+        "S0": {
+          "ins": 6.41145176866198e-05,
+          "blk": 6.883624923181841e-05,
+          "rec": 4.546075643041547e-05
+        },
+        "S153": {
+          "ins": 7.377205673353426e-05,
+          "blk": 4.957475693290192e-05,
+          "rec": 4.351572911298618e-05
+        },
+        "S154": {
+          "ins": 6.255695025159103e-05,
+          "blk": 5.617313509509447e-05,
+          "rec": 4.5706079489171714e-05
+        },
+        "S155": {
+          "ins": 6.647882435595331e-05,
+          "blk": 4.417194022499071e-05,
+          "rec": 3.38217654179962e-05
+        },
+        "S161": {
+          "ins": 0.00011100884669135169,
+          "blk": 4.07938437090305e-05,
+          "rec": 5.8957039448248594e-05
+        }
+      },
+      "n": 540
+    },
+    "C2": {
+      "sets": {
+        "S154": [
+          "L07.H02",
+          "L07.H10",
+          "L17.H04"
+        ],
+        "S160": [
+          "L17.H04"
+        ],
+        "S161": [
+          "L07.H02",
+          "L17.H04"
+        ],
+        "S171": [
+          "L07.H10",
+          "L17.H04"
+        ],
+        "S172": [
+          "L07.H02",
+          "L07.H10"
+        ]
+      },
+      "max_abs": {
+        "S154": {
+          "ins": 7.228656360513952e-05,
+          "blk": 5.1364791339714166e-05,
+          "rec": 3.5579301941979224e-05
+        },
+        "S160": {
+          "ins": 8.540159886738508e-05,
+          "blk": 4.882404929193451e-05,
+          "rec": 4.868026884963239e-05
+        },
+        "S161": {
+          "ins": 8.37830661095662e-05,
+          "blk": 4.891007710511319e-05,
+          "rec": 3.2518682988480485e-05
+        },
+        "S171": {
+          "ins": 8.183951013784885e-05,
+          "blk": 3.9984083645971946e-05,
+          "rec": 3.7823488363120106e-05
+        },
+        "S172": {
+          "ins": 7.331165169388587e-05,
+          "blk": 5.1164954083027236e-05,
+          "rec": 2.91602714695971e-05
+        }
+      },
+      "n": 540
+    }
+  }
+}
