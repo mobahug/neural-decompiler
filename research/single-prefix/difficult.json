@@ -1,0 +1,31 @@
+{
+ "sample": {
+  "n": 407,
+  "stems": 348,
+  "clusters": 348,
+  "plural": 89,
+  "conflict": 91,
+  "later": 219,
+  "multiple": 327,
+  "sources": {
+   "wiki": 407
+  }
+ },
+ "private": {
+  "recipient": "91bac268845e74199e28a52731915c3ef0e0fb3423965d44f4e8981b4b9836d9",
+  "address": "36a91a0b893f3c9d9c7e5adfb4dc2fe3020475c8fda73c327fa6015114433f36",
+  "scoring": "4913b4286bf171304c716e26492833c3432a518e676c49835ce7e50f43a65bc2"
+ },
+ "prior_stems": 348,
+ "files": {
+  "inputs.py": "01665afe3dd6164b0bdde2f682463fcffe29da8fb87d7e6300773cd5032fe862",
+  "inputs.json": "a269d867b3634b1fdb6e3e2d8cc4fc79449ad74aa592a7cf9bb5c03121924614",
+  "reserve.json": "97470c326069d97923b5797bb9fed18baa6fdcc4f2bb10c4d42acd5f688e7b7d",
+  "reserve.py": "97cd26e4b1ea18a338b9e5ddc98da33351b7722933cbb35f8fed6661e10c5965",
+  "verbs.py": "736c0432a855ecf112e7491817fb80e19180b6e920d0fe10092f73560261d140",
+  "verbs.json": "bdff6d288f2f210af04a417601ba93fafdcc3a6cf209676d0bbb884035523d68",
+  "locate-plan.md": "a747e20acfa7846414393fbe513d2cc30ac31ab7dcd58f350511b0c0c5a93982",
+  "difficult.py": "93a64b38d22dfdd21a1d64eaa0e793fae2e0e2efdf82501869ee43d2e8cd12a8",
+  "difficult-index.json": "857cb3b3139fed66d7ada30836c08717578657050eec0d25402fbdc5e51855c8"
+ }
+}
