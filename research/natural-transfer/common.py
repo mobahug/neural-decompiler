@@ -19,7 +19,13 @@ import compact  # noqa: E402
 
 PY, GPT = "pythia", "gpt2"
 MODELS = (PY, GPT)
-SITES = ("pythia", "gpt2_literal", "gpt2_local")
+SITES = ("pythia", "gpt2_literal", "gpt2_refit", "gpt2_local")
+
+
+def settings(m):
+    return SITES[:1] if m == PY else SITES[1:]
+
+
 ORIGINAL = (10, 1)
 TARGETS = {PY: (310, 403), GPT: (318, 389)}
 WEIGHT = {PY: "../410.safetensors", GPT: "medium-model.safetensors"}
