@@ -1,0 +1,92 @@
+{
+ "private": {
+  "fit": "fbc8fc3ba850f37664600d2a5adda121677339c7412b1e55b2d19907e7718de6",
+  "tune": "cf855e55173be72223f2ac153328247a35df373c2ab989731e0c68e690e69e1b",
+  "recipient": "68eec09921c4880de481366698eb2aca04256d11230f6d9a3c93d7731737600b",
+  "address": "74a20fc2af3a2f333ca5e20289f674980806d86b96f4ebe493c305ac4b4d3ca2",
+  "scoring": "407eda1a4a3451c13734ceb98087f35c190c18eababfcdf254f6edb85cb684f8"
+ },
+ "samples": {
+  "ud": {
+   "n": 163,
+   "stems": 128,
+   "clusters": 120,
+   "plural": 37,
+   "conflict": 48,
+   "later": 59,
+   "multiple": 143,
+   "sources": {
+    "ewt": 74,
+    "gum": 89
+   }
+  },
+  "fit": {
+   "n": 1152,
+   "stems": 278,
+   "clusters": 278,
+   "plural": 576,
+   "conflict": 543,
+   "later": 57,
+   "multiple": 1070,
+   "sources": {
+    "wiki": 988,
+    "participle": 82,
+    "preposition": 82
+   }
+  },
+  "tune": {
+   "n": 314,
+   "stems": 92,
+   "clusters": 92,
+   "plural": 157,
+   "conflict": 148,
+   "later": 18,
+   "multiple": 300,
+   "sources": {
+    "wiki": 274,
+    "participle": 20,
+    "preposition": 20
+   }
+  },
+  "fresh": {
+   "n": 960,
+   "stems": 480,
+   "clusters": 480,
+   "plural": 480,
+   "conflict": 321,
+   "later": 160,
+   "multiple": 711,
+   "sources": {
+    "wiki": 960
+   }
+  },
+  "stress": {
+   "n": 771,
+   "stems": 635,
+   "clusters": 635,
+   "plural": 226,
+   "conflict": 164,
+   "later": 423,
+   "multiple": 632,
+   "sources": {
+    "wiki": 771
+   }
+  }
+ },
+ "tokenizers": "0.23.2",
+ "files": {
+  "../natural-transfer/index.json": "adfd3078ea97bdb0c1ae569344724ffb5dcc9182890c21e1b44c90c5992e8f98",
+  "../natural-transfer/twins-index.json": "b276bce4470d233998040804db9d1428b69365a14bf00d26fe96b169e2998fa2",
+  "../natural-transfer/challenge-index.json": "25ede4d8746ffc9b37c4d4594c79fd5565a026a8ea190736062cbac9ce1cf728",
+  "../natural-transfer/corpus.py": "b461935bc39dd889802f9b1fe7e6df3e70cbbebf3565e764482da76ba3e66efa",
+  "../natural-transfer/twins.py": "e2abb553ff2f710058905dea07157960d5b179ec116baf1b995dcfdd2459de00",
+  "../natural-transfer/challenge.py": "a5ce85bdb834ae1694472d6391fa8f5ae8d4c7104701aa377e3e9a5d8c739181",
+  "../natural-transfer/sources.json": "e2cad2b839e9e8fa5ea2b72fc7922dfeb54782026848a93c3241cc965b3cb18d",
+  "inputs.py": "01665afe3dd6164b0bdde2f682463fcffe29da8fb87d7e6300773cd5032fe862",
+  "fit-index.json": "da2243a43e379cbd520dc6504239a2b36ac120f611ad6ffc5c0c550c36b355bb",
+  "tune-index.json": "f3bcf011a9c507be534c653cfa311e0f7baf725f7d9e00774132802c21584676",
+  "test-index.json": "e7b4651f4761a4df501bc182c47fba6b2c58121b204861efe7a5021349578269"
+ },
+ "reserved_stems": 231,
+ "old_stems": 498
+}
