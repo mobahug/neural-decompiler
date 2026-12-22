@@ -10,3 +10,6 @@
   before the first score run. The two columns were being unpacked on
   the example axis. The fix unpacks the parallel and residual effects
   by column. The archived model outputs and definitions are unchanged.
+* The first projection audit start at `bf33084` stopped at the clean-tree
+  guard as the verb forecasts were finishing. No audit examples ran.
+  We committed the completed verb forecasts, then retried the same code.
