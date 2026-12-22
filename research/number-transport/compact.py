@@ -41,3 +41,23 @@ def flip_delta(noun_attention, next_attention, *, plural):
     if np.ndim(a) or a+b > 1+1e-6 or not isinstance(plural, (bool, np.bool_)):
         raise ValueError("two probabilities and a Boolean number feature required")
     return (1. if plural else -1.)*GAIN*(a+b)*DIRECTION
+
+
+def from_prefix(token_pieces, attention):
+    """Return (token index, plural flag, edit) for the controlled templates.
+
+    Pieces must be individually decoded, with articles and regular nouns
+    each forming a single token. This surface heuristic is intentionally
+    limited to this study. Do not pass an annotated subject or a donor.
+    """
+    words = [piece.strip().casefold() for piece in token_pieces]
+    if len(words) != len(attention):
+        raise ValueError("one piece per attention weight required")
+    positions = [i+1 for i, token in enumerate(words) if token == "the"]
+    if len(positions) != 3 or any(p >= len(words) or not words[p].isalpha() for p in positions):
+        raise ValueError("expected three definite single-token nouns")
+    p = locate(attention, positions)
+    if p+1 >= len(words)-1:
+        raise ValueError("successor must precede the query for a two-position edit")
+    plural = words[p].endswith("s")
+    return p, plural, flip_delta(attention[p], attention[p+1], plural=plural)
