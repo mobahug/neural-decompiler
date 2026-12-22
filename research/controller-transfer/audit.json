@@ -1,0 +1,154 @@
+{
+ "sensitivity": {
+  "primary": {
+   "plain_simple": {
+    "best": "direct",
+    "rule_better": 0,
+    "min_leave_one_out_savings": -1.0005886561917643,
+    "max_leave_one_out_savings": -0.9756680935074269
+   },
+   "plain_all_methods": {
+    "best": "direct",
+    "rule_better": 0,
+    "min_leave_one_out_savings": -1.0005886561917643,
+    "max_leave_one_out_savings": -0.9756680935074269
+   },
+   "edit_simple": {
+    "best": "compact_ridge",
+    "rule_better": 23,
+    "min_leave_one_out_savings": 0.0006902242031689805,
+    "max_leave_one_out_savings": 0.0023112279192959075
+   },
+   "edit_all_methods": {
+    "best": "compact_ridge",
+    "rule_better": 23,
+    "min_leave_one_out_savings": 0.0006902242031689805,
+    "max_leave_one_out_savings": 0.0023112279192959075
+   }
+  },
+  "marked": {
+   "plain_simple": {
+    "best": "delimiter",
+    "rule_better": 0,
+    "min_leave_one_out_savings": -1.7154471462661927,
+    "max_leave_one_out_savings": -1.6786975033833265
+   },
+   "plain_all_methods": {
+    "best": "delimiter",
+    "rule_better": 0,
+    "min_leave_one_out_savings": -1.7154471462661927,
+    "max_leave_one_out_savings": -1.6786975033833265
+   },
+   "edit_simple": {
+    "best": "direct",
+    "rule_better": 20,
+    "min_leave_one_out_savings": -0.002977807259787459,
+    "max_leave_one_out_savings": -1.6524103668433612e-06
+   },
+   "edit_all_methods": {
+    "best": "direct",
+    "rule_better": 20,
+    "min_leave_one_out_savings": -0.002977807259787459,
+    "max_leave_one_out_savings": -1.6524103668433612e-06
+   }
+  },
+  "changed": {
+   "plain_simple": {
+    "best": "direct",
+    "rule_better": 0,
+    "min_leave_one_out_savings": -0.9161641298250612,
+    "max_leave_one_out_savings": -0.8906779653678678
+   },
+   "plain_all_methods": {
+    "best": "direct",
+    "rule_better": 0,
+    "min_leave_one_out_savings": -0.9161641298250612,
+    "max_leave_one_out_savings": -0.8906779653678678
+   },
+   "edit_simple": {
+    "best": "compact_ridge",
+    "rule_better": 24,
+    "min_leave_one_out_savings": 0.0022774202207267967,
+    "max_leave_one_out_savings": 0.0038395996134877944
+   },
+   "edit_all_methods": {
+    "best": "compact_ridge",
+    "rule_better": 24,
+    "min_leave_one_out_savings": 0.0022774202207267967,
+    "max_leave_one_out_savings": 0.0038395996134877944
+   }
+  },
+  "fronted": {
+   "plain_simple": {
+    "best": "delimiter",
+    "rule_better": 0,
+    "min_leave_one_out_savings": -1.4836236485699181,
+    "max_leave_one_out_savings": -1.4232589885176834
+   },
+   "plain_all_methods": {
+    "best": "delimiter",
+    "rule_better": 0,
+    "min_leave_one_out_savings": -1.4836236485699181,
+    "max_leave_one_out_savings": -1.4232589885176834
+   },
+   "edit_simple": {
+    "best": "direct",
+    "rule_better": 0,
+    "min_leave_one_out_savings": -0.02205957582984438,
+    "max_leave_one_out_savings": -0.02041883003726302
+   },
+   "edit_all_methods": {
+    "best": "direct",
+    "rule_better": 0,
+    "min_leave_one_out_savings": -0.02205957582984438,
+    "max_leave_one_out_savings": -0.02041883003726302
+   }
+  }
+ },
+ "roles": {
+  "primary": {
+   "correct": 5042,
+   "n": 5184,
+   "difference": 0.012152777777777771,
+   "ci_best_reselected": [
+    -0.0038580246913579863,
+    0.01832561728395062
+   ],
+   "matched_sets_correct": 1589,
+   "matched_sets": 1728
+  },
+  "marked": {
+   "correct": 2539,
+   "n": 2592,
+   "difference": -0.020447530864197504,
+   "ci_best_reselected": [
+    -0.03047839506172836,
+    -0.011574074074074058
+   ],
+   "matched_sets_correct": 812,
+   "matched_sets": 864
+  },
+  "changed": {
+   "correct": 2503,
+   "n": 2592,
+   "difference": 0.010030864197530869,
+   "ci_best_reselected": [
+    -0.0015432098765432137,
+    0.020061728395061738
+   ],
+   "matched_sets_correct": 777,
+   "matched_sets": 864
+  },
+  "fronted": {
+   "correct": 2439,
+   "n": 2592,
+   "difference": -0.059027777777777776,
+   "ci_best_reselected": [
+    -0.07638888888888888,
+    -0.04205246913580247
+   ],
+   "matched_sets_correct": 722,
+   "matched_sets": 864
+  }
+ }
+}
