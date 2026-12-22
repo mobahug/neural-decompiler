@@ -1,0 +1,71 @@
+{
+  "run": {
+    "utc": "2026-12-22T07:46:00.206704+00:00",
+    "model": "EleutherAI/pythia-410m-deduped",
+    "revision": "c4fc8d586d62df497f1f9b69d66d3ca419992d3e",
+    "weight_sha256": "e7ae132489f63d5d86009a8178a75c7d5d195410d067fca01a3160623e370fae",
+    "code": {
+      "protocol.md": "4ed5115118089161d913644290fa292f984455f8e14cffc1163cd3bf86bba347",
+      "data-note.md": "3a2c5b7e489902063089bf6d576d0f95f17d9efba988e574e0c7fb932aa943bf",
+      "inputs.py": "fcea2e06f6921a32e4d9baea832324199a5041954acdd1f79b0751613607d18b",
+      "model.py": "22b4deed47369c628bf9a72c8731ff73b622773d65bcc97c81fe06187205cb35",
+      "patches.py": "5f82937aa783c1ba5cd46bf87d41eb1abd002d33882028a46e29d406cdc546fc",
+      "replay.py": "6f20ad7712ee8931b87a960ab5c3925b5e0a100091bf0d8fb3f9f5c3180877db",
+      "interaction-plan.md": "4570be9ee4920adf7c69c3baf30d92a63b27037997c96bc68633d852c85e1fab",
+      "extra_sets.py": "6c5d26404be3bc4e241ddfc24353ce37d9ad3bdb733d1fdcaf452bd31b936bed",
+      "extra_replay.py": "6a50dd8a67ded419c5595383b364b0662e0239ee859d59e5e29ccbe67815eb75",
+      "c3.py": "c2b71a870cc4dc484b43b2d0418797ed285109837ff038f5bb6d53fc909bb5f0",
+      "clamp-plan.md": "4d70e8916e98c061b3d7bd97135d14ef56f182ff9caaf21ce7f620c90569c26d"
+    },
+    "sources": {
+      "experiments/106-position-test/frames-106.json": "56bc4722f4cc255fc7bc3595ed63b82c59d9968eec94428c41e75882259a86e7",
+      "experiments/106-position-test/confirm-result.json": "ad49ae366b89659d03845e142b922a63299c0e662ef6486fee36baa19a1e4be1",
+      "experiments/106-position-test/exploration-106.json": "3554be11601da7e4d499fda3608d22887b43c0b97f42e1814175faba67bde0db",
+      "screening/behavior-candidates/manifest-v1.json": "1ca39caf57b16d75a3bf0587414fe090d7ad4b7aeac14cd195fd39d96b5bc6a6",
+      "experiments/006-low-rank-cue-decompilation/confirmation-v1.json": "f508f78deb7b3a7b1ccd9cb14ee1bb79313ef47c108daa9ce05a7305e31e2e60",
+      "experiments/020-readout-decompilation/confirmation-v1.json": "de4ebb7b25eb3022a72ad202a623bd62fafc80268a9178250cb94f7ea96a38b9"
+    },
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.16 (main, Dec  8 2026, 22:33:02) [MSC v.1944 64 bit (AMD64)]",
+    "numpy": "2.3.5",
+    "blas_threads_env": "4",
+    "dtype": "float32"
+  },
+  "archive": {
+    "confirmation-103.json": "84f9908d8228873d179f3dd6600d6a8bd3b4263a4c1af967ee313db389a1ccc0",
+    "preregistration-lock.json": "b90f5f41deff21f557e7eb6abcef5ee7317bf9dd2769742d867d0a761784174f",
+    "confirm-result.json": "a03332d849eb26adfc533ee18d6f45810de922c119a1eb72e79800043a1ed230"
+  },
+  "n": 324,
+  "arms": {
+    "T": [
+      "L07.H02",
+      "L07.H10",
+      "L17.H04"
+    ],
+    "LOO-L07": [
+      "L17.H04"
+    ],
+    "LOO-L17": [
+      "L07.H02",
+      "L07.H10"
+    ]
+  },
+  "max_abs": {
+    "T": {
+      "ins": 0.00014649777455133517,
+      "blk": 0.00011399610066842314,
+      "rec": 8.504086117055998e-05
+    },
+    "LOO-L07": {
+      "ins": 6.428625625121143e-05,
+      "blk": 9.576688783502485e-05,
+      "rec": 6.62800468136937e-05
+    },
+    "LOO-L17": {
+      "ins": 6.809253216588651e-05,
+      "blk": 5.60037571857297e-05,
+      "rec": 3.364019366913773e-05
+    }
+  }
+}
