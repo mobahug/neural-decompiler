@@ -1,0 +1,68 @@
+{
+ "run": {
+  "commit": "4ef4479e169fe9582991aa9eaafdd1cbf559b353",
+  "utc": "2026-12-22T16:17:36.390917+00:00",
+  "files": {
+   "study.py": "a6be64876502838f1bbc6bb1a01a65483a967bd3ddc4dc6496da88eb187c4d8f",
+   "design.md": "7cfd9b2e3c26e9cd612affeb3bf669343adc5f1f7e614d56fe981c1f2d26e872",
+   "inputs.json": "a269d867b3634b1fdb6e3e2d8cc4fc79449ad74aa592a7cf9bb5c03121924614",
+   "../natural-transfer/sources.json": "e2cad2b839e9e8fa5ea2b72fc7922dfeb54782026848a93c3241cc965b3cb18d",
+   "../natural-transfer/hf-pin.json": "43317be3789bf43c83742a7b0a82deb977aa432b992ed358b6e2278840daae15",
+   "../natural-transfer/common.py": "7280a3a6a7abfef39426deb0bc0c2a12da453f9ce868cb978ffdd914ccf3d9e7",
+   "../number-transport/compact.py": "a09f4613c977525e017f0ecbf68194e139ee27be1ae352cf2f1791c230f83c61",
+   "../number-transport/solo-lock.json": "20668ca2a8c46342678d09c14c78def5c8b9f8b9cfbc1e43609f61d073429ef4",
+   "../natural-transfer/reference.py": "a0a3113b76441c71c5654c6a6fdb8ef1113e744a45aa923886f680808d2caba8",
+   "../natural-transfer/cross_inputs.py": "e4252544785452576cb036a32886851f74b083834777983b4b554e28e97e766a",
+   "../natural-transfer/proposals.py": "51bea3c7137285955185d12dc6d76291e9cb9cbede5192302f7dfbc171e385b3",
+   "../natural-transfer/calibration.py": "eb203733ad9edc48ce77c9ce483f52543ff2f1bb040d4a2e9717b4149486f30d",
+   "../natural-transfer/corpus.py": "b461935bc39dd889802f9b1fe7e6df3e70cbbebf3565e764482da76ba3e66efa",
+   "verbs-plan.md": "58339d07217ac4f8b9621e1d8d33f78785ba5c3269293ca9d92da0f74ed510fc",
+   "verbs-index.json": "8f1826c3b360ba3b94c1a2a4b8ce29faf258e422576fa08ce2f171475a7c451c",
+   "verbs.json": "bdff6d288f2f210af04a417601ba93fafdcc3a6cf209676d0bbb884035523d68",
+   "native.py": "32d207ef0c118c2f84f6d67a63379659ba110ca272607fc6c4248e9e49862ca5",
+   "edge_native.py": "124e217fe083bf234333bb98afa91f1df59b0cf96f5ccdf4f4116bdffe4ab6b7",
+   "verb_native.py": "550480d8fca8897b8d0916f6dd813b38accbc23c65d2596d0400f761357fd34d",
+   "verbs-raw.json": "bea0fafb505500eb3845e275e6513983e181d042aca75b70760da6cceb797abb",
+   "verbs-raw.npz": "b4cd13944d285a2b79151b1a4bbea268effa40665492e5d6f68e6ce92ce8a81c",
+   "verbs-given.json": "57c262d7968a4f6982e0bc482ce9470744e4f50439749273496dc7b3b28f46bb",
+   "verbs-given.npz": "9a9335e9aa24d982a249e6ff72c8d4cc0c8a53fabb2053839a0c18d4abb1a4e5",
+   "verbs-judge.json": "70fc57c861866a1ec7eab1a33d2e6f9f88a0ced8cd03cfba23efad5f7db2df89",
+   "verbs-judge.npz": "f14a59afd83dad83d51f9b4d3e0b3595b1895f89234ae1b4d86e2dc70676afb7",
+   "lock.json": "1963196c104cb5c7d1e21295678ae288626771a11ddb432ebbe86f933bb3d80b",
+   "lock.npz": "d552ebc4530c1bf9e6992175f385115bab0ffb4bffaeb338fde17953a6fda44c",
+   "ranked.json": "809f38030b5aba628a2cd47b6456f08d6ba5b93a81e125d257fcf0e63f70e1cc",
+   "ranked.npz": "3e13621934b29e59c2492431cd9538445e00c56612548eedc412e5222084205b"
+  },
+  "python": "3.12.16 (main, Dec  8 2026, 22:33:02) [MSC v.1944 64 bit (AMD64)]",
+  "numpy": "2.3.5",
+  "torch": "2.14.0+cpu",
+  "threads": 4,
+  "device": "cpu",
+  "dtype": "float32",
+  "artifact": "99569caf39948683a84beff3da33ee9aead3bd081d257df3d44595c1a2858bd9",
+  "seconds": 90.375
+ },
+ "checks": {
+  "have_pythia": {
+   "contrast": 0.000400543212890625,
+   "predicted": 0.000202178955078125,
+   "actual": 0.0003376007080078125
+  },
+  "include_pythia": {
+   "contrast": 0.0002040863037109375,
+   "predicted": 0.00020885467529296875,
+   "actual": 0.00020599365234375
+  },
+  "have_gpt2": {
+   "contrast": 1.52587890625e-05,
+   "predicted": 1.52587890625e-05,
+   "actual": 1.52587890625e-05
+  },
+  "include_gpt2": {
+   "contrast": 1.52587890625e-05,
+   "predicted": 2.288818359375e-05,
+   "actual": 1.52587890625e-05
+  }
+ },
+ "transformers": "4.57.6"
+}
