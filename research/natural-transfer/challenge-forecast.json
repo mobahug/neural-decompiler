@@ -1,0 +1,47 @@
+{
+ "run": {
+  "commit": "0f232b67ffccbf632128d994aa076032e76a28ba",
+  "utc": "2026-12-22T14:01:58.128646+00:00",
+  "files": {
+   "common.py": "7280a3a6a7abfef39426deb0bc0c2a12da453f9ce868cb978ffdd914ccf3d9e7",
+   "sources.json": "e2cad2b839e9e8fa5ea2b72fc7922dfeb54782026848a93c3241cc965b3cb18d",
+   "design.md": "49e405ed05728c24be56ae8641860175161ab77b34f822e88b8ed541ab7714b0",
+   "../number-transport/compact.py": "a09f4613c977525e017f0ecbf68194e139ee27be1ae352cf2f1791c230f83c61",
+   "../number-transport/solo-lock.json": "20668ca2a8c46342678d09c14c78def5c8b9f8b9cfbc1e43609f61d073429ef4",
+   "../number-transport/axes.npz": "02d21453a0e594fd8bd844980c8654ef47707c3175e754f8fc49cb5fe0458e0b",
+   "../number-transport/tokens.json": "3ca40817b4631de23f8ce942cbb4e18d328336f24c95244f37a8c1c8120e93fa",
+   "challenge.py": "a5ce85bdb834ae1694472d6391fa8f5ae8d4c7104701aa377e3e9a5d8c739181",
+   "challenge-index.json": "25ede4d8746ffc9b37c4d4594c79fd5565a026a8ea190736062cbac9ce1cf728",
+   "challenge-plan.md": "3e36b179a0f7b3c7bfd4887f4871f1ccd8d3aabb64c48cae86e353de254c402b",
+   "twins.py": "e2abb553ff2f710058905dea07157960d5b179ec116baf1b995dcfdd2459de00",
+   "challenge_run.py": "d2e820593e2ebd95e9e8269117d497966b43c00ed72e4abf0b69ee609b16c5e5",
+   "routes.py": "48848595bac6d0d999cbe69e526003ea813dcfa0648a2bdf39362fd9838568ee",
+   "route_defs.py": "822271cbc630e556842c77e1d0b5e3e946dbc71d8e03dfbea59143ff40b3a24d",
+   "proposals.py": "51bea3c7137285955185d12dc6d76291e9cb9cbede5192302f7dfbc171e385b3",
+   "calibration.py": "eb203733ad9edc48ce77c9ce483f52543ff2f1bb040d4a2e9717b4149486f30d",
+   "engine.py": "2b44d51545845c514ed524d27f28cb36d224e41e7f66e44de770cddc6ab6b5c0",
+   "corpus.py": "b461935bc39dd889802f9b1fe7e6df3e70cbbebf3565e764482da76ba3e66efa",
+   "../agreement-transfer/network.py": "6f77597cbf34f936ea6c6bf13ea928aee5091de7c612a5d190bfcfdbab27eceb",
+   "../agreement-transfer/stimuli.py": "8b3d266ef7877fefd1d5cba8c0796ba24afea1ff104468eabe28cc6f250b3d4d"
+  },
+  "python": "3.12.16 (main, Dec  8 2026, 22:33:02) [MSC v.1944 64 bit (AMD64)]",
+  "numpy": "2.3.5",
+  "torch": "2.14.0+cpu",
+  "threads": 4,
+  "device": "cpu",
+  "dtype": "float32",
+  "artifact": "68392672a55da783a2e3371c3f4ce103ceabfcd61df3f1d6bb7b7644c8ece5ef",
+  "seconds": 23.15599999999995
+ },
+ "checks": {},
+ "fixed": [
+  "none",
+  "all",
+  "subject",
+  "successor",
+  "rest",
+  "without_j",
+  "keys",
+  "values"
+ ]
+}
