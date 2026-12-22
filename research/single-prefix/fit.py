@@ -32,11 +32,14 @@ def direction(net, dataset, tokens, pos, replacement, signs):
         pair = tokens[i][pos[i]], int(replacement[i])
         if signs[i] < 0:
             pair = pair[::-1]
-        if pairs.setdefault(row["lemma"], pair) != pair:
-            raise ValueError("one lexical pair per stem")
-    idx = np.array(list(pairs.values()))
-    embeddings = net.emb[idx].float()
-    differences = embeddings[:, 1]-embeddings[:, 0]
+        pairs.setdefault(row["lemma"], set()).add(pair)
+    # A stem can use a distinct token pair at the start of a prefix.
+    # Give each stem unit total weight across its observed tokenizations.
+    differences = []
+    for group in pairs.values():
+        embeddings = net.emb[np.array(sorted(group))].float()
+        differences.append((embeddings[:, 1]-embeddings[:, 0]).mean(0))
+    differences = torch.stack(differences)
     axis = differences.double().mean(0).float()
     sample = torch.from_numpy(np.random.default_rng(515).normal(size=len(axis))).float()
     sample -= (sample@axis)/(axis@axis)*axis
