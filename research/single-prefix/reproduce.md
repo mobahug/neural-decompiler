@@ -17,6 +17,7 @@ python -B extra_verify.py
 python -B extra_export.py
 python -B search_verify.py
 python -B budgets.py
+python -B blind_verify.py
 ```
 
 [Verification](verify.py) checks file hashes, data partitions, numerical
@@ -37,14 +38,16 @@ cluster multiplicities to rows and recomputes paired intervals and switch
 counts. Neither audit discards a row with an unfavorable model response.
 
 The [additional verifier](extra_verify.py) checks the three follow-up
-experiments, all 3,166 evaluation prefixes and the expanded control sets.
+experiments, the first 3,166 evaluation prefixes and the expanded control sets.
 [Additional tables](extra_export.py) cover the two new verbs, localization
 on difficult sentences and the projection diagnostic. [Search verification](search_verify.py)
 checks each saved decision with a separate per-row implementation, repeats
 the paired inference and writes or verifies [search.csv](search.csv).
 The search covers 1,690 previously evaluated prefixes and adds no new rows
-to the count of distinct sentences. All three verifiers accept `--history`.
-The first two accept `--local`.
+to the count of distinct sentences. The [unassisted trial verifier](blind_verify.py)
+checks the 320 later contexts, the two independent searches, controlled
+noun changes, native Transformers calculations and the [trial ledger](blind.csv).
+All four verifiers accept `--history`. All except search accept `--local`.
 
 [Budgets](budgets.csv) puts both interventions on the same scale for
 plotting. It divides the mean **absolute** isolated successor effect under
@@ -134,6 +137,7 @@ contrasts. It does not construct an opposite noun or a second sentence.
 ```sh
 python -B replay.py --reference-python /absolute/path/to/reference/python --keep-signals
 python -B extra_replay.py --reference-python /absolute/path/to/reference/python
+python -B blind_replay.py --reference-python /absolute/path/to/reference/python
 ```
 
 Use `--reference-packages` for a directory of separate reference packages
@@ -148,7 +152,9 @@ CSV digests. Exact reproduction is intended for the same software and
 hardware. Small floating-point differences on another platform require
 inspection. The first script handles the original 13 stages. The
 second repeats the 12 follow-up stages using the archived primary
-forecasts, measurements and fit parameters. Both require Git, which
+forecasts, measurements and fit parameters. The third repeats the four
+unassisted stages in a new directory. It only needs the original fitted
+parameters, model files and source data. All three require Git, which
 they use only in the temporary directory.
 
 The optional `--keep-signals` on the first command copies the two verified
@@ -169,6 +175,7 @@ python -B inputs.py
 python -B reserve.py
 python -B verbs.py
 python -B difficult.py
+python -B blind_data.py
 python -B -m pytest -q -p no:cacheprovider
 python -B search_verify.py --recompute
 ```
@@ -216,3 +223,10 @@ the archived model results from the full bundle.
    `python -B challenge_controls.py`, `python -B challenge_controls.py --verbs`
    and `python -B strata.py`. Collection scripts intentionally refuse to
    overwrite archived results. Use the replay commands above.
+7. [Blind forecasts](blind_forecast.py) use the ordinary tokens,
+   applying the two-position and unrestricted searches separately.
+   The reader scores for the comparison strategies are computed later
+   in each batch. [Judging](blind_judge.py) uses the true position and
+   opposite noun, [scoring](blind_score.py) includes every error and the
+   [independent audit](blind_native.py) checks the selected locations as
+   well as the supplied ones.

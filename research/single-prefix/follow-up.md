@@ -6,8 +6,10 @@ Three additional tests address different uncertainties in the primary
 result. They were specified at different points in the study. They do
 not revise its original pass criteria. The 1,894 original examples, 353
 reserved examples, 512 new-verb examples and 407 further difficult
-examples make 3,166 distinct natural prefixes. Repeated evaluation on
-the same sentences is never counted as more data.
+examples make 3,166 distinct natural prefixes before the
+[unassisted test](blind-plan.md). That test adds 320 distinct contexts,
+bringing the total to 3,486. Repeating an evaluation on an existing
+sentence never increases the count.
 
 ## 1. Change the verb without fitting a new rule
 
