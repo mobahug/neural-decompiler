@@ -14,12 +14,15 @@ python -B -m unittest -v test_score test_compact
 python -B verify.py
 python -B matched_verify.py
 python -B solo_verify.py
+python -B integration_verify.py
 python -B crosscheck.py
+python -B examples.py --check
+python -B inspect_prefix.py M2a 58
 ```
 
-The first three verification scripts accept a final optional path to the
+The first four verification scripts accept a final optional path to the
 pinned tokenizer JSON, with tokenizers 0.23.2 installed, to regenerate all
-prefixes and verify their IDs. The checks include split membership, donor
+prefixes or verify decoded pieces. The checks include split membership, donor
 indices, raw ledgers, file receipts, ranks and coefficients, forecasts from
 stored sufficient statistics, effect signs, decisions, family rows, paired
 bootstrap intervals and the separate NumPy outputs. [crosscheck.py](crosscheck.py)
@@ -30,17 +33,21 @@ for independent regeneration. Ordinary replay uses a 0.005-nat tolerance.
 The no-op edit can differ from the original by float32 roundoff.
 
 The minimal intervention is available from [compact.py](compact.py) with
-[solo-lock.json](solo-lock.json). Both functions take ordinary L10.H1
-attention probabilities at the last query. The locator returns a token index.
-The edit needs two earlier tokens and a Boolean label indicating whether the
-original subject was plural. The direction is specific to this checkpoint.
+[solo-lock.json](solo-lock.json). The combined function needs the original
+decoded token pieces and the ordinary L10.H1 attention row at the final query.
+This runnable example uses data from the report's second sentence. The
+learned direction is specific to this checkpoint.
 
 ```python
-from compact import locate, flip_delta
+from compact import from_prefix
+from contracts import load_npz, read
 
-# Last-query row including self. The noun indices come from tokenization.
-subject = locate(attention, noun_positions)
-delta = flip_delta(attention[subject], attention[subject + 1], plural=was_plural)
+decoder = read("integrated.json")["pieces"]
+ids = read("matched.json")["groups"]["M2a"]["tokens"][58]
+pieces = [decoder[str(i)] for i in ids]
+attention = load_npz("integrated.npz")["M2a_row"][58]
+subject, was_plural, delta = from_prefix(pieces, attention)
+print(subject, was_plural, delta.shape)
 # Add delta to the head's 64-vector before W_O. Then run the rest of the model.
 ```
 
@@ -49,6 +56,10 @@ the final noun, whereas the intervention requires the successor to be
 strictly before the query. Use it only when that condition is met.
 [test_compact.py](test_compact.py) exercises the two parts independently
 against 9,216 recorded location decisions and 2,304 proposed edits.
+[integration_verify.py](integration_verify.py) checks the combined procedure
+against all 11,520 evaluation prefixes. [inspect_prefix.py](inspect_prefix.py)
+prints actual outcomes. Change the frame and zero-based row to inspect other
+examples. The model weights are needed only to recompute downstream blocks.
 
 ## What was measured
 
@@ -72,8 +83,11 @@ report instead shows raw edited minus plain for legibility.
 | [matched-forecast.npz](matched-forecast.npz), [matched-edits.npz](matched-edits.npz) | Behavior and effect predictions. Live scores are row × 3 candidate nouns × 10 arms in [matched-edits.json](matched-edits.json) |
 | [solo-tokens.json](solo-tokens.json), [solo-lock.json](solo-lock.json) | U1/U2/U3 subjects, s and p endings, 48 new triples, 8 masks. All coefficients and direction vectors |
 | [solo-forecast.npz](solo-forecast.npz), [solo-measure.npz](solo-measure.npz) | Proposed scalar changes and every resulting contrast. [Column order](solo-measure.json) |
+| [integrated.npz](integrated.npz), [integrated.json](integrated.json) | Reused evaluation rows. Decoded pieces, attention, automated selections, original contrast and four live downstream outcomes |
+| [examples.csv](examples.csv) | One evaluation prefix per row with zero-based indices, selected noun and verb preferences. The last six columns are logit(is) minus logit(are) in nats after each condition, rounded to six places. Subtract the original for raw changes |
 
-All comparisons use the same examples within a study. The intervals hold
+All comparisons use the same examples within a study. The integration
+check is descriptive and has no new held-out sample. The intervals hold
 the model and fitted methods fixed. They resample whole triples and cannot
 address variation across checkpoints, fresh grammars or independent fits.
 The matched sample resamples 16 triples in each of two verb strata.
@@ -94,9 +108,9 @@ and the checkpoint. They are separate code paths by the same author.
 | [Matched permutations](matched-check.json) | 2,976 | 0.000500 |
 | [One-sentence edits](solo-check.json) | 720 | 0.000430 |
 
-These are 6,688 comparisons, with some repeated ordinary scores. They
-are a prespecified numerical sample of interventions. They are not 6,688
-independent sentences.
+These are 6,688 comparisons, with some repeated ordinary scores. The
+post-test [integration check](integrated-check.json) adds 1,040 dense
+scores. These numerical checks include many variants of the same sentence.
 
 ## Chronology
 
@@ -171,7 +185,12 @@ python -B solo_run.py forecast WEIGHTS
 python -B solo_run.py measure WEIGHTS
 python -B solo_score.py
 python -B solo_reference.py WEIGHTS
+python -B integrate.py WEIGHTS TOKENIZER
+python -B integration_reference.py WEIGHTS TOKENIZER
+python -B integration_score.py
+python -B examples.py
 ```
 
+Replace TOKENIZER with the pinned tokenizer path.
 Receipts will contain fresh Git hashes and times. Compare numerical values,
 since compressed files and receipt hashes can vary across environments.

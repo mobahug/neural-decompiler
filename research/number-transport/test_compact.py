@@ -40,6 +40,21 @@ class Compact(unittest.TestCase):
         with self.assertRaises(ValueError):
             compact.locate([.5, .3, .1], [1])
 
+    def test_from_prefix(self):
+        x = "The teacher heard that the pilots from the club probably still".split()
+        a = np.zeros(len(x))
+        a[[1, 2, 5, 6, 8, 9]] = [.15, .12, .17, .4, .10, .06]
+        index, plural, delta = compact.from_prefix(x, a)
+        self.assertEqual(index, 5)
+        self.assertTrue(plural)
+        np.testing.assert_allclose(delta, .57*compact.GAIN*compact.DIRECTION)
+        with self.assertRaises(ValueError):
+            compact.from_prefix(x[:-1], a)
+        with self.assertRaises(ValueError):
+            compact.from_prefix(x[1:], a[1:])
+        with self.assertRaises(ValueError):
+            compact.from_prefix(x[:-1], [0.]*8+[.8, .2])
+
 
 if __name__ == "__main__":
     unittest.main()
