@@ -32,7 +32,7 @@ def collect(dataset, model, lock, start_time):
         n = len(idx)
         out[model+"_c"][idx] = bank.c[:n].numpy()
         avg = torch.stack(bank.att).double().mean((0, 2)).numpy()
-        out[model+"_average"][idx, :bank.size] = avg
+        out[model+"_average"][idx, :bank.size] = avg[:n]
         for name in names:
             l, h = site = lock[name]["site"]
             att = out[name+"_att"]
