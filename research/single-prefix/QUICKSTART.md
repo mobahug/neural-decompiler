@@ -57,3 +57,23 @@ ending in *s*. The rule can select an irrelevant word. The two checkpoints
 have separate fitted directions and selectors. The rule tests a particular
 agreement mechanism and cannot reproduce the model's entire hidden state.
 All model calculations are local and use the original nonlinear blocks.
+
+## Inspect the 16 connections
+
+```sh
+python -B trace_edges.py --model pythia --prefix "the pilot near the cars"
+```
+
+[Trace](trace_edges.py) runs the same one-prefix forecast and shows how
+changes get from *pilot* to *near*. At the last token it lets only the
+change at *near* affect the verb. Under `successor_only_signed_nats`,
+positive numbers indicate a shift towards the opposite verb number.
+`open` permits all 384 subject-to-neighbor connections. `keep_16` permits
+only the 16 selected in training. `remove_16` permits the other 368.
+`closed` should be nearly zero. `values` and `keys` let only the indicated
+component change at that connection across all heads. The reported layer
+and head indices start at zero. Use `--budget` to try 1, 4, 8, 16, 32 or
+64 [ranked connections](connections.csv).
+
+This trace uses the estimated shift. A single example can differ from the
+study averages, which also include a separate test using actual noun changes.
