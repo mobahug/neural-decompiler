@@ -13,3 +13,7 @@
 * The first projection audit start at `bf33084` stopped at the clean-tree
   guard as the verb forecasts were finishing. No audit examples ran.
   We committed the completed verb forecasts, then retried the same code.
+* Before scoring the all-token diagnostic, a metadata comparison found
+  that Python's in-memory tuple of *is / are* IDs serialized as a JSON
+  list. The checker now compares the elements in order with the same
+  routine used by the other verifiers. No candidate or response changed.

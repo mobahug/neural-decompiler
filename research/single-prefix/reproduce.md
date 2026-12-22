@@ -13,6 +13,9 @@ NumPy 2.3.5 suffice. Neither a model nor an internet connection is needed.
 python -B verify.py
 python -B export.py
 python -B audit_tables.py
+python -B extra_verify.py
+python -B extra_export.py
+python -B search_verify.py
 ```
 
 [Verification](verify.py) checks file hashes, data partitions, numerical
@@ -31,6 +34,16 @@ the receipts and source files without the historical Git objects.
 The separate [table audit](audit_tables.py) reads rounded values, expands
 cluster multiplicities to rows and recomputes paired intervals and switch
 counts. Neither audit discards a row with an unfavorable model response.
+
+The [additional verifier](extra_verify.py) checks the three follow-up
+experiments, all 3,166 evaluation prefixes and the expanded control sets.
+[Additional tables](extra_export.py) cover the two new verbs, localization
+on difficult sentences and the projection diagnostic. [Search verification](search_verify.py)
+checks each saved decision with a separate per-row implementation, repeats
+the paired inference and writes or verifies [search.csv](search.csv).
+The search covers 1,690 previously evaluated prefixes and adds no new rows
+to the count of distinct sentences. All three verifiers accept `--history`.
+The first two accept `--local`.
 
 ### Reading the evidence
 
@@ -72,6 +85,11 @@ counts. Neither audit discards a row with an unfavorable model response.
 
 ## Run the one-prefix calculation
 
+For the small version start with the [quick start](QUICKSTART.md). It
+needs only one checkpoint and one tokenizer. [Trace](trace_edges.py)
+also exposes the individual predictions with selected connections
+enabled or disabled. The steps below cover the full comparison software.
+
 Use the directory layout `PROJECT/outputs/neural-decompiler` for the
 repository and `PROJECT/work/natural` for public sources. The two Pythia
 files sit directly under `PROJECT/work`. The [source list](../natural-transfer/sources.json)
@@ -105,7 +123,8 @@ contrasts. It does not construct an opposite noun or a second sentence.
 ## Recollect every result
 
 ```sh
-python -B replay.py --reference-python /absolute/path/to/reference/python
+python -B replay.py --reference-python /absolute/path/to/reference/python --keep-signals
+python -B extra_replay.py --reference-python /absolute/path/to/reference/python
 ```
 
 Use `--reference-packages` for a directory of separate reference packages
@@ -118,7 +137,16 @@ gigabytes of scratch space. It checks each new archive against the old
 one array by array, then verifies all summary decisions, Git inputs and
 CSV digests. Exact reproduction is intended for the same software and
 hardware. Small floating-point differences on another platform require
-inspection.
+inspection. The first script handles the original 13 stages. The
+second repeats the 12 follow-up stages using the archived primary
+forecasts, measurements and fit parameters. Both require Git, which
+they use only in the temporary directory.
+
+The optional `--keep-signals` on the first command copies the two verified
+value caches to `PROJECT/work/single-prefix` for the second command. Each
+is approximately 745 MB. Existing caches must match their recorded hashes.
+Omit this flag if the caches already exist or if only running the primary
+study. Everything else in each temporary directory is discarded.
 
 To run the unit and integration tests in the original workspace, first
 build the local caches if they are absent. These commands reuse the
@@ -130,8 +158,18 @@ python -B ../natural-transfer/twins.py
 python -B ../natural-transfer/challenge.py
 python -B inputs.py
 python -B reserve.py
+python -B verbs.py
+python -B difficult.py
 python -B -m pytest -q -p no:cacheprovider
+python -B search_verify.py --recompute
 ```
+
+The last command reruns both directions at every candidate using the
+cached original tokens and verifies each array element against the saved
+result. It does not refit a selector. The public tables and the
+counterfactual outcomes are used only outside the model computation.
+The tests require the local token caches. A complete run also needs
+the archived model results from the full bundle.
 
 ### How the calculations are separated
 
@@ -155,3 +193,17 @@ python -B -m pytest -q -p no:cacheprovider
    runs different full sequences for the subject, successor and final
    token. [Sparse scoring](edge_score.py) separates necessity, sufficiency
    and comparative error.
+5. [Verb predictions](verb_forecast.py) use the saved parameters with
+   different output rows. [Verb judging](verb_judge.py) also checks the
+   original 16 connections under real changes. [Location](locate.py)
+   saves both signs for the three possible positions before its [judging
+   step](locate_judge.py). [Projection](projection.py) explicitly uses
+   true changes, so it is only a diagnostic.
+6. [Shrink](shrink.py) extracts the reader and shift from the lock.
+   [Search](search.py) uses the [direct rule](rule.py) on each eligible
+   token. [Scoring](search_score.py) checks agreement with the larger
+   calculation before assessing the candidate strategies. The existing
+   files can be rechecked with `python -B shrink.py`,
+   `python -B challenge_controls.py`, `python -B challenge_controls.py --verbs`
+   and `python -B strata.py`. Collection scripts intentionally refuse to
+   overwrite archived results. Use the replay commands above.

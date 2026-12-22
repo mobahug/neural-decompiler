@@ -13,7 +13,8 @@ rule's main value is explaining an internal step. It still uses the model's
 own nonlinear blocks, and its predictions miss substantial parts of the
 hidden vectors.
 
-[Run it on a prefix](one.py) · [Reproduce the study](reproduce.md) ·
+[Try one prefix](QUICKSTART.md) · [Trace the 16 connections](trace_edges.py) ·
+[Small program and search controls](minimal.md) · [Reproduce the study](reproduce.md) ·
 [Paired comparisons](comparisons.csv) · [All observations](observations.csv) ·
 [Incoming connections](connections.csv) · [Additional tests](follow-up.md)
 
@@ -86,6 +87,12 @@ All four passed the [planned tests](route-plan.md) for sufficiency and
 necessity. The result is specific to the tested set of connections, their
 joint removal and J's isolated contribution. It does not imply that each
 head is necessary or that 16 heads implement the entire behavior.
+
+The same model-specific selections also transferred to *has / have* and
+*includes / include* without further training. On 512 new contexts,
+keeping the 16 preserved 89.3–97.8% of J's mean contribution under real
+noun changes. Removing them left 6.9–9.4% of its mean absolute size.
+The [follow-up analysis](follow-up.md) reports all four comparisons.
 
 **What travels along these connections?** With real noun changes, allowing
 only changed values from S into J gave 5.8% and 5.6% relative error in
