@@ -13,7 +13,8 @@ a small share of the response when the subject comes early. High agreement
 with a binary choice would have concealed this failure.
 
 [Design and gates](design.md) · [Frozen parameters](lock.json) · [Scores](results.json) ·
-[Family table](families.csv) · [Verification and replay](reproduce.md)
+[Family table](families.csv) · [Verification and replay](reproduce.md) ·
+[Follow-up on prediction position](ending-note.md)
 
 ## Hold the noun order fixed and change the grammar
 
@@ -137,6 +138,13 @@ The primary comparison changed several things together relative to the
 earlier experiment. In particular every new prefix ends in an adverb.
 The transfer scores alone cannot isolate the effect of this change.
 These examples have been used and should not serve as another confirmation set.
+
+**After closure**, a [matched diagnostic](ending-note.md) found that swapping
+the whole trio recovered 92.7% when predicting immediately after the final
+noun, versus 33.0% one word later in the same clause prefixes. Keeping the
+adverb and moving the edit to that preceding noun recovered just 2.9% of
+the later effect. This exploratory finding distinguishes a strong immediate
+readout from information that carries forward to a later decision.
 
 The paired intervals resample 36 lexical triples, preserving templates, rotations,
 number assignments and edits. The selector interval and leave-one-out checks
