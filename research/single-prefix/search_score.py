@@ -6,6 +6,7 @@ from score import mean, recovery
 from resample import B, Bootstrap, bounds, delta
 from search_logic import SAMPLES, STRATEGIES, choose
 from shrink import representation
+from verify import same
 
 FILES = ["minimal-plan.md", "search_score.py", "search_logic.py", "shortlist.py", "score.py", "resample.py",
          "shrink.py", "small.json", "small.npz", "verbs.json", "difficult-index.json", "test-index.json",
@@ -69,7 +70,7 @@ def compute(verbose=True):
     params, meta = representation()
     for k, v in arrays("small.npz").items():
         np.testing.assert_array_equal(v, params[k])
-    assert meta == load("small.json")["parameters"]
+    same(meta, load("small.json")["parameters"])
     d = arrays("searched.npz")
     result = {}
     for name in SAMPLES:
