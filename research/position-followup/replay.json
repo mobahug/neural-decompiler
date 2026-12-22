@@ -1,0 +1,217 @@
+{
+  "run": {
+    "utc": "2026-12-22T07:27:37.505906+00:00",
+    "model": "EleutherAI/pythia-410m-deduped",
+    "revision": "c4fc8d586d62df497f1f9b69d66d3ca419992d3e",
+    "weight_sha256": "e7ae132489f63d5d86009a8178a75c7d5d195410d067fca01a3160623e370fae",
+    "code": {
+      "protocol.md": "4ed5115118089161d913644290fa292f984455f8e14cffc1163cd3bf86bba347",
+      "data-note.md": "3a2c5b7e489902063089bf6d576d0f95f17d9efba988e574e0c7fb932aa943bf",
+      "inputs.py": "fcea2e06f6921a32e4d9baea832324199a5041954acdd1f79b0751613607d18b",
+      "model.py": "22b4deed47369c628bf9a72c8731ff73b622773d65bcc97c81fe06187205cb35",
+      "patches.py": "5f82937aa783c1ba5cd46bf87d41eb1abd002d33882028a46e29d406cdc546fc",
+      "replay.py": "6f20ad7712ee8931b87a960ab5c3925b5e0a100091bf0d8fb3f9f5c3180877db"
+    },
+    "sources": {
+      "experiments/106-position-test/frames-106.json": "56bc4722f4cc255fc7bc3595ed63b82c59d9968eec94428c41e75882259a86e7",
+      "experiments/106-position-test/confirm-result.json": "ad49ae366b89659d03845e142b922a63299c0e662ef6486fee36baa19a1e4be1",
+      "experiments/106-position-test/exploration-106.json": "3554be11601da7e4d499fda3608d22887b43c0b97f42e1814175faba67bde0db",
+      "screening/behavior-candidates/manifest-v1.json": "1ca39caf57b16d75a3bf0587414fe090d7ad4b7aeac14cd195fd39d96b5bc6a6",
+      "experiments/006-low-rank-cue-decompilation/confirmation-v1.json": "f508f78deb7b3a7b1ccd9cb14ee1bb79313ef47c108daa9ce05a7305e31e2e60",
+      "experiments/020-readout-decompilation/confirmation-v1.json": "de4ebb7b25eb3022a72ad202a623bd62fafc80268a9178250cb94f7ea96a38b9"
+    },
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.16 (main, Dec  8 2026, 22:33:02) [MSC v.1944 64 bit (AMD64)]",
+    "numpy": "2.3.5",
+    "blas_threads_env": "4",
+    "dtype": "float32"
+  },
+  "tolerances": {
+    "shift": 0.005,
+    "attention": 0.001,
+    "shares": 0.002,
+    "no_change": 0.001,
+    "all_sources": 0.001
+  },
+  "sets": {
+    "C6-d2": {
+      "frames": 36,
+      "arms": [
+        "L07.H02-cue",
+        "L07.H02-mid",
+        "L07.H02-whole",
+        "L07.H10-cue",
+        "L07.H10-mid",
+        "L07.H10-whole",
+        "L17.H04-cue",
+        "L17.H04-mid",
+        "L17.H04-whole",
+        "T-cue",
+        "T-cueV",
+        "T-mid",
+        "T-midV",
+        "T-prefix",
+        "T-self",
+        "T-whole"
+      ],
+      "checks": {
+        "shift": {
+          "n": 36,
+          "max_abs": 0.00032372605341812744,
+          "field": "two-one",
+          "frame": "pos-106-d2-721",
+          "observed": -5.471916836626984,
+          "expected": -5.472240562680402
+        },
+        "attention": {
+          "n": 288,
+          "max_abs": 7.158517837524414e-05,
+          "field": "L17.H04/cue",
+          "frame": "pos-106-d2-701",
+          "observed": 0.5842972099781036,
+          "expected": 0.5842256247997284
+        },
+        "shares": {
+          "n": 1728,
+          "max_abs": 0.00010948764383578169,
+          "field": "T-whole/ins",
+          "frame": "pos-106-d2-704",
+          "observed": 0.8481085984288818,
+          "expected": 0.8482180860727175
+        },
+        "no_change": {
+          "n": 72,
+          "max_abs": 0.00039569771614367255,
+          "field": "target replay",
+          "frame": "pos-106-d2-726",
+          "observed": 5.917929296212255,
+          "expected": 5.918324993928398
+        },
+        "all_sources": {
+          "n": 72,
+          "max_abs": 0.00012478507478896894,
+          "field": "all vs whole",
+          "frame": "pos-106-d2-724",
+          "observed": 0.24148569669386122,
+          "expected": 0.24136091161907225
+        }
+      },
+      "passed": true
+    },
+    "C6-d1": {
+      "frames": 36,
+      "arms": [
+        "T-cue",
+        "T-whole"
+      ],
+      "checks": {
+        "shift": {
+          "n": 36,
+          "max_abs": 0.0005677946850388693,
+          "field": "two-one",
+          "frame": "pos-106-d1-721",
+          "observed": -5.5109656437198655,
+          "expected": -5.511533438404904
+        },
+        "attention": {
+          "n": 288,
+          "max_abs": 7.177889347076416e-05,
+          "field": "L17.H04/cue",
+          "frame": "pos-106-d1-679",
+          "observed": 0.39108532667160034,
+          "expected": 0.3911571055650711
+        },
+        "shares": {
+          "n": 216,
+          "max_abs": 0.00011747005716289394,
+          "field": "T-whole/ins",
+          "frame": "pos-106-d1-675",
+          "observed": 1.0017096234306058,
+          "expected": 1.0018270934877687
+        },
+        "no_change": {
+          "n": 72,
+          "max_abs": 0.00022521199997704855,
+          "field": "target replay",
+          "frame": "pos-106-d1-679",
+          "observed": 5.385591647198186,
+          "expected": 5.385366435198209
+        },
+        "all_sources": {
+          "n": 72,
+          "max_abs": 0.00015662302434599207,
+          "field": "all vs whole",
+          "frame": "pos-106-d1-657",
+          "observed": 0.3377602479852691,
+          "expected": 0.3379168710096151
+        }
+      },
+      "passed": true
+    },
+    "E6-d2": {
+      "frames": 19,
+      "arms": [
+        "L07.H02-cue",
+        "L07.H02-mid",
+        "L07.H02-whole",
+        "L07.H10-cue",
+        "L07.H10-mid",
+        "L07.H10-whole",
+        "L17.H04-cue",
+        "L17.H04-mid",
+        "L17.H04-whole",
+        "T-cue",
+        "T-cueV",
+        "T-mid",
+        "T-midV",
+        "T-prefix",
+        "T-self",
+        "T-whole"
+      ],
+      "checks": {
+        "shift": {
+          "n": 19,
+          "max_abs": 0.00028764986330287456,
+          "field": "two-one",
+          "frame": "pos-106-e-185",
+          "observed": -8.316306467905749,
+          "expected": -8.316594117769052
+        },
+        "attention": {
+          "n": 152,
+          "max_abs": 5.829334259033203e-05,
+          "field": "L17.H04/cue",
+          "frame": "pos-106-e-181",
+          "observed": 0.7581807076931,
+          "expected": 0.7582390010356903
+        },
+        "shares": {
+          "n": 912,
+          "max_abs": 9.542670279793358e-05,
+          "field": "T-mid/ins",
+          "frame": "pos-106-e-114",
+          "observed": 0.019788478841442317,
+          "expected": 0.019693052138644383
+        },
+        "no_change": {
+          "n": 38,
+          "max_abs": 0.00016253347859773726,
+          "field": "target replay",
+          "frame": "pos-106-e-115",
+          "observed": 6.379048361017933,
+          "expected": 6.379210894496531
+        },
+        "all_sources": {
+          "n": 38,
+          "max_abs": 0.0003239794266093332,
+          "field": "all vs whole",
+          "frame": "pos-106-e-176",
+          "observed": -0.6719811062259315,
+          "expected": -0.6723050856525409
+        }
+      },
+      "passed": true
+    }
+  },
+  "passed": true
+}
