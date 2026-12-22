@@ -1,0 +1,62 @@
+{
+ "run": {
+  "commit": "a9aee2bea793829ff5a0a1ece81193f00ce1b863",
+  "utc": "2026-12-22T16:20:55.141433+00:00",
+  "files": {
+   "study.py": "a6be64876502838f1bbc6bb1a01a65483a967bd3ddc4dc6496da88eb187c4d8f",
+   "design.md": "7cfd9b2e3c26e9cd612affeb3bf669343adc5f1f7e614d56fe981c1f2d26e872",
+   "inputs.json": "a269d867b3634b1fdb6e3e2d8cc4fc79449ad74aa592a7cf9bb5c03121924614",
+   "../natural-transfer/sources.json": "e2cad2b839e9e8fa5ea2b72fc7922dfeb54782026848a93c3241cc965b3cb18d",
+   "../natural-transfer/hf-pin.json": "43317be3789bf43c83742a7b0a82deb977aa432b992ed358b6e2278840daae15",
+   "../natural-transfer/common.py": "7280a3a6a7abfef39426deb0bc0c2a12da453f9ce868cb978ffdd914ccf3d9e7",
+   "../number-transport/compact.py": "a09f4613c977525e017f0ecbf68194e139ee27be1ae352cf2f1791c230f83c61",
+   "../number-transport/solo-lock.json": "20668ca2a8c46342678d09c14c78def5c8b9f8b9cfbc1e43609f61d073429ef4",
+   "../natural-transfer/engine.py": "2b44d51545845c514ed524d27f28cb36d224e41e7f66e44de770cddc6ab6b5c0",
+   "../agreement-transfer/network.py": "6f77597cbf34f936ea6c6bf13ea928aee5091de7c612a5d190bfcfdbab27eceb",
+   "../agreement-transfer/stimuli.py": "8b3d266ef7877fefd1d5cba8c0796ba24afea1ff104468eabe28cc6f250b3d4d",
+   "minimal-plan.md": "98539d0ef4cf0b889e2ce2011879bbf54bf21d78ef84870ce480a5cb757bac2e",
+   "prefix.py": "55ab42e21748e4b2e79af86d8182d540b56aefd7059b0fa9cf2fb56c90530e3b",
+   "rule.py": "3535db5b6ea496b476ef2eeca964c2faee51ac136032f2e62278f815ebb6b798",
+   "small.json": "c22f8d76f02c41d21ab9189a14938680725398325cf1d288b265f248d8359a76",
+   "small.npz": "a9d8630b55904d5ea193237fa6e72c68768091ce156529931378bfee5890f590",
+   "shortlist.py": "434f1b31cb9be3a271b111f5af341c1cb5a4d1650c9e2922fc06de94a45522b6",
+   "search_logic.py": "831e0849e6fa717d6c318a3175259f91b495f828c787b58d95a943c5b43bc841",
+   "search.py": "3bd8625217eb9237b96728f9beff6bc70736a0f9fc8f538daefe20a8cea6ecfa",
+   "verbs.json": "bdff6d288f2f210af04a417601ba93fafdcc3a6cf209676d0bbb884035523d68",
+   "difficult.json": "efa837f1ca050de2ac273cc554348be5413fe33a35acdc340c8b6e8e0c25c141"
+  },
+  "python": "3.12.16 (main, Dec  8 2026, 22:33:02) [MSC v.1944 64 bit (AMD64)]",
+  "numpy": "2.3.5",
+  "torch": "2.14.0+cpu",
+  "threads": 4,
+  "device": "cpu",
+  "dtype": "float32",
+  "artifact": "9ee12ca11df7a480242cbff3b9af5c28413e1f2729b02c4d121179cbe5d72033",
+  "seconds": 791.0310000000009
+ },
+ "methods": [
+  "reader",
+  "combined",
+  "strongest",
+  "all",
+  "all_symmetric",
+  "gradient_three",
+  "gradient"
+ ],
+ "sample": [
+  "difficult",
+  "stress",
+  "have",
+  "include"
+ ],
+ "candidates": {
+  "difficult_pythia": 2754,
+  "stress_pythia": 5280,
+  "have_pythia": 1582,
+  "include_pythia": 1324,
+  "difficult_gpt2": 2766,
+  "stress_gpt2": 5314,
+  "have_gpt2": 1586,
+  "include_gpt2": 1335
+ }
+}
