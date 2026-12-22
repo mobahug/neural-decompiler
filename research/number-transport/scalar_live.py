@@ -21,6 +21,10 @@ def local(g, bank):
     """Attention times change in value. All three candidates, no role input."""
     values = bank.kv[BLOCK][1][:, HEAD]
     a = bank.attention[BLOCK][:, HEAD]
+    # In C1/C2 only, the unused third candidate precedes the final query.
+    # It has no second earlier input. Never import a donor self value.
+    values = torch.cat([values, torch.zeros_like(values[:, :1])], dim=1)
+    a = torch.cat([a, torch.zeros_like(a[:, :1])], dim=1)
     pairs = torch.tensor([[p, p+1] for p in g["positions"]])
     v = values[:, pairs]
     ix = torch.tensor(donors(len(values)))
