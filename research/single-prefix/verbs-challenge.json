@@ -1,0 +1,1190 @@
+{
+ "have": {
+  "pythia": {
+   "raw": {
+    "pair": {
+     "best": "frozen_kv",
+     "loss": 0.4027914572507143,
+     "candidate": 0.3828337248414755,
+     "difference": 0.019957732409238815,
+     "ci": [
+      0.0011850266635415685,
+      0.038157388434799745
+     ],
+     "controls": [
+      "frozen",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "whole_p",
+      "whole_f",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.04954854937952739,
+     "reduction_ci": [
+      0.0029509803825474796,
+      0.09511896443223751
+     ],
+     "by_number": {
+      "singular": {
+       "best": "frozen_kv",
+       "loss": 0.47950681671500206,
+       "candidate": 0.47255412861704826,
+       "gain": 0.006952688097953796
+      },
+      "plural": {
+       "best": "frozen_kv",
+       "loss": 0.32607609778642654,
+       "candidate": 0.2931133210659027,
+       "gain": 0.032962776720523834
+      }
+     },
+     "passed": false
+    },
+    "full": {
+     "best": "frozen_kv",
+     "loss": 0.5613586530089378,
+     "candidate": 0.40870843827724457,
+     "difference": 0.15265021473169327,
+     "ci": [
+      0.09647529659792785,
+      0.2090704549683465
+     ],
+     "controls": [
+      "frozen",
+      "live",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.2719299220088139,
+     "reduction_ci": [
+      0.18105504803740724,
+      0.35807018785005
+     ],
+     "by_number": {
+      "singular": {
+       "best": "live",
+       "loss": 0.635817289352417,
+       "candidate": 0.5118006318807602,
+       "gain": 0.1240166574716568
+      },
+      "plural": {
+       "best": "frozen",
+       "loss": 0.45525509119033813,
+       "candidate": 0.30561624467372894,
+       "gain": 0.1496388465166092
+      }
+     },
+     "passed": true
+    },
+    "frozen_vs_mean_edge": {
+     "best": "mean_edge",
+     "loss": 0.49216157384216785,
+     "candidate": 0.49822129495441914,
+     "difference": -0.006059721112251282,
+     "ci": [
+      -0.020254595873909535,
+      0.007807348032558656
+     ],
+     "controls": [
+      "mean_edge"
+     ],
+     "reduction": -0.012312462886821359,
+     "reduction_ci": [
+      -0.04149596440398409,
+      0.015853875585285646
+     ],
+     "by_number": {
+      "singular": {
+       "best": "mean_edge",
+       "loss": 0.5880248658359051,
+       "candidate": 0.593017440289259,
+       "gain": -0.004992574453353882
+      },
+      "plural": {
+       "best": "mean_edge",
+       "loss": 0.39629828184843063,
+       "candidate": 0.4034251496195793,
+       "gain": -0.007126867771148682
+      }
+     },
+     "passed": false
+    }
+   },
+   "given": {
+    "pair": {
+     "best": "frozen_kv",
+     "loss": 0.3032217752188444,
+     "candidate": 0.27531185932457447,
+     "difference": 0.027909915894269943,
+     "ci": [
+      0.008301073950559193,
+      0.04830849869087739
+     ],
+     "controls": [
+      "frozen",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "whole_p",
+      "whole_f",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.09204456333693879,
+     "reduction_ci": [
+      0.028449131388962608,
+      0.1538956072040695
+     ],
+     "by_number": {
+      "singular": {
+       "best": "frozen_kv",
+       "loss": 0.34867290034890175,
+       "candidate": 0.3173837549984455,
+       "gain": 0.03128914535045624
+      },
+      "plural": {
+       "best": "frozen_kv",
+       "loss": 0.2577706500887871,
+       "candidate": 0.23323996365070343,
+       "gain": 0.02453068643808365
+      }
+     },
+     "passed": false
+    },
+    "full": {
+     "best": "live",
+     "loss": 0.46149884164333344,
+     "candidate": 0.2954634837806225,
+     "difference": 0.16603535786271095,
+     "ci": [
+      0.1098221633625374,
+      0.21861208877927757
+     ],
+     "controls": [
+      "frozen",
+      "live",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.359774159500557,
+     "reduction_ci": [
+      0.26368076655966716,
+      0.4353095480143103
+     ],
+     "by_number": {
+      "singular": {
+       "best": "live",
+       "loss": 0.48122090846300125,
+       "candidate": 0.3471739664673805,
+       "gain": 0.13404694199562073
+      },
+      "plural": {
+       "best": "frozen",
+       "loss": 0.3907453119754791,
+       "candidate": 0.24375300109386444,
+       "gain": 0.14699231088161469
+      }
+     },
+     "passed": true
+    },
+    "frozen_vs_mean_edge": {
+     "best": "mean_edge",
+     "loss": 0.396337179467082,
+     "candidate": 0.3954760879278183,
+     "difference": 0.0008610915392637253,
+     "ci": [
+      -0.01299196206592838,
+      0.014344013150624368
+     ],
+     "controls": [
+      "mean_edge"
+     ],
+     "reduction": 0.002172623674674063,
+     "reduction_ci": [
+      -0.03313900853626235,
+      0.03561442281749626
+     ],
+     "by_number": {
+      "singular": {
+       "best": "mean_edge",
+       "loss": 0.46086669340729713,
+       "candidate": 0.4558190777897835,
+       "gain": 0.005047615617513657
+      },
+      "plural": {
+       "best": "mean_edge",
+       "loss": 0.3318076655268669,
+       "candidate": 0.3351330980658531,
+       "gain": -0.003325432538986206
+      }
+     },
+     "passed": false
+    }
+   }
+  },
+  "gpt2": {
+   "raw": {
+    "pair": {
+     "best": "frozen_kv",
+     "loss": 0.4406562466174364,
+     "candidate": 0.39621059037745,
+     "difference": 0.04444565623998642,
+     "ci": [
+      0.024181528843854307,
+      0.07241733191927201
+     ],
+     "controls": [
+      "frozen",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "whole_p",
+      "whole_f",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.10086242185640162,
+     "reduction_ci": [
+      0.05445808826947497,
+      0.1681766186680702
+     ],
+     "by_number": {
+      "singular": {
+       "best": "frozen_kv",
+       "loss": 0.45655449107289314,
+       "candidate": 0.4264373369514942,
+       "gain": 0.030117154121398926
+      },
+      "plural": {
+       "best": "frozen_kv",
+       "loss": 0.4247580021619797,
+       "candidate": 0.36598384380340576,
+       "gain": 0.058774158358573914
+      }
+     },
+     "passed": true
+    },
+    "full": {
+     "best": "live",
+     "loss": 1.0407883934676647,
+     "candidate": 0.42050619050860405,
+     "difference": 0.6202822029590607,
+     "ci": [
+      0.5143545605069151,
+      0.7314615477874987
+     ],
+     "controls": [
+      "frozen",
+      "live",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.5959734052110485,
+     "reduction_ci": [
+      0.5063252482435601,
+      0.6822122113026262
+     ],
+     "by_number": {
+      "singular": {
+       "best": "live",
+       "loss": 0.9250386282801628,
+       "candidate": 0.45989926904439926,
+       "gain": 0.46513935923576355
+      },
+      "plural": {
+       "best": "live_values",
+       "loss": 1.0714444369077682,
+       "candidate": 0.38111311197280884,
+       "gain": 0.6903313249349594
+      }
+     },
+     "passed": true
+    },
+    "frozen_vs_mean_edge": {
+     "best": "mean_edge",
+     "loss": 0.592664772644639,
+     "candidate": 0.599815534427762,
+     "difference": -0.007150761783123016,
+     "ci": [
+      -0.020215457274144387,
+      0.0056808743450892304
+     ],
+     "controls": [
+      "mean_edge"
+     ],
+     "reduction": -0.012065440892014351,
+     "reduction_ci": [
+      -0.03544404353979108,
+      0.00965879563095889
+     ],
+     "by_number": {
+      "singular": {
+       "best": "mean_edge",
+       "loss": 0.670575950294733,
+       "candidate": 0.6727622784674168,
+       "gain": -0.002186328172683716
+      },
+      "plural": {
+       "best": "mean_edge",
+       "loss": 0.514753594994545,
+       "candidate": 0.5268687903881073,
+       "gain": -0.012115195393562317
+      }
+     },
+     "passed": false
+    }
+   },
+   "given": {
+    "pair": {
+     "best": "frozen_kv",
+     "loss": 0.27946759946644306,
+     "candidate": 0.23244179226458073,
+     "difference": 0.047025807201862335,
+     "ci": [
+      0.027123685703649165,
+      0.07478835341618804
+     ],
+     "controls": [
+      "frozen",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "whole_p",
+      "whole_f",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.1682692637416415,
+     "reduction_ci": [
+      0.1032584868705377,
+      0.24595200019824442
+     ],
+     "by_number": {
+      "singular": {
+       "best": "frozen_kv",
+       "loss": 0.3009640462696552,
+       "candidate": 0.2665644474327564,
+       "gain": 0.034399598836898804
+      },
+      "plural": {
+       "best": "frozen_kv",
+       "loss": 0.2579711526632309,
+       "candidate": 0.19831913709640503,
+       "gain": 0.05965201556682587
+      }
+     },
+     "passed": true
+    },
+    "full": {
+     "best": "live",
+     "loss": 0.8781053237617016,
+     "candidate": 0.2388223521411419,
+     "difference": 0.6392829716205597,
+     "ci": [
+      0.5339047891004761,
+      0.7522672483325005
+     ],
+     "controls": [
+      "frozen",
+      "live",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.728025390942792,
+     "reduction_ci": [
+      0.675372569851254,
+      0.7720648590536491
+     ],
+     "by_number": {
+      "singular": {
+       "best": "live",
+       "loss": 0.7676354572176933,
+       "candidate": 0.26659395545721054,
+       "gain": 0.5010415017604828
+      },
+      "plural": {
+       "best": "live_values",
+       "loss": 0.9033315926790237,
+       "candidate": 0.21105074882507324,
+       "gain": 0.6922808438539505
+      }
+     },
+     "passed": true
+    },
+    "frozen_vs_mean_edge": {
+     "best": "mean_edge",
+     "loss": 0.4427455756813288,
+     "candidate": 0.4422148633748293,
+     "difference": 0.0005307123064994812,
+     "ci": [
+      -0.013263562313314887,
+      0.014925816236253888
+     ],
+     "controls": [
+      "mean_edge"
+     ],
+     "reduction": 0.0011986846072550422,
+     "reduction_ci": [
+      -0.031203714536216502,
+      0.03282663010382701
+     ],
+     "by_number": {
+      "singular": {
+       "best": "mean_edge",
+       "loss": 0.5324834324419498,
+       "candidate": 0.5235360898077488,
+       "gain": 0.00894734263420105
+      },
+      "plural": {
+       "best": "mean_edge",
+       "loss": 0.3530077189207077,
+       "candidate": 0.3608936369419098,
+       "gain": -0.007885918021202087
+      }
+     },
+     "passed": false
+    }
+   }
+  }
+ },
+ "include": {
+  "pythia": {
+   "raw": {
+    "pair": {
+     "best": "frozen_kv",
+     "loss": 0.3059503473341465,
+     "candidate": 0.283832386136055,
+     "difference": 0.022117961198091507,
+     "ci": [
+      0.008704913830457005,
+      0.03611394463796737
+     ],
+     "controls": [
+      "frozen",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "whole_p",
+      "whole_f",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.0722926494145639,
+     "reduction_ci": [
+      0.02855882428631881,
+      0.12012441454076349
+     ],
+     "by_number": {
+      "singular": {
+       "best": "frozen_kv",
+       "loss": 0.3862895779311657,
+       "candidate": 0.36228931695222855,
+       "gain": 0.02400026097893715
+      },
+      "plural": {
+       "best": "frozen_kv",
+       "loss": 0.2256111167371273,
+       "candidate": 0.20537545531988144,
+       "gain": 0.020235661417245865
+      }
+     },
+     "passed": false
+    },
+    "full": {
+     "best": "live",
+     "loss": 0.40080536529421806,
+     "candidate": 0.3023202810436487,
+     "difference": 0.09848508425056934,
+     "ci": [
+      0.06672504032761571,
+      0.13092406840344867
+     ],
+     "controls": [
+      "frozen",
+      "live",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.24571797879570467,
+     "reduction_ci": [
+      0.16769167340202082,
+      0.3248534413256891
+     ],
+     "by_number": {
+      "singular": {
+       "best": "live",
+       "loss": 0.457184124737978,
+       "candidate": 0.37949392944574356,
+       "gain": 0.07769019529223442
+      },
+      "plural": {
+       "best": "live_values",
+       "loss": 0.2996213287115097,
+       "candidate": 0.22514663264155388,
+       "gain": 0.07447469606995583
+      }
+     },
+     "passed": true
+    },
+    "frozen_vs_mean_edge": {
+     "best": "mean_edge",
+     "loss": 0.3550968747586012,
+     "candidate": 0.35238190181553364,
+     "difference": 0.0027149729430675507,
+     "ci": [
+      -0.005837992917473296,
+      0.013042377364148086
+     ],
+     "controls": [
+      "mean_edge"
+     ],
+     "reduction": 0.007645724691081045,
+     "reduction_ci": [
+      -0.017031398674430237,
+      0.036229243581835956
+     ],
+     "by_number": {
+      "singular": {
+       "best": "mean_edge",
+       "loss": 0.4599716141819954,
+       "candidate": 0.44636939838528633,
+       "gain": 0.01360221579670906
+      },
+      "plural": {
+       "best": "mean_edge",
+       "loss": 0.250222135335207,
+       "candidate": 0.25839440524578094,
+       "gain": -0.00817226991057396
+      }
+     },
+     "passed": false
+    }
+   },
+   "given": {
+    "pair": {
+     "best": "frozen_kv",
+     "loss": 0.23874149844050407,
+     "candidate": 0.2185937874019146,
+     "difference": 0.020147711038589478,
+     "ci": [
+      0.006628711486554358,
+      0.03445124189547958
+     ],
+     "controls": [
+      "frozen",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "whole_p",
+      "whole_f",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.08439132354533001,
+     "reduction_ci": [
+      0.028498900457866086,
+      0.14112780060383548
+     ],
+     "by_number": {
+      "singular": {
+       "best": "frozen_kv",
+       "loss": 0.2990478239953518,
+       "candidate": 0.27497949451208115,
+       "gain": 0.024068329483270645
+      },
+      "plural": {
+       "best": "frozen_kv",
+       "loss": 0.17843517288565636,
+       "candidate": 0.16220808029174805,
+       "gain": 0.01622709259390831
+      }
+     },
+     "passed": false
+    },
+    "full": {
+     "best": "live",
+     "loss": 0.3387596607208252,
+     "candidate": 0.22927176207304,
+     "difference": 0.10948789864778519,
+     "ci": [
+      0.07729528157514289,
+      0.14199992990794302
+     ],
+     "controls": [
+      "frozen",
+      "live",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.3232022916034714,
+     "reduction_ci": [
+      0.2384450758968603,
+      0.4002056114112034
+     ],
+     "by_number": {
+      "singular": {
+       "best": "live",
+       "loss": 0.37626009061932564,
+       "candidate": 0.2809801287949085,
+       "gain": 0.09527996182441711
+      },
+      "plural": {
+       "best": "live_values",
+       "loss": 0.256385862827301,
+       "candidate": 0.1775633953511715,
+       "gain": 0.07882246747612953
+      }
+     },
+     "passed": true
+    },
+    "frozen_vs_mean_edge": {
+     "best": "mean_edge",
+     "loss": 0.29409060813486576,
+     "candidate": 0.28984134644269943,
+     "difference": 0.004249261692166328,
+     "ci": [
+      -0.004482289861148427,
+      0.014710723645274029
+     ],
+     "controls": [
+      "mean_edge"
+     ],
+     "reduction": 0.014448818067041697,
+     "reduction_ci": [
+      -0.015660687865054767,
+      0.048789897202818455
+     ],
+     "by_number": {
+      "singular": {
+       "best": "mean_edge",
+       "loss": 0.38332241028547287,
+       "candidate": 0.3680938705801964,
+       "gain": 0.01522853970527649
+      },
+      "plural": {
+       "best": "mean_edge",
+       "loss": 0.20485880598425865,
+       "candidate": 0.21158882230520248,
+       "gain": -0.006730016320943832
+      }
+     },
+     "passed": false
+    }
+   }
+  },
+  "gpt2": {
+   "raw": {
+    "pair": {
+     "best": "frozen_kv",
+     "loss": 0.3232412822544575,
+     "candidate": 0.303427305072546,
+     "difference": 0.01981397718191147,
+     "ci": [
+      0.009557613716965709,
+      0.03019689507191143
+     ],
+     "controls": [
+      "frozen",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "whole_p",
+      "whole_f",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.06129779291716145,
+     "reduction_ci": [
+      0.02896466085045385,
+      0.09891630405009151
+     ],
+     "by_number": {
+      "singular": {
+       "best": "frozen_kv",
+       "loss": 0.30863702297210693,
+       "candidate": 0.29706743359565735,
+       "gain": 0.011569589376449585
+      },
+      "plural": {
+       "best": "frozen_kv",
+       "loss": 0.337845541536808,
+       "candidate": 0.30978717654943466,
+       "gain": 0.028058364987373352
+      }
+     },
+     "passed": false
+    },
+    "full": {
+     "best": "frozen_kv",
+     "loss": 0.6933290623128414,
+     "candidate": 0.33332596346735954,
+     "difference": 0.3600030988454819,
+     "ci": [
+      0.2912674347588055,
+      0.43033403296695877
+     ],
+     "controls": [
+      "frozen",
+      "live",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.519238437293492,
+     "reduction_ci": [
+      0.4309880827499799,
+      0.6092042659425487
+     ],
+     "by_number": {
+      "singular": {
+       "best": "live",
+       "loss": 0.6482046842575073,
+       "candidate": 0.3210422396659851,
+       "gain": 0.3271624445915222
+      },
+      "plural": {
+       "best": "frozen",
+       "loss": 0.6943113580346107,
+       "candidate": 0.345609687268734,
+       "gain": 0.34870167076587677
+      }
+     },
+     "passed": true
+    },
+    "frozen_vs_mean_edge": {
+     "best": "mean_edge",
+     "loss": 0.42131802067160606,
+     "candidate": 0.4318527542054653,
+     "difference": -0.010534733533859253,
+     "ci": [
+      -0.021389483593873573,
+      -0.0006952410158903651
+     ],
+     "controls": [
+      "mean_edge"
+     ],
+     "reduction": -0.025004231998114534,
+     "reduction_ci": [
+      -0.05214028463710882,
+      -0.0015405285793393874
+     ],
+     "by_number": {
+      "singular": {
+       "best": "mean_edge",
+       "loss": 0.47004806995391846,
+       "candidate": 0.47196733951568604,
+       "gain": -0.0019192695617675781
+      },
+      "plural": {
+       "best": "mean_edge",
+       "loss": 0.37258797138929367,
+       "candidate": 0.3917381688952446,
+       "gain": -0.019150197505950928
+      }
+     },
+     "passed": false
+    }
+   },
+   "given": {
+    "pair": {
+     "best": "frozen_kv",
+     "loss": 0.2148188091814518,
+     "candidate": 0.19599349424242973,
+     "difference": 0.018825314939022064,
+     "ci": [
+      0.007065726726829362,
+      0.030307338565003616
+     ],
+     "controls": [
+      "frozen",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "whole_p",
+      "whole_f",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.08763345728781513,
+     "reduction_ci": [
+      0.033444141768761974,
+      0.14107792091333926
+     ],
+     "by_number": {
+      "singular": {
+       "best": "frozen_kv",
+       "loss": 0.2264566719532013,
+       "candidate": 0.2170121669769287,
+       "gain": 0.009444504976272583
+      },
+      "plural": {
+       "best": "frozen_kv",
+       "loss": 0.2031809464097023,
+       "candidate": 0.17497482150793076,
+       "gain": 0.028206124901771545
+      }
+     },
+     "passed": false
+    },
+    "full": {
+     "best": "frozen_kv",
+     "loss": 0.5819877125322819,
+     "candidate": 0.19658507779240608,
+     "difference": 0.3854026347398758,
+     "ci": [
+      0.3155903797596693,
+      0.45619020424928186
+     ],
+     "controls": [
+      "frozen",
+      "live",
+      "only_s",
+      "static",
+      "hybrid",
+      "zero",
+      "isolate_j",
+      "static_j",
+      "drop_j",
+      "mean_edge",
+      "no_mlp",
+      "random",
+      "live_values",
+      "frozen_kv",
+      "frozen_f_gain",
+      "live_f_gain",
+      "live_j",
+      "live_j_v",
+      "live_s",
+      "constant",
+      "regression",
+      "derivative",
+      "reflect",
+      "quadratic"
+     ],
+     "reduction": 0.6622178208246934,
+     "reduction_ci": [
+      0.5959075835072896,
+      0.7183672350564565
+     ],
+     "by_number": {
+      "singular": {
+       "best": "live",
+       "loss": 0.572541207075119,
+       "candidate": 0.2222999930381775,
+       "gain": 0.35024121403694153
+      },
+      "plural": {
+       "best": "hybrid",
+       "loss": 0.532075859606266,
+       "candidate": 0.17087016254663467,
+       "gain": 0.36120569705963135
+      }
+     },
+     "passed": true
+    },
+    "frozen_vs_mean_edge": {
+     "best": "mean_edge",
+     "loss": 0.32126491889357567,
+     "candidate": 0.33310171589255333,
+     "difference": -0.011836796998977661,
+     "ci": [
+      -0.02345375563846276,
+      -0.001251342315748587
+     ],
+     "controls": [
+      "mean_edge"
+     ],
+     "reduction": -0.0368443496406117,
+     "reduction_ci": [
+      -0.07475996135068304,
+      -0.00378397194680439
+     ],
+     "by_number": {
+      "singular": {
+       "best": "mean_edge",
+       "loss": 0.40185782313346863,
+       "candidate": 0.40497440099716187,
+       "gain": -0.0031165778636932373
+      },
+      "plural": {
+       "best": "mean_edge",
+       "loss": 0.2406720146536827,
+       "candidate": 0.2612290307879448,
+       "gain": -0.020557016134262085
+      }
+     },
+     "passed": false
+    }
+   }
+  }
+ }
+}
