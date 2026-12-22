@@ -49,13 +49,17 @@ checks the 320 later contexts, the two independent searches, controlled
 noun changes, native Transformers calculations and the [trial ledger](blind.csv).
 All four verifiers accept `--history`. All except search accept `--local`.
 
-[Budgets](budgets.csv) puts both interventions on the same scale for
-plotting. It divides the mean **absolute** isolated successor effect under
+[The original budgets](budgets.csv) and [the final trial](blind-budgets.csv)
+put both interventions on the same scale for plotting.
+[The calculation](budgets.py) divides the mean **absolute** isolated successor effect under
 each mask by its mean absolute size under a real noun change with all
 connections available. Its whiskers use 10,000 paired stem resamples and
 are pointwise 95% intervals. The planned keep test instead uses the ratio
 of **signed** means. Individual masks need not add to 100%, and a subset
 can have a stronger effect than the complete set.
+In the final table `actual` uses a real noun change at the annotated
+position and `blind` uses the estimated shift at the inferred position.
+Both divide by the same measured effect in each model.
 
 ### Reading the evidence
 

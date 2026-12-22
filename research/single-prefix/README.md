@@ -13,6 +13,15 @@ rule's main value is explaining an internal step. It still uses the model's
 own nonlinear blocks, and its predictions miss substantial parts of the
 hidden vectors.
 
+**Final test with no supplied subject.** On [320 new prefixes](blind.md)
+without *the* directly before the subject, the program found the subject
+in 310 Pythia cases and 314 GPT-2 cases. Restricting the transfer to 16
+connections predicted the following token's isolated verb effect with
+16.3% and 16.9% relative error, respectively. All 320 errors count.
+The [new causal test](blind-score.json) confirmed the effect of keeping
+and removing those connections with real noun changes. Across every
+stage we evaluated 3,486 distinct natural prefixes.
+
 [Try one prefix](QUICKSTART.md) · [Trace the 16 connections](trace_edges.py) ·
 [Small program and search controls](minimal.md) · [Reproduce the study](reproduce.md) ·
 [Paired comparisons](comparisons.csv) · [All observations](observations.csv) ·

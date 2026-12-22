@@ -7,24 +7,32 @@ from export import write
 from verify import same
 
 
-def table():
-    labels = verify("ablation")
-    result = verify("sparse")["results"]
-    data = arrays("ablation.npz")
-    boot = Bootstrap([r["cluster"] for r in rows("reserve-index")])
+def table(sample="reserve", mode="actual"):
+    if (sample, mode) not in (("reserve", "actual"), ("blind", "actual"), ("blind", "blind")):
+        raise ValueError((sample, mode))
+    main = sample == "reserve"
+    labels = verify("ablation" if main else "blind-judge")
+    result = verify("sparse" if main else "blind-score")["results"]
+    data = arrays("ablation.npz" if main else "blind-judge.npz")
+    if mode == "blind":
+        verify("blind-predictions")
+        forecasts = arrays("blind-predictions.npz")
+    boot = Bootstrap([r["cluster"] for r in rows(sample+"-index")])
     out = []
     for model in MODELS:
         c = data[model+"_c"]
         full = abs(c-data[model+"_reference"][:, labels["truth"].index("successor")])
         total = boot.totals(full)
+        gated = data[model+"_causal"] if mode == "actual" else forecasts[model+"_gated"]
+        record = result[model]["actual"]["successor"] if main else result[model]["successor"][mode]
         for k in (1, 4, 8, 16, 32, 64):
             for case in ("keep", "remove"):
                 name = case+"_"+str(k)
-                score = data[model+"_causal"][:, labels["masks"].index(name), labels["read"].index("successor")]
+                score = gated[:, labels["masks"].index(name), labels["read"].index("successor")]
                 size = abs(c-score)
                 ratio = size.sum()/full.sum()
                 ci = bounds(boot.totals(size)/total)
-                prior = result[model]["actual"]["successor"]["methods"][name]
+                prior = record["methods"][name]
                 same(ratio, prior["remaining"])
                 if case == "remove":
                     same(ci, prior["remaining_ci"])
@@ -36,3 +44,5 @@ def table():
 
 if __name__ == "__main__":
     write("budgets.csv", table())
+    write("blind-budgets.csv", [dict(mode=mode, **r) for mode in ("actual", "blind")
+                               for r in table("blind", mode)])
