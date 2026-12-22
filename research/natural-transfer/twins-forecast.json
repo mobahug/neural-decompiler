@@ -1,0 +1,66 @@
+{
+ "run": {
+  "commit": "c585fa8fe73685ed1e307c84bd76fda4e8b18bd2",
+  "utc": "2026-12-22T13:49:27.783675+00:00",
+  "files": {
+   "common.py": "7280a3a6a7abfef39426deb0bc0c2a12da453f9ce868cb978ffdd914ccf3d9e7",
+   "sources.json": "e2cad2b839e9e8fa5ea2b72fc7922dfeb54782026848a93c3241cc965b3cb18d",
+   "design.md": "49e405ed05728c24be56ae8641860175161ab77b34f822e88b8ed541ab7714b0",
+   "../number-transport/compact.py": "a09f4613c977525e017f0ecbf68194e139ee27be1ae352cf2f1791c230f83c61",
+   "../number-transport/solo-lock.json": "20668ca2a8c46342678d09c14c78def5c8b9f8b9cfbc1e43609f61d073429ef4",
+   "../number-transport/axes.npz": "02d21453a0e594fd8bd844980c8654ef47707c3175e754f8fc49cb5fe0458e0b",
+   "../number-transport/tokens.json": "3ca40817b4631de23f8ce942cbb4e18d328336f24c95244f37a8c1c8120e93fa",
+   "development.json": "d75d0287ec48a0100e6f0a97c4740fce721c628615426dab73fcfa232c14dbec",
+   "index.json": "adfd3078ea97bdb0c1ae569344724ffb5dcc9182890c21e1b44c90c5992e8f98",
+   "twins-index.json": "b276bce4470d233998040804db9d1428b69365a14bf00d26fe96b169e2998fa2",
+   "sensitivity-plan.md": "50e998555e3f92077a162b96bd41007bbe80a2d870d48bd3ca1da16dc8e482e4",
+   "twins.py": "e2abb553ff2f710058905dea07157960d5b179ec116baf1b995dcfdd2459de00",
+   "twins_run.py": "235c2fcdef46c2883ac72ed363195a1273711544d002b91c1be14e87023e4951",
+   "calibration.py": "eb203733ad9edc48ce77c9ce483f52543ff2f1bb040d4a2e9717b4149486f30d",
+   "proposals.py": "51bea3c7137285955185d12dc6d76291e9cb9cbede5192302f7dfbc171e385b3",
+   "measure.py": "4bcb6bd03dafc5b25dbfc0772d4e95a245c0408ad2eaf21762f3d84a3211abd4",
+   "engine.py": "2b44d51545845c514ed524d27f28cb36d224e41e7f66e44de770cddc6ab6b5c0",
+   "corpus.py": "b461935bc39dd889802f9b1fe7e6df3e70cbbebf3565e764482da76ba3e66efa",
+   "../agreement-transfer/network.py": "6f77597cbf34f936ea6c6bf13ea928aee5091de7c612a5d190bfcfdbab27eceb",
+   "../agreement-transfer/stimuli.py": "8b3d266ef7877fefd1d5cba8c0796ba24afea1ff104468eabe28cc6f250b3d4d"
+  },
+  "python": "3.12.16 (main, Dec  8 2026, 22:33:02) [MSC v.1944 64 bit (AMD64)]",
+  "numpy": "2.3.5",
+  "torch": "2.14.0+cpu",
+  "threads": 4,
+  "device": "cpu",
+  "dtype": "float32",
+  "artifact": "a85d9841b094f16da4925583a7bf3e1585a891cabaf99b4892af232d83c74434",
+  "seconds": 25.42199999999957
+ },
+ "reversal": {
+  "pythia": 9.5367431640625e-06,
+  "gpt2": 7.62939453125e-06
+ },
+ "edits": [
+  "sum",
+  "zero",
+  "constant",
+  "noun",
+  "successor",
+  "two",
+  "logit_sum",
+  "mean_sum",
+  "assisted",
+  "strict",
+  "projection",
+  "logit",
+  "mean",
+  "full_value",
+  "other63"
+ ],
+ "locators": [
+  "window",
+  "first",
+  "last",
+  "noun",
+  "successor",
+  "left",
+  "all"
+ ]
+}
