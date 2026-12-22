@@ -18,6 +18,10 @@ matched grammar test exposed a limit. The two positions captured only
 [How to verify](reproduce.md) · [Original rule](../number-transport/compact.py) ·
 [Main design](design.md) · [Run notes](run-notes.md)
 
+A [clean repeat of all 17 stages](replay-receipt.json) reproduced the
+numerical archives and both CSVs byte for byte. An independent full-sequence
+implementation checked every intervention type on a fixed sample.
+
 ## Two questions with different targets
 
 1. **Can one scalar reproduce one head?** The frozen rule adds the attention

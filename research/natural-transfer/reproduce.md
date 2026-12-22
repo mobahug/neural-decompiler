@@ -125,6 +125,15 @@ With all inputs present, `python -B sources.py` checks without downloading.
 
 ## Reproduce the model runs
 
+We ran [the complete replay](replay.py) in a new local Git repository
+from the implementation at `8e704d7`. All 17 stage summaries matched.
+The 12 numerical archives contained 9,580,385 entries in total and
+matched byte for byte, as did both CSV files. The [replay record](replay-receipt.json)
+lists counts and digest checks. This repeated collection used the same
+machine and software. The separate Transformers checks test implementation
+agreement on a smaller sample. The later verb-switch summary was also
+checked from the CSV using independent arithmetic.
+
 Use PyTorch 2.14.0+cpu, four compute threads, one interop thread, float32,
 no dropout, no BOS and batches grouped by exact sequence length. The
 independent reference environment used the same PyTorch, NumPy and

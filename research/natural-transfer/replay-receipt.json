@@ -1,0 +1,98 @@
+{
+  "started": "2026-12-22T14:11:25.047276+00:00",
+  "jobs": {
+    "development": {
+      "summary": true,
+      "entries": 288480,
+      "arrays_equal": true,
+      "same_file": true
+    },
+    "forecast": {
+      "summary": true,
+      "entries": 6634318,
+      "arrays_equal": true,
+      "same_file": true
+    },
+    "ordinary": {
+      "summary": true
+    },
+    "measured": {
+      "summary": true,
+      "entries": 114210,
+      "arrays_equal": true,
+      "same_file": true
+    },
+    "reference": {
+      "summary": true,
+      "entries": 8776,
+      "arrays_equal": true,
+      "same_file": true
+    },
+    "results": {
+      "summary": true
+    },
+    "twins-forecast": {
+      "summary": true,
+      "entries": 2314240,
+      "arrays_equal": true,
+      "same_file": true
+    },
+    "twins-measured": {
+      "summary": true,
+      "entries": 46080,
+      "arrays_equal": true,
+      "same_file": true
+    },
+    "twins-reference": {
+      "summary": true,
+      "entries": 5840,
+      "arrays_equal": true,
+      "same_file": true
+    },
+    "sensitivity": {
+      "summary": true
+    },
+    "routes": {
+      "summary": true,
+      "entries": 114097,
+      "arrays_equal": true,
+      "same_file": true
+    },
+    "route-reference": {
+      "summary": true,
+      "entries": 408,
+      "arrays_equal": true,
+      "same_file": true
+    },
+    "route-results": {
+      "summary": true
+    },
+    "challenge-forecast": {
+      "summary": true,
+      "entries": 40880,
+      "arrays_equal": true,
+      "same_file": true
+    },
+    "challenge-measured": {
+      "summary": true,
+      "entries": 12848,
+      "arrays_equal": true,
+      "same_file": true
+    },
+    "challenge-reference": {
+      "summary": true,
+      "entries": 208,
+      "arrays_equal": true,
+      "same_file": true
+    },
+    "challenge-results": {
+      "summary": true
+    }
+  },
+  "ledgers": {
+    "comparisons.csv": "f17e72bc37c68fc1f206963a4e67725fb872e1f18fcad2472a5e0267e562b480",
+    "observations.csv": "93ec1a2d3679b07765e392eee419f8f0aebba89ae05bf7e88798de2c787d3db6"
+  },
+  "seconds": 1121.7659999999996,
+  "entries": 9580385
+}
