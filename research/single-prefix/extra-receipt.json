@@ -1,0 +1,78 @@
+{
+ "started": "2026-12-22T16:14:52.071099+00:00",
+ "jobs": {
+  "verbs-raw": {
+   "summary": true,
+   "entries": 54272,
+   "equal": true,
+   "byte_identical": true
+  },
+  "verbs-given": {
+   "summary": true,
+   "entries": 65536,
+   "equal": true,
+   "byte_identical": true
+  },
+  "verbs-judge": {
+   "summary": true,
+   "entries": 27648,
+   "equal": true,
+   "byte_identical": true
+  },
+  "verbs-score": {
+   "summary": true
+  },
+  "verbs-native": {
+   "summary": true,
+   "entries": 1720,
+   "equal": true,
+   "byte_identical": true
+  },
+  "located": {
+   "summary": true,
+   "entries": 41514,
+   "equal": true,
+   "byte_identical": true
+  },
+  "located-judge": {
+   "summary": true,
+   "entries": 8954,
+   "equal": true,
+   "byte_identical": true
+  },
+  "located-score": {
+   "summary": true
+  },
+  "located-native": {
+   "summary": true,
+   "entries": 342,
+   "equal": true,
+   "byte_identical": true
+  },
+  "projected": {
+   "summary": true,
+   "entries": 125004,
+   "equal": true,
+   "byte_identical": true
+  },
+  "projection-results": {
+   "summary": true
+  },
+  "projection-audit": {
+   "summary": true,
+   "entries": 990,
+   "equal": true,
+   "byte_identical": true
+  }
+ },
+ "tables": {
+  "verbs.csv": "9debd549e30b12a85f503c669f07317f90c0f779848f49b8e7a4093993019531",
+  "difficult.csv": "eaaf079258c0dbd063942c63b745ed53776fa893a87a036124052cb6f44a3138",
+  "projections.csv": "052e2145487b16f93517c6ab3d93a7cdb46196bd9482d9cab125f40fd3529865",
+  "verbs-challenge.json": "e2b70d0e21fddc7e31165a2075a34e7ac06d670bbc20ab4147aa1c5d1fa153cc",
+  "challenge.json": "bd727b32be01f19ac856b496c860728b61c5082287d7f01b1dbe5695b0ae8b56",
+  "strata.json": "264347e9a995e271a175ccf7fd413fd4cf2870add785df47b7665d8bf470f392"
+ },
+ "seconds": 2514.6409999999996,
+ "entries": 325980
+}
