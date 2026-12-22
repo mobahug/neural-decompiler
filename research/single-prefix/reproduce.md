@@ -140,7 +140,7 @@ python -B extra_replay.py --reference-python /absolute/path/to/reference/python
 python -B blind_replay.py --reference-python /absolute/path/to/reference/python
 ```
 
-Use `--reference-packages` for a directory of separate reference packages
+Use `--reference-packages` for a directory containing separate reference packages
 instead of another interpreter. An optional `--receipt path.json` writes
 a new record after all checks pass. Use a new filename. The script creates
 an isolated temporary Git repository under `PROJECT/work`, copies only

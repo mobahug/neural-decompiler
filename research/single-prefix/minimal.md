@@ -96,3 +96,9 @@ the subject in isolation.
 [All choices](search.csv) · [Results and paired intervals](search-results.json) ·
 [Candidate arrays](searched.npz) · [Independent ranking check](search_verify.py) ·
 [Reproduction](reproduce.md)
+
+We repeated all forward and reverse trials with
+`python -B search_verify.py --history --recompute`. All 1,358,760
+array entries matched exactly, including padded entries, candidate
+features, contrasts and choices. These counts describe the replay
+and are separate from the sample size.
