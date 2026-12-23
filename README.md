@@ -4,6 +4,12 @@ Neural Decompiler is a mechanistic-interpretability research project investigati
 
 The project advances through small, reproducible experiments. It separates what was done from what the resulting evidence justifies us in believing, preserves negative and contradictory results, and limits every conclusion to the models, tasks, prompts, and interventions actually tested.
 
+## English agreement study
+
+**Phase closed on 23 December 2026.** [Paper III](research/paper-iii/paper.md) reports how a subject's grammatical number reaches the next token in Pythia-410M deduplicated and GPT-2 Medium. In 320 new English contexts, 16 model-specific connections carried most of the next token's isolated effect on verb preference. Letting all positions respond predicted the full noun substitution more accurately in both models.
+
+[Read the PDF](research/paper-iii/output/pdf/number-transfer.pdf) · [Phase decision and six studies](research/paper-iii/README.md) · [Claim C005](research/claims/C005-subject-to-successor-number-transfer.md) · [Reproduce the results](research/single-prefix/reproduce.md) · [Try one prefix](research/single-prefix/QUICKSTART.md)
+
 ## Research framework
 
 - [Research methodology](docs/RESEARCH_METHODOLOGY.md) — evidence levels, claim governance, falsification rules, and the claim template.
@@ -13,6 +19,8 @@ The project advances through small, reproducible experiments. It separates what 
 - [Causal instrumentation](docs/INSTRUMENTATION.md) — the Pythia-first capture, intervention, decomposition, and provenance contracts used by future experiments.
 
 ## Experiments
+
+The chronology below preserves earlier plans and decisions as they were written. For the later series see [Paper II and Experiments 101 through 106](research/paper-ii/README.md) and the [agreement study](research/paper-iii/README.md).
 
 - [Experiment 001: Capital Recall Logit Lens](experiments/001-capital-recall/README.md) — an observational look at how target-token support changes through Pythia-70M's residual stream.
 - [Experiment 002: Held-out Capital-Target Selectivity](experiments/002-capital-selectivity/README.md) — tests whether country context favors the correct capital over balanced incorrect capital-token controls.

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="332" viewBox="0 0 500 166" role="img">
+<title>Only the change from the successor reaches the last token in the isolated test.</title>
+<rect width="500" height="166" fill="#ffffff"/>
+<line x1="0.00" x2="500.00" y1="1.00" y2="1.00" stroke="#CFDADD" stroke-width="0.7"/>
+<text x="0.00" y="18.00" text-anchor="start" fill="#455C71" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="9">Original prefix</text>
+<text x="103.00" y="19.00" text-anchor="start" fill="#455C71" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="12">our</text>
+<text x="137.00" y="19.00" text-anchor="start" fill="#006D6B" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="12">pilot</text>
+<text x="185.00" y="19.00" text-anchor="start" fill="#006D6B" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="12">near</text>
+<text x="230.00" y="19.00" text-anchor="start" fill="#455C71" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="12">the</text>
+<text x="267.00" y="19.00" text-anchor="start" fill="#18293D" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="12">cars</text>
+<text x="495.00" y="18.00" text-anchor="end" fill="#18293D" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="10">Next verb     is  /  are</text>
+<line x1="0.00" x2="500.00" y1="31.00" y2="31.00" stroke="#CFDADD" stroke-width="0.7"/>
+<rect x="0.00" y="54.00" width="110.00" height="53.00" fill="#EFF6F5"/>
+<rect x="0.00" y="54.00" width="110.00" height="2.40" fill="#006D6B"/>
+<text x="55.00" y="72.00" text-anchor="middle" fill="#006D6B" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="9.5">S   Subject</text>
+<text x="55.00" y="94.00" text-anchor="middle" fill="#18293D" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="14">pilot</text>
+<rect x="195.00" y="54.00" width="110.00" height="53.00" fill="#EFF6F5"/>
+<rect x="195.00" y="54.00" width="110.00" height="2.40" fill="#006D6B"/>
+<text x="250.00" y="72.00" text-anchor="middle" fill="#006D6B" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="9.5">J   Successor</text>
+<text x="250.00" y="94.00" text-anchor="middle" fill="#18293D" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="14">near</text>
+<rect x="390.00" y="54.00" width="110.00" height="53.00" fill="#EFF6F5"/>
+<rect x="390.00" y="54.00" width="110.00" height="2.40" fill="#18293D"/>
+<text x="445.00" y="72.00" text-anchor="middle" fill="#18293D" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="9.5">T   Final token</text>
+<text x="445.00" y="94.00" text-anchor="middle" fill="#18293D" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="14">cars</text>
+<text x="152.00" y="73.00" text-anchor="middle" fill="#006D6B" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="8.1">Gated read</text>
+<line x1="116.00" x2="187.00" y1="82.00" y2="82.00" stroke="#006D6B" stroke-width="1.8"/>
+<line x1="182.00" x2="187.00" y1="78.50" y2="82.00" stroke="#006D6B" stroke-width="1.8"/>
+<line x1="182.00" x2="187.00" y1="85.50" y2="82.00" stroke="#006D6B" stroke-width="1.8"/>
+<text x="347.00" y="73.00" text-anchor="middle" fill="#006D6B" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="8.1">Live read</text>
+<line x1="311.00" x2="382.00" y1="82.00" y2="82.00" stroke="#006D6B" stroke-width="1.8"/>
+<line x1="377.00" x2="382.00" y1="78.50" y2="82.00" stroke="#006D6B" stroke-width="1.8"/>
+<line x1="377.00" x2="382.00" y1="85.50" y2="82.00" stroke="#006D6B" stroke-width="1.8"/>
+<text x="152.00" y="97.00" text-anchor="middle" fill="#455C71" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="normal" font-size="8.2">16 of 384</text>
+<text x="347.00" y="97.00" text-anchor="middle" fill="#455C71" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="normal" font-size="8.2">J only</text>
+<line x1="55.00" x2="55.00" y1="107.00" y2="134.00" stroke="#455C71" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="55.00" x2="117.00" y1="134.00" y2="134.00" stroke="#455C71" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="383.00" x2="445.00" y1="134.00" y2="134.00" stroke="#455C71" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="445.00" x2="445.00" y1="134.00" y2="107.00" stroke="#455C71" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="250.00" y="137.00" text-anchor="middle" fill="#455C71" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-weight="bold" font-size="9.2">Direct S input at T held at its original value</text>
+<line x1="0.00" x2="500.00" y1="158.00" y2="158.00" stroke="#CFDADD" stroke-width="0.7"/>
+</svg>

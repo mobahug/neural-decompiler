@@ -1,0 +1,235 @@
+{
+  "prefix": "our pilot near the cars",
+  "evidence_commit": "44bfe59c961729afb6bda275c98f709cc16df5df",
+  "purpose": "Illustration only, outside the evaluation samples.",
+  "pythia": {
+    "prediction": {
+      "model": "pythia",
+      "alternatives": [
+        "is",
+        "are"
+      ],
+      "method": "all",
+      "index": 1,
+      "source": "pilot",
+      "next_token": "near",
+      "assumed_number": "singular",
+      "preferred": {
+        "ordinary": "is",
+        "two_positions": "are",
+        "whole": "are"
+      },
+      "log_odds": {
+        "ordinary": 1.0768108367919922,
+        "two_positions": -3.2084083557128906,
+        "whole": -3.409688949584961
+      },
+      "candidates": [
+        {
+          "index": 0,
+          "token": "our",
+          "signed_change": 0.1874866485595703
+        },
+        {
+          "index": 1,
+          "token": "pilot",
+          "signed_change": 4.285219192504883
+        },
+        {
+          "index": 2,
+          "token": "near",
+          "signed_change": 0.8081512451171875
+        }
+      ]
+    },
+    "successor_only_signed_nats": {
+      "closed": 1.33514404296875e-05,
+      "open": 0.8817825317382812,
+      "keep_16": 0.8527355194091797,
+      "remove_16": 0.1657085418701172,
+      "values": 0.8434219360351562,
+      "keys": 0.0042934417724609375
+    },
+    "selected_layer_head": [
+      [
+        4,
+        9
+      ],
+      [
+        3,
+        10
+      ],
+      [
+        5,
+        2
+      ],
+      [
+        10,
+        1
+      ],
+      [
+        4,
+        0
+      ],
+      [
+        1,
+        10
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        5,
+        0
+      ],
+      [
+        9,
+        15
+      ],
+      [
+        9,
+        8
+      ],
+      [
+        0,
+        9
+      ],
+      [
+        3,
+        0
+      ],
+      [
+        5,
+        15
+      ],
+      [
+        7,
+        10
+      ],
+      [
+        1,
+        11
+      ],
+      [
+        5,
+        5
+      ]
+    ]
+  },
+  "gpt2": {
+    "prediction": {
+      "model": "gpt2",
+      "alternatives": [
+        "is",
+        "are"
+      ],
+      "method": "all",
+      "index": 1,
+      "source": "pilot",
+      "next_token": "near",
+      "assumed_number": "singular",
+      "preferred": {
+        "ordinary": "is",
+        "two_positions": "are",
+        "whole": "are"
+      },
+      "log_odds": {
+        "ordinary": 0.564117431640625,
+        "two_positions": -2.7167282104492188,
+        "whole": -2.971435546875
+      },
+      "candidates": [
+        {
+          "index": 0,
+          "token": "our",
+          "signed_change": 0.29788970947265625
+        },
+        {
+          "index": 1,
+          "token": "pilot",
+          "signed_change": 3.2808456420898438
+        },
+        {
+          "index": 2,
+          "token": "near",
+          "signed_change": 0.696441650390625
+        }
+      ]
+    },
+    "successor_only_signed_nats": {
+      "closed": 7.62939453125e-06,
+      "open": 1.8445968627929688,
+      "keep_16": 1.6360702514648438,
+      "remove_16": 0.17308807373046875,
+      "values": 1.754730224609375,
+      "keys": 0.057403564453125
+    },
+    "selected_layer_head": [
+      [
+        4,
+        12
+      ],
+      [
+        5,
+        11
+      ],
+      [
+        3,
+        13
+      ],
+      [
+        4,
+        13
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        7,
+        13
+      ],
+      [
+        8,
+        6
+      ],
+      [
+        9,
+        15
+      ],
+      [
+        1,
+        14
+      ],
+      [
+        3,
+        3
+      ],
+      [
+        6,
+        14
+      ],
+      [
+        17,
+        11
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        5,
+        15
+      ],
+      [
+        11,
+        6
+      ]
+    ]
+  }
+}
